@@ -70,10 +70,13 @@ void BrowEdit::run()
 	HotkeyRegistry::init(config.hotkeys);
 	{
 		try {
-			tagList = util::FileIO::getJson("data\\tags.json").get<std::map<std::string, std::vector<std::string>>>();
+			// Names in the file are in the old form (docs/adr/0018-korean-text.md).
+			json tagListJson = util::FileIO::getJson("data\\tags.json");
+			util::gameTextToNewForm(tagListJson);
+			tagList = tagListJson.get<std::map<std::string, std::vector<std::string>>>();
 			for (auto tag : tagList)
 				for (const auto& t : tag.second)
-					tagListReverse[util::tolower(util::utf8_to_iso_8859_1(t))].push_back(util::utf8_to_iso_8859_1(tag.first));
+					tagListReverse[util::tolower(util::utf8ToGame(t))].push_back(util::utf8ToGame(tag.first));
 		}
 		catch (...) {}
 	}
@@ -937,6 +940,7 @@ void BrowEdit::pasteGat()
 void BrowEdit::saveTagList()
 {
 	json tagListJson = tagList;
+	util::gameTextToOldForm(tagListJson);   // readable by older versions too
 	std::ofstream tagListFile(platform::diskPath("data\\tags.json"));
 	tagListFile << std::setw(2) << tagListJson;
 }

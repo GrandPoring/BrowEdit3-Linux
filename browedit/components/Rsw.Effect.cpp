@@ -38,7 +38,7 @@ RswEffect::~RswEffect()
 void RswEffect::load(std::istream* is)
 {
 	auto rswObject = node->getComponent<RswObject>();
-	node->name = util::iso_8859_1_to_utf8(util::FileIO::readString(is, 80));
+	node->name = util::gameToUtf8(util::FileIO::readString(is, 80));
 	is->read(reinterpret_cast<char*>(glm::value_ptr(rswObject->position)), sizeof(float) * 3);
 	is->read(reinterpret_cast<char*>(&id), sizeof(int));
 	is->read(reinterpret_cast<char*>(&loop), sizeof(float));
@@ -51,7 +51,7 @@ void RswEffect::load(std::istream* is)
 void RswEffect::save(std::ofstream& file)
 {
 	auto rswObject = node->getComponent<RswObject>();
-	util::FileIO::writeString(file, util::utf8_to_iso_8859_1(node->name), 80);
+	util::FileIO::writeString(file, util::utf8ToGame(node->name), 80);
 	file.write(reinterpret_cast<char*>(glm::value_ptr(rswObject->position)), sizeof(float) * 3);
 	file.write(reinterpret_cast<char*>(&id), sizeof(int));
 	file.write(reinterpret_cast<char*>(&loop), sizeof(float));
@@ -227,7 +227,7 @@ void LubEffect::load(const sol::table& data)
 		from_lua(data["rate"], rate);
 		from_lua(data["size"], size);
 		from_lua(data["life"], life);
-		texture = util::iso_8859_1_to_utf8(util::replace(data["texture"], "\\\\", "\\"));
+		texture = util::gameToUtf8(util::replace(data["texture"], "\\\\", "\\"));
 		speed = data["speed"][1];
 		srcmode = data["srcmode"][1];
 		destmode = data["destmode"][1];
@@ -334,7 +334,7 @@ void LubWindEffect::load(const sol::table& data)
 		from_lua(data["rotateVector"], rotateVector);
 		srcmode = data.get<int>("srcMode");
 		destmode = data.get<int>("destMode");
-		texture = util::iso_8859_1_to_utf8(util::replace(data["texture"], "\\\\", "\\"));
+		texture = util::gameToUtf8(util::replace(data["texture"], "\\\\", "\\"));
 
 		// the lub color format is argb (???), so need to convert rgba
 		color = glm::vec4(color[1], color[2], color[3], color[0]);
@@ -413,7 +413,7 @@ void StrEffect::load(const sol::table& data)
 	try {
 		if (!data.valid())
 			return;
-		str = util::iso_8859_1_to_utf8(util::replace(data["str"], "\\\\", "\\"));
+		str = util::gameToUtf8(util::replace(data["str"], "\\\\", "\\"));
 		renderflag = std::stoi(data.get_or<std::string>("rednerflag", ""));
 		scaleratio = std::stof(data.get_or<std::string>("scaleratio", ""));
 		alpharatio = std::stof(data.get_or<std::string>("alpharatio", ""));

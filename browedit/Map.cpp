@@ -932,6 +932,7 @@ void Map::createPrefab(const std::string& fileName, BrowEdit* browEdit)
 	json clipboard;
 	for (auto n : selectedNodes)
 		clipboard.push_back(*n);
+	util::gameTextToOldForm(clipboard);   // readable by older versions too (docs/adr/0018-korean-text.md)
 	outFile << clipboard;
 	util::FileIO::reload("data\\prefabs");
 }

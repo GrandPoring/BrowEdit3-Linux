@@ -75,7 +75,7 @@ void ObjectPicker::showContentPanel() {
 			onShowContentPanel();
 		}
 		else if (filter != "") {
-			std::string filter8859 = util::utf8_to_iso_8859_1(filter);
+			std::string filter8859 = util::utf8ToGame(filter);
 			util::tolowerInPlace(filter8859);
 			if (currentFilterText != filter8859)
 			{

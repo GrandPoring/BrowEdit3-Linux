@@ -45,7 +45,7 @@ public:
 					tagList[t.first] = t.second;
 				for (auto& tag : tagList)
 					for (const auto& t : tag.second)
-						tagListReverse[util::tolower(util::utf8_to_iso_8859_1(t))].push_back(util::utf8_to_iso_8859_1(tag.first));
+						tagListReverse[util::tolower(util::utf8ToGame(t))].push_back(util::utf8ToGame(tag.first));
 				browEdit->saveTagList();
 				std::cout << "TagList merged and saved to file" << std::endl;
 			};
@@ -74,13 +74,13 @@ public:
 					if (mapTag.substr(mapTag.size() - 4, 4) == ".rsw")
 						mapTag = mapTag.substr(0, mapTag.size() - 4);
 
-					mapTag = "map:" + util::iso_8859_1_to_utf8(mapTag);
+					mapTag = "map:" + util::gameToUtf8(mapTag);
 
 					auto gnd = node->getComponent<Gnd>();
 					for (auto t : gnd->textures)
 					{
 						if (std::find(newTagList[mapTag].begin(), newTagList[mapTag].end(), "data\\texture\\" + t->file) == newTagList[mapTag].end())
-							newTagList[mapTag].push_back("data\\texture\\" + util::iso_8859_1_to_utf8(t->file));
+							newTagList[mapTag].push_back("data\\texture\\" + util::gameToUtf8(t->file));
 					}
 
 					node->traverse([&](Node* node)
@@ -126,14 +126,14 @@ public:
 	}
 
 	void buildBox(const std::string& file, bool fullPath) {
-		std::string path = util::utf8_to_iso_8859_1(file);
+		std::string path = util::utf8ToGame(file);
 		if (!fullPath)
 		{
 			auto n = windowData->objectWindowSelectedTreeNode;
 			while (n)
 			{
 				if (n->name != "")
-					path = util::utf8_to_iso_8859_1(n->name) + "\\" + path;
+					path = util::utf8ToGame(n->name) + "\\" + path;
 				n = n->parent;
 			}
 		}
@@ -185,11 +185,11 @@ public:
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .rsm
 							name = name.substr(11); // remove "data\model\"
-														Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
+														Node* newNode = new Node(util::gameToUtf8(name));
 							newNode->addComponent(util::ResourceManager<Rsm>::load(path));
 							newNode->addComponent(new RsmRenderer());
 							newNode->addComponent(new RswObject());
-							newNode->addComponent(new RswModel(util::iso_8859_1_to_utf8(path.substr(11)))); //remove "data\model\"
+							newNode->addComponent(new RswModel(util::gameToUtf8(path.substr(11)))); //remove "data\model\"
 														newNode->addComponent(new RswModelCollider());
 							browEdit->newNodes.push_back(std::pair<Node*, glm::vec3>(newNode, glm::vec3(0, 0, 0)));
 						}
@@ -252,6 +252,7 @@ public:
 							path.find("data\\prefabs") != std::string::npos)
 						{
 							json clipboard = util::FileIO::getJson(path);
+							util::gameTextToNewForm(clipboard);
 							if (clipboard.size() > 0)
 							{
 								for (auto n : browEdit->newNodes) //TODO: should I do this?
@@ -274,7 +275,7 @@ public:
 											auto rswModel = new RswModel();
 											from_json(c, *rswModel);
 											newNode->addComponent(rswModel);
-											newNode->addComponent(util::ResourceManager<Rsm>::load("data\\model\\" + util::utf8_to_iso_8859_1(rswModel->fileName)));
+											newNode->addComponent(util::ResourceManager<Rsm>::load("data\\model\\" + util::utf8ToGame(rswModel->fileName)));
 											newNode->addComponent(new RsmRenderer());
 											newNode->addComponent(new RswModelCollider());
 										}
@@ -342,7 +343,7 @@ public:
 						}
 						else if (file.substr(file.size() - 4) == ".wav")
 						{
-							auto s = new RswSound(util::iso_8859_1_to_utf8(path.substr(9))); //remove "data\wav\"
+							auto s = new RswSound(util::gameToUtf8(path.substr(9))); //remove "data\wav\"
 														Node* newNode = new Node(file);
 							newNode->addComponent(new RswObject());
 							newNode->addComponent(s);
@@ -391,7 +392,7 @@ public:
 							browEdit->activeMapView->map->rootNode->traverse([&](Node* n)
 								{
 									auto rswModel = n->getComponent<RswModel>();
-									if (rswModel && rswModel->fileName == util::iso_8859_1_to_utf8(path))
+									if (rswModel && rswModel->fileName == util::gameToUtf8(path))
 									{
 										auto sa = new SelectAction(browEdit->activeMapView->map, n, !first, false);
 										ga->addAction(sa);
@@ -409,7 +410,7 @@ public:
 						ImGui::SameLine();
 						if (ImGui::Button("Add"))
 						{
-							browEdit->tagList[newTag].push_back(util::iso_8859_1_to_utf8(path)); //remove data\model\ prefix
+							browEdit->tagList[newTag].push_back(util::gameToUtf8(path)); //remove data\model\ prefix
 							browEdit->tagListReverse[path].push_back(newTag);
 							browEdit->saveTagList();
 						}
@@ -421,7 +422,7 @@ public:
 							ImGui::SameLine();
 							if (ImGui::Button("Remove"))
 							{
-								browEdit->tagList[tag].erase(std::remove_if(browEdit->tagList[tag].begin(), browEdit->tagList[tag].end(), [&](const std::string& m) { return m == util::iso_8859_1_to_utf8(path); }), browEdit->tagList[tag].end());
+								browEdit->tagList[tag].erase(std::remove_if(browEdit->tagList[tag].begin(), browEdit->tagList[tag].end(), [&](const std::string& m) { return m == util::gameToUtf8(path); }), browEdit->tagList[tag].end());
 								browEdit->tagListReverse[path].erase(std::remove_if(browEdit->tagListReverse[path].begin(), browEdit->tagListReverse[path].end(), [&](const std::string& t) { return t == tag; }), browEdit->tagListReverse[path].end());
 								browEdit->saveTagList();
 							}
@@ -465,7 +466,7 @@ public:
 	}
 
 	void onDoSearch() {
-		std::string filter8859 = util::utf8_to_iso_8859_1(filter);
+		std::string filter8859 = util::utf8ToGame(filter);
 		currentFilterText = filter8859;
 		std::vector<std::string> filterTags = util::split(filter8859, " ");
 		filteredFiles.clear();
@@ -496,7 +497,7 @@ public:
 					t.first.find(".tga") == std::string::npos &&
 					t.first.find(".png") == std::string::npos &&
 					t.first.find(".gif") == std::string::npos)
-					filteredFiles.push_back(util::iso_8859_1_to_utf8(t.first));
+					filteredFiles.push_back(util::gameToUtf8(t.first));
 			}
 		}
 	}

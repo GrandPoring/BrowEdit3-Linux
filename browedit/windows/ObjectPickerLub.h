@@ -69,7 +69,7 @@ public:
 
 					if (browEdit->activeMapView && browEdit->newNodes.size() == 0)
 					{
-						Node* newNode = new Node(util::iso_8859_1_to_utf8(path));
+						Node* newNode = new Node(util::gameToUtf8(path));
 						auto lubEffect = new LubEffect();
 						lubEffect->load(emitters[idx]);
 						auto e = new RswEffect();

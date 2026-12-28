@@ -666,7 +666,7 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 				SAVEPROP2("size", e->size) << "," << std::endl;
 				SAVEPROP2("scale", e->scale) << "," << std::endl;
 				SAVEPROP2("life", e->life) << "," << std::endl;
-				SAVEPROPS("texture", util::utf8_to_iso_8859_1(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
+				SAVEPROPS("texture", util::utf8ToGame(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
 				SAVEPROP0("speed", e->speed) << "," << std::endl;
 				SAVEPROP0("srcmode", e->srcmode) << "," << std::endl;
 				SAVEPROP0("destmode", e->destmode) << "," << std::endl;
@@ -694,7 +694,7 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 
 				lubFile << "\t[" << i << "] = {" << std::endl;
 				SAVEPROP3("pos", rswObject->position) << "," << std::endl;
-				SAVEPROPS("str", util::utf8_to_iso_8859_1(util::replace(util::replace(e->str, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
+				SAVEPROPS("str", util::utf8ToGame(util::replace(util::replace(e->str, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
 				SAVEPROPS("rednerflag", e->renderflag) << "," << std::endl;
 				SAVEPROPS("scaleratio", e->scaleratio << (e->scaleratio == (int)e->scaleratio ? ".0" : "")) << "," << std::endl;
 				SAVEPROPS("alpharatio", e->alpharatio << (e->alpharatio == (int)e->alpharatio ? ".0" : "")) << std::endl;
@@ -728,7 +728,7 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 				SAVEPROP2("rotateVector", e->rotateVector) << "," << std::endl;
 				SAVEPROPN("srcMode", e->srcmode) << "," << std::endl;
 				SAVEPROPN("destMode", e->destmode) << "," << std::endl;
-				SAVEPROPS("texture", util::utf8_to_iso_8859_1(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << std::endl;
+				SAVEPROPS("texture", util::utf8ToGame(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << std::endl;
 
 				lubFile << "\t}";
 				if (i < lubWindEffects.size() - 1)
@@ -757,7 +757,7 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 				SAVEPROP2("size", e->size) << "," << std::endl;
 				SAVEPROP2("scale", e->scale) << "," << std::endl;
 				SAVEPROP2("life", e->life) << "," << std::endl;
-				SAVEPROPS("texture", util::utf8_to_iso_8859_1(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
+				SAVEPROPS("texture", util::utf8ToGame(util::replace(util::replace(e->texture, "\\\\", "\\"), "\\", "\\\\"))) << "," << std::endl;
 				SAVEPROP0("speed", e->speed) << "," << std::endl;
 				SAVEPROP0("srcmode", e->srcmode) << "," << std::endl;
 				SAVEPROP0("destmode", e->destmode) << "," << std::endl;
