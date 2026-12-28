@@ -73,12 +73,9 @@ bool Config::showWindow(BrowEdit* browEdit)
 				ImGui::SameLine();
 				if (ImGui::Button("Browse##grf"))
 				{
-					std::string initial = util::utf8_to_iso_8859_1(grfs[i]);
-					if (initial.find(":") == std::string::npos)
-						initial = std::filesystem::current_path().string() + "\\" + initial;
-
-					if (!std::filesystem::is_regular_file(initial))
-						initial = "";
+					// Start at the GRF the row names, if it exists (a relative name is from the
+					// current folder). Paths are in the editor's form: no drive letter on Linux.
+					std::string initial = platform::existingFile(util::utf8_to_iso_8859_1(grfs[i]));
 
 					auto path = util::SelectFileDialog(initial, "All\0*.*\0GRF files\0*.grf\0");
 					if (!path.empty()) grfs[i] = util::iso_8859_1_to_utf8(path);
