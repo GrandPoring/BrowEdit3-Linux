@@ -250,6 +250,16 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
 
+Found while testing on a desktop (Ubuntu 24.04, Mesa):
+
+- [x] Shaders used `texture2D()`, which the core profile removed; Mesa refused them
+      (also a variable named `output`, a reserved word). Fixed, with a test.
+- [x] GRFs didn't open: their paths from the dialog are in the editor's form and
+      went to `grf_open` without `diskPath`. Same for the ffmpeg path. Fixed.
+- [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
+- [ ] Configuration window: a GRF row's file dialog doesn't start at the current file
+      (Windows-only `:` check in `Config.cpp`).
+
 ### Phase 7: packaging and CI (`phase/7-ci`)
 
 - [x] `.github/workflows/linux.yml`: on `dev` and `phase/**`, builds with clang on

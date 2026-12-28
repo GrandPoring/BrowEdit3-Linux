@@ -191,7 +191,7 @@ namespace util
 			grfFileName = grfFileName.substr(grfFileName.rfind("\\") + 1);
 		std::cout << "GRF: Loading " << fileName << std::endl;
 		GrfError error;
-		grf = grf_open(fileName.c_str(), "rb", &error);
+		grf = grf_open(platform::diskPath(fileName).c_str(), "rb", &error);
 		if (grf == NULL)
 		{
 			std::cerr << "Error opening GRF file: " << grfFile << std::endl;
