@@ -494,7 +494,7 @@ void ModelEditor::run(BrowEdit* browEdit)
 		if (activeModelView.selectedMesh == nullptr)
 		{
 			char versionStr[10];
-			sprintf_s(versionStr, 10, "%04x", rsm->version);
+			snprintf(versionStr, 10, "%04x", rsm->version);
 			if (ImGui::BeginCombo("Version", versionStr))
 			{
 				if (ImGui::Selectable("0101", rsm->version == 0x0101))

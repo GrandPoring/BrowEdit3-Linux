@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include "Rsw.h"
 #include <browedit/BrowEdit.h>
 #include <browedit/Map.h>

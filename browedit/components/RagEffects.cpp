@@ -20,13 +20,13 @@ RagEffects::RagEffects() {
 		return;
 	}
 
-	GetObjectCount = reinterpret_cast<GetObjectCount_t>(GetProcAddress(_libModule, "GetObjectCount"));
-	GetDefaultLifetime = reinterpret_cast<GetDefaultLifetime_t>(GetProcAddress(_libModule, "GetDefaultLifetime"));
-	LaunchEffect = reinterpret_cast<LaunchEffect_t>(GetProcAddress(_libModule, "LaunchEffect"));
-	SendCommand = reinterpret_cast<SendCommand_t>(GetProcAddress(_libModule, "SendCommand"));
-	RegisterEngineCallbacks = reinterpret_cast<RegisterEngineCallbacks_t>(GetProcAddress(_libModule, "RegisterEngineCallbacks"));
-	RegisterGameModeCallbacks = reinterpret_cast<RegisterGameModeCallbacks_t>(GetProcAddress(_libModule, "RegisterGameModeCallbacks"));
-	GetResourceNames = reinterpret_cast<GetResourceNames_t>(GetProcAddress(_libModule, "GetResourceNames"));
+	GetObjectCount = reinterpret_cast<GetObjectCount_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetObjectCount"));
+	GetDefaultLifetime = reinterpret_cast<GetDefaultLifetime_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetDefaultLifetime"));
+	LaunchEffect = reinterpret_cast<LaunchEffect_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "LaunchEffect"));
+	SendCommand = reinterpret_cast<SendCommand_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "SendCommand"));
+	RegisterEngineCallbacks = reinterpret_cast<RegisterEngineCallbacks_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "RegisterEngineCallbacks"));
+	RegisterGameModeCallbacks = reinterpret_cast<RegisterGameModeCallbacks_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "RegisterGameModeCallbacks"));
+	GetResourceNames = reinterpret_cast<GetResourceNames_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetResourceNames"));
 
 	SendCommand(RagEffectsCommands::C_INIT, 0);
 
@@ -45,7 +45,7 @@ RagEffects::RagEffects() {
 
 RagEffects::~RagEffects() {
 	if (_libModule) {
-		FreeLibrary(_libModule);
+		FreeLibrary(static_cast<HMODULE>(_libModule));
 	}
 }
 

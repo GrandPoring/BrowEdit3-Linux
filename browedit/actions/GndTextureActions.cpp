@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include "GndTextureActions.h"
 #include <browedit/components/Gnd.h>
 #include <browedit/components/GndRenderer.h>

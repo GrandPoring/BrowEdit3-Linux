@@ -1,3 +1,4 @@
+#include <thread>
 #include <browedit/BrowEdit.h>
 #include <browedit/Icons.h>
 #include <browedit/components/Gat.h>

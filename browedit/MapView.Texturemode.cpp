@@ -1,5 +1,4 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
-#include <windows.h>
 #include "MapView.h"
 #include <browedit/BrowEdit.h>
 #include <browedit/shaders/SimpleShader.h>

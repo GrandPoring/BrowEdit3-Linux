@@ -970,7 +970,7 @@ void Gnd::buildImGui(BrowEdit* browEdit)
 {
 	ImGui::Text("Gnd");
 	char versionStr[10];
-	sprintf_s(versionStr, 10, "%04x", version);
+	snprintf(versionStr, 10, "%04x", version);
 	if (ImGui::BeginCombo("Version##gnd", versionStr))
 	{
 		int prevVersion = version;

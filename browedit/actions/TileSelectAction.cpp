@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include "TileSelectAction.h"
 
 #include <browedit/Map.h>

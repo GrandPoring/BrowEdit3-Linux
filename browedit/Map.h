@@ -6,6 +6,7 @@
 class Node;
 class Action;
 class Rsw;
+class RswObject;
 class Gnd;
 class BrowEdit;
 class GroupAction;

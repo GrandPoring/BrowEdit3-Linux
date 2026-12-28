@@ -205,7 +205,7 @@ void Gat::buildImGui(BrowEdit* browEdit)
 {
 	ImGui::Text("GAT");
 	char versionStr[10];
-	sprintf_s(versionStr, 10, "%04x", version);
+	snprintf(versionStr, 10, "%04x", version);
 	if (ImGui::BeginCombo("GatVersion", versionStr))
 	{
 		if (ImGui::Selectable("0103", version == 0x0103))

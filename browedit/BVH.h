@@ -1,7 +1,7 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include <browedit\math\AABB.h>
+#include <browedit/math/AABB.h>
 #include <vector>
 
 struct Triangle {

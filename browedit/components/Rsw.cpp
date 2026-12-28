@@ -893,7 +893,7 @@ void Rsw::buildImGui(BrowEdit* browEdit)
 {
 	ImGui::Text("RSW");
 	char versionStr[10];
-	sprintf_s(versionStr, 10, "%04x", version);
+	snprintf(versionStr, 10, "%04x", version);
 	if (ImGui::BeginCombo("Version", versionStr))
 	{
 		int prevVersion = version;
@@ -1522,6 +1522,7 @@ void Rsw::KeyFrame::buildEditor()
 }
 
 
+template<>
 void Rsw::KeyFrameData<glm::vec3>::buildEditor()
 {
 	KeyFrame::buildEditor();
@@ -1529,6 +1530,7 @@ void Rsw::KeyFrameData<glm::vec3>::buildEditor()
 }
 
 
+template<>
 void Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>::buildEditor()
 {
 	KeyFrame::buildEditor();
@@ -1548,6 +1550,7 @@ void Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>::buildEditor()
 
 }
 
+template<>
 void Rsw::KeyFrameData<Rsw::CameraTarget>::buildEditor()
 {
 	KeyFrame::buildEditor();
