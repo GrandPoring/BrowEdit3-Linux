@@ -23,13 +23,31 @@ RagEffects::RagEffects() {
 		return;
 	}
 
-	GetObjectCount = reinterpret_cast<GetObjectCount_t>(_library.symbol("GetObjectCount"));
-	GetDefaultLifetime = reinterpret_cast<GetDefaultLifetime_t>(_library.symbol("GetDefaultLifetime"));
-	LaunchEffect = reinterpret_cast<LaunchEffect_t>(_library.symbol("LaunchEffect"));
-	SendCommand = reinterpret_cast<SendCommand_t>(_library.symbol("SendCommand"));
-	RegisterEngineCallbacks = reinterpret_cast<RegisterEngineCallbacks_t>(_library.symbol("RegisterEngineCallbacks"));
-	RegisterGameModeCallbacks = reinterpret_cast<RegisterGameModeCallbacks_t>(_library.symbol("RegisterGameModeCallbacks"));
-	GetResourceNames = reinterpret_cast<GetResourceNames_t>(_library.symbol("GetResourceNames"));
+	// Every function must be there; with one missing, run without effect previews (docs/adr/0008).
+	std::string missing;
+	auto need = [&](const char* name, auto& function) {
+		if (!_library.get(name, function) && missing.empty())
+			missing = name;
+	};
+	need("GetObjectCount", GetObjectCount);
+	need("GetDefaultLifetime", GetDefaultLifetime);
+	need("LaunchEffect", LaunchEffect);
+	need("SendCommand", SendCommand);
+	need("RegisterEngineCallbacks", RegisterEngineCallbacks);
+	need("RegisterGameModeCallbacks", RegisterGameModeCallbacks);
+	need("GetResourceNames", GetResourceNames);
+	if (!missing.empty()) {
+		std::cerr << "RagEffects: " << missing << " not found in the library; effect previews are off" << std::endl;
+		GetObjectCount = nullptr;
+		GetDefaultLifetime = nullptr;
+		LaunchEffect = nullptr;
+		SendCommand = nullptr;
+		RegisterEngineCallbacks = nullptr;
+		RegisterGameModeCallbacks = nullptr;
+		GetResourceNames = nullptr;
+		_library.close();
+		return;
+	}
 
 	SendCommand(RagEffectsCommands::C_INIT, 0);
 
@@ -158,6 +176,8 @@ std::string RagEffects::effectIdToDesc(int id) {
 }
 
 std::vector<std::string> RagEffects::getResourceNames() {
+	if (!IsLoaded())
+		return {};
 	unsigned char data[1024];
 
 	int total = GetResourceNames(data);
