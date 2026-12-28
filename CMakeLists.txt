@@ -45,6 +45,8 @@ set(WINDOWS_ONLY_SOURCES
 )
 if(NOT WIN32)
 	list(REMOVE_ITEM VCXPROJ_SOURCES ${WINDOWS_ONLY_SOURCES})
+	# The platform layer's Windows implementations (docs/adr/0007-platform-layer.md).
+	list(FILTER VCXPROJ_SOURCES EXCLUDE REGEX "^browedit/platform/.*_win32\\.cpp$")
 endif()
 
 # vcxproj_sources(<out> <prefix>): the project's sources under <prefix>.
@@ -166,6 +168,18 @@ endif()
 
 vcxproj_sources(editor_sources browedit/)
 
+# The platform layer's Linux side: the *_linux.cpp files, which the Visual Studio
+# project doesn't list (docs/adr/0007-platform-layer.md).
+if(NOT WIN32)
+	file(GLOB platform_sources CONFIGURE_DEPENDS browedit/platform/*_linux.cpp)
+	find_package(Threads REQUIRED)
+	add_library(browedit_platform STATIC ${platform_sources})
+	target_include_directories(browedit_platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+	target_include_directories(browedit_platform PRIVATE lib/portable-file-dialogs lib/miniaudio)
+	target_link_libraries(browedit_platform PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+	target_link_libraries(browedit_settings INTERFACE browedit_platform)
+endif()
+
 # Files that call Windows APIs. They move to the platform layer in Phase 3
 # (docs/LinuxPort.md, docs/adr/0007-platform-layer.md); remove each one from this list
 # as it's ported.
@@ -205,6 +219,10 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_sources.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
 	target_link_libraries(browedit_tests PRIVATE browedit_settings)
+	if(NOT WIN32)
+		# Tests the Linux side of the platform layer (fork, pipes, dlopen).
+		target_sources(browedit_tests PRIVATE tests/test_platform.cpp)
+	endif()
 	target_compile_definitions(browedit_tests PRIVATE
 		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
 		BROWEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
