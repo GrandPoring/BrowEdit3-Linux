@@ -64,21 +64,24 @@ bool Config::showWindow(BrowEdit* browEdit)
 			if (!path.empty()) ropath = util::iso_8859_1_to_utf8(path);
 		}
 		ImGui::Text("GRF Files");
-		if(ImGui::BeginListBox("##GRFs"))
+		// Widths that keep each row's buttons, and the Add button next to the list, in view
+		// however narrow the window is: the path field takes what's left.
+		const ImGuiStyle& uiStyle = ImGui::GetStyle();
+		auto buttonWidth = [&](const char* label) { return ImGui::CalcTextSize(label, nullptr, true).x + uiStyle.FramePadding.x * 2 + uiStyle.ItemSpacing.x; };
+		const float rowButtons = buttonWidth("Browse") + buttonWidth("Remove") + buttonWidth("Up") + buttonWidth("Down");
+		if(ImGui::BeginListBox("##GRFs", ImVec2(-buttonWidth("Add"), 0)))
 		{
 			for (int i = 0; i < grfs.size(); i++)
 			{
 				ImGui::PushID(i);
+				ImGui::SetNextItemWidth(-rowButtons);
 				ImGui::InputText("##", &grfs[i]);
 				ImGui::SameLine();
 				if (ImGui::Button("Browse##grf"))
 				{
-					std::string initial = util::utf8_to_iso_8859_1(grfs[i]);
-					if (initial.find(":") == std::string::npos)
-						initial = std::filesystem::current_path().string() + "\\" + initial;
-
-					if (!std::filesystem::is_regular_file(initial))
-						initial = "";
+					// Start at the GRF the row names, if it exists (a relative name is from the
+					// current folder). Paths are in the editor's form: no drive letter on Linux.
+					std::string initial = platform::existingFile(util::utf8_to_iso_8859_1(grfs[i]));
 
 					auto path = util::SelectFileDialog(initial, "All\0*.*\0GRF files\0*.grf\0");
 					if (!path.empty()) grfs[i] = util::iso_8859_1_to_utf8(path);

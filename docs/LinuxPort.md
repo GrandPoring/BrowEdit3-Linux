@@ -309,9 +309,10 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       log; `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
       on Linux they're skipped, so maps open without their effect lists.
-- [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
-- [ ] Configuration window: a GRF row's file dialog doesn't start at the current file
-      (Windows-only `:` check in `Config.cpp`).
+- [x] Configuration window: the GRF list's Up and Down buttons were cut off in a narrow
+      window (they worked). The path field now gives up its width to the buttons. (0.2)
+- [x] Configuration window: a GRF row's file dialog didn't start at the current file
+      (Windows-only `:` check in `Config.cpp`); `platform::existingFile` now. (0.2)
 
 ### Phase 7: packaging and CI (`phase/7-ci`)
 

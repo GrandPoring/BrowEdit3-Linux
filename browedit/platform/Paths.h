@@ -11,4 +11,9 @@ namespace platform
 	// A name read from the disk in the editor's form: backslashes, CP949 where it can be.
 	// On Windows, unchanged.
 	std::string internalPath(const std::string& path);
+
+	// The file a path names, in the editor's form, if it exists: an absolute path as it
+	// is, a relative one from the current folder. "" if there's no such file. For file
+	// dialogs to start at the file a setting names.
+	std::string existingFile(const std::string& path);
 }
