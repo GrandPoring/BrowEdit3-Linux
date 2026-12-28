@@ -1,5 +1,6 @@
 #include "Gnd.h"
 #include <browedit/platform/Paths.h>
+#include <format>
 #include <browedit/BrowEdit.h>
 #include <browedit/util/Util.h>
 #include <browedit/util/FileIO.h>
@@ -970,9 +971,8 @@ Gnd::Lightmap* Gnd::getLightmapBottom(const glm::ivec3& pos, int& side)
 void Gnd::buildImGui(BrowEdit* browEdit)
 {
 	ImGui::Text("Gnd");
-	char versionStr[10];
-	snprintf(versionStr, 10, "%04x", version);
-	if (ImGui::BeginCombo("Version##gnd", versionStr))
+	const std::string versionStr = std::format("{:04x}", version);
+	if (ImGui::BeginCombo("Version##gnd", versionStr.c_str()))
 	{
 		int prevVersion = version;
 		if (ImGui::Selectable("0103", version == 0x0103))
