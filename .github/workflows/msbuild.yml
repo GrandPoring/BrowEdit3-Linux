@@ -72,6 +72,9 @@ jobs:
 
 
     - name: Release
+      # Only upstream's master publishes releases. The port's dev and phase branches
+      # just build and keep the artifact above.
+      if: github.repository == 'Borf/BrowEdit3' && github.ref == 'refs/heads/master'
       uses: ncipollo/release-action@v1
       with:
         artifacts: "BrowEdit3_${{ github.run_number }}.zip,BrowEdit3.pdb"
