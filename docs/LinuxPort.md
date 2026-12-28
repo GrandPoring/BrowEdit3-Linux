@@ -256,6 +256,13 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       (also a variable named `output`, a reserved word). Fixed, with a test.
 - [x] GRFs didn't open: their paths from the dialog are in the editor's form and
       went to `grf_open` without `diskPath`. Same for the ffmpeg path. Fixed.
+- [x] Opening Prontera hung for good. SpringRO's own GRFs are encrypted by its client
+      (`spring.dll`); grflib read those entries as empty files, and the `.lub` loader's
+      `while (!eof())` never ends on a failed stream. Now an unreadable GRF entry is
+      logged and skipped (the next GRF's copy is used), and the loader stops on errors.
+      Windows had the same hang. SpringRO maps need unencrypted files from its team.
+- [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
+      on Linux they're skipped, so maps open without their effect lists.
 - [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
 - [ ] Configuration window: a GRF row's file dialog doesn't start at the current file
       (Windows-only `:` check in `Config.cpp`).

@@ -28,8 +28,11 @@ namespace util
 	{
 		for (auto& source : sources)
 		{
+			// A source that has the file but can't read it (an encrypted or damaged GRF
+			// entry) gives nullptr: try the next one.
 			if (source->exists(fileName))
-				return source->open(fileName);
+				if (auto stream = source->open(fileName))
+					return stream;
 		}
 		return nullptr;
 	}
@@ -219,6 +222,11 @@ namespace util
 		GrfError error;
 		unsigned int size = 0;
 		char* data = (char*)grf_index_get(grf, it->second, &size, &error);
+		if (data == nullptr || error.type != GE_SUCCESS)
+		{
+			std::cerr << "GRF: can't read " << fileName << " from " << grfFileName << " (encrypted or damaged), skipping it" << std::endl;
+			return nullptr;
+		}
 		auto ss = new std::istringstream(std::string(data, size));
 		//todo: check if data should really not be freed
 		return ss;

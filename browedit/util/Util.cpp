@@ -1997,12 +1997,9 @@ namespace util
 		{
 			std::ofstream out("tmp.lub", std::ios_base::binary | std::ios_base::out);
 			char buf[1024];
-			while (!lub->eof())
-			{
-				lub->read(buf, 1024);
-				auto count = lub->gcount();
-				out.write(buf, count);
-			}
+			// Stop on any read error, not only at the end: a failed stream never reaches eof.
+			while (lub->read(buf, 1024) || lub->gcount() > 0)
+				out.write(buf, lub->gcount());
 			out.close();
 
 			std::string cmd = browEdit->config.grfEditorPath + "GrfCL.exe -lub .\\tmp.lub .\\tmp.lua";
@@ -2012,11 +2009,8 @@ namespace util
 			if (lua.is_open())
 			{
 				char buf[1024];
-				while (!lua.eof())
-				{
-					lua.read(buf, 1024);
+				while (lua.read(buf, 1024) || lua.gcount() > 0)
 					data += std::string(buf, lua.gcount());
-				}
 				lua.close();
 			}
 			std::filesystem::remove("tmp.lub");
@@ -2025,11 +2019,8 @@ namespace util
 		else //this is a nasty renamed lua file to lub. Shame on you mappers!
 		{
 			char buf[1024];
-			while (!lub->eof())
-			{
-				lub->read(buf, 1024);
+			while (lub->read(buf, 1024) || lub->gcount() > 0)
 				data += std::string(buf, lub->gcount());
-			}
 		}
 
 		return data;
