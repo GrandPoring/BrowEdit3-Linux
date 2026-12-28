@@ -32,7 +32,8 @@ jobs:
     - name: Fix version
       shell: cmd
       run: |
-        echo #define VERSION ${{ github.run_number }}>Version.h
+        rem Parentheses keep a one-digit run number from being read as a redirect (1>).
+        (echo #define VERSION ${{ github.run_number }})>Version.h
         echo.>>Version.h
         type Version.h
 
