@@ -190,6 +190,21 @@ def main():
 
             look_at_new_map(editor)
 
+            # Closing maps: a second one, then everything but the active one.
+            check(editor.call("map.new", name="e2e_second", width=20, height=20)["ok"], "map.new a second map")
+            info = editor.call("map.info")["result"]
+            check(info["name"] == "data\\e2e_second.rsw" and len(info["open_maps"]) == 2, "the new map is active, two open")
+            refused = editor.call("map.close", others=True)
+            check(not refused["ok"] and refused["error"]["layer"] == "editor", "map.close refuses unsaved changes")
+            closed = editor.call("map.close", others=True, discard_changes=True)
+            check(closed["ok"] and closed["result"]["closed"] == ["data\\e2e_test.rsw"], "map.close others: the first map")
+            info = editor.call("map.info")["result"]
+            check(info["open_maps"] == ["data\\e2e_second.rsw"], "map.info: only the active map is left")
+            check(not editor.call("map.close", name="e2e_test")["ok"], "map.close of a map that isn't open: an error")
+            editor.call("map.close", discard_changes=True)
+            check(not editor.call("map.info")["ok"], "map.close of the active map: no map left")
+            check(editor.call("map.new", name="e2e_test", width=40, height=30)["ok"], "the closed map's name can be used again")
+
             # Several clients at once, each answered.
             answers = []
             sockets = []

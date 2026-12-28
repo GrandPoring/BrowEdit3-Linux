@@ -30,10 +30,12 @@ namespace remote
 
 	MapView* activeView(BrowEdit* browEdit)
 	{
-		if (browEdit->activeMapView && browEdit->activeMapView->map)
+		// Views map.close marked closed go at the end of this frame; skip them.
+		if (browEdit->activeMapView && browEdit->activeMapView->map && browEdit->activeMapView->opened)
 			return browEdit->activeMapView;
-		if (!browEdit->mapViews.empty())
-			return &browEdit->mapViews.front();
+		for (auto& view : browEdit->mapViews)
+			if (view.opened)
+				return &view;
 		throw Error("editor", "no map is open (map.open or map.new)");
 	}
 
@@ -237,7 +239,12 @@ namespace remote
 				json info = mapInfo(activeMap(browEdit));
 				json open = json::array();
 				for (auto map : browEdit->maps)
-					open.push_back(util::gameToUtf8(map->name));
+					for (auto& view : browEdit->mapViews)
+						if (view.map == map && view.opened)
+						{
+							open.push_back(util::gameToUtf8(map->name));
+							break;
+						}
 				info["open_maps"] = open;
 				return info;
 			});
@@ -276,7 +283,7 @@ namespace remote
 			{
 				std::string file = mapFile(args["name"]);
 				for (auto& view : browEdit->mapViews)
-					if (view.map->name == file)
+					if (view.map->name == file && view.opened)
 					{
 						browEdit->activeMapView = &view;
 						return mapInfo(view.map);
@@ -286,6 +293,52 @@ namespace remote
 				browEdit->loadMap(file);
 				browEdit->activeMapView = &browEdit->mapViews.back();
 				return mapInfo(browEdit->activeMapView->map);
+			});
+
+		commands.add("map.close", "Closes a map (all its views) and frees its memory, as closing its tab does. Without name, the active map; with others: true, every map but the active one. Refuses a map with unsaved changes unless discard_changes is true.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "name", stringArg("Map name, e.g. payon") },
+				{ "others", booleanArg("Close every map except the active one") },
+				{ "discard_changes", booleanArg("Close even with unsaved changes, losing them") } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				if (args.contains("name") && args.value("others", false))
+					throw Error("arguments", "args: give name or others, not both");
+				std::vector<Map*> closing;
+				if (args.value("others", false))
+				{
+					Map* active = activeMap(browEdit);
+					for (auto map : browEdit->maps)
+						if (map != active)
+							closing.push_back(map);
+				}
+				else if (args.contains("name"))
+				{
+					std::string file = mapFile(args["name"]);
+					for (auto map : browEdit->maps)
+						if (map->name == file)
+							closing.push_back(map);
+					if (closing.empty())
+						throw Error("editor", args["name"].get<std::string>() + " isn't open");
+				}
+				else
+					closing.push_back(activeMap(browEdit));
+
+				if (!args.value("discard_changes", false))
+					for (auto map : closing)
+						if (map->changed)
+							throw Error("editor", util::gameToUtf8(map->name) + " has unsaved changes (map.save first, or discard_changes: true)");
+				json closed = json::array();
+				for (auto map : closing)
+				{
+					// The frame loop removes the views and frees the map, as for a closed tab.
+					for (auto& view : browEdit->mapViews)
+						if (view.map == map)
+							view.opened = false;
+					closed.push_back(util::gameToUtf8(map->name));
+				}
+				return json{ { "closed", closed } };
 			});
 
 		commands.add("map.new", "Creates an empty map and opens it, as File > New. width and height are in ground tiles (a tile is two walkability cells each way). Not saved until map.save.",

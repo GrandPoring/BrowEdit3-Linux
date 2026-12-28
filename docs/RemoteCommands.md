@@ -75,6 +75,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.list` | maps in the GRFs and the RO folder, by part of the name |
 | `map.open` | opens a map (or makes an open one active) |
 | `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
+| `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
 | `objects.get` | one or more objects: rotation, scale, ground height, the type's properties |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
