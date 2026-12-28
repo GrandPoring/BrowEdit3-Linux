@@ -14,10 +14,7 @@
     #include <sys/resource.h>
     #include <sys/types.h>
     #include <sys/sysinfo.h>
-
-    // ToDo: Wayland?
-    #define GLFW_EXPOSE_NATIVE_X11
-    #include <glad/glx.h>
+    // No GLX: nothing needs it, and it would tie BrowEdit to X11 (no native Wayland).
 #endif
 #include <GLFW/glfw3.h>
 #include <GLFW/glfw3native.h>
@@ -47,7 +44,7 @@ static void glfw_close_callback(GLFWwindow* window)
 #ifdef _WIN32
 void APIENTRY onDebug(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
 #else
-void onDebug(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, GLvoid* userParam)
+void onDebug(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar* message, const void* userParam)
 #endif
 {
     if (id == 131185 || // VIDEO memory
@@ -98,8 +95,6 @@ bool BrowEdit::glfwBegin()
         !gladLoadGL((GLADloadfunc)glfwGetProcAddress)
         #ifdef _WIN32
             || !gladLoadWGL(GetDC(glfwGetWin32Window(window)), (GLADloadfunc)glfwGetProcAddress)
-        #else
-            || !gladLoadGLX(glfwGetX11Display(), XDefaultScreen(glfwGetX11Display()), (GLADloadfunc)glfwGetProcAddress)
         #endif
     )
     {
@@ -225,14 +220,8 @@ void BrowEdit::calcMemoryLimits()
                 wglGetGPUIDsAMD(static_cast<UINT>(gpus.size()), gpus.data());
                 wglGetGPUInfoAMD(gpus[0], WGL_GPU_RAM_AMD, GL_UNSIGNED_INT, sizeof(memoryLimits.gpuSize), &memoryLimits.gpuSize);
             }
-        #else
-            if (GLAD_GLX_AMD_gpu_association)
-            {
-                std::vector<unsigned int> gpus(glxGetGPUIDsAMD(0, 0));
-                glxGetGPUIDsAMD(static_cast<UINT>(gpus.size()), gpus.data());
-                glxGetGPUInfoAMD(gpus[0], GLX_GPU_RAM_AMD, GL_UNSIGNED_INT, sizeof(memoryLimits.gpuSize), &memoryLimits.gpuSize);
-            }
         #endif
+        // On Linux the total isn't known without GLX; the free memory below still is.
         memoryLimits.gpuSize *= 1024 * 1024;
 
         glGetInteger64v(GL_TEXTURE_FREE_MEMORY_ATI, kb);

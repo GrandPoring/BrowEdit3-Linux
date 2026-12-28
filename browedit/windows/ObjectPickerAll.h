@@ -1,6 +1,7 @@
 #pragma once
 
 #include "browedit/BrowEdit.h"
+#include "browedit/platform/Sound.h"
 #include "browedit/actions/GroupAction.h"
 #include "browedit/components/LubRenderer.h"
 #include "browedit/components/RswEffectRenderer.h"
@@ -366,7 +367,7 @@ public:
 							is->read(buffer, len);
 							delete is;
 
-							PlaySound(buffer, NULL, SND_MEMORY | SND_ASYNC);
+							platform::playSound(buffer, len);
 							delete[] buffer;
 						}
 					}

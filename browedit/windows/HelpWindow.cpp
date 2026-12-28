@@ -1,8 +1,5 @@
-#ifdef _WIN32
-    #include <Windows.h>
-    #include <shellapi.h>
-#endif
 #include <browedit/BrowEdit.h>
+#include <browedit/platform/Process.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/ResourceManager.h>
 #include <browedit/gl/Texture.h>
@@ -19,7 +16,7 @@ void gotoPage(const std::string& f, bool recordHistory = true)
 {
     if (f.substr(0, 4) == "http")
     {
-        ShellExecuteA(NULL, "open", f.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        platform::openWithDefaultApp(f);
     }
     else
     {

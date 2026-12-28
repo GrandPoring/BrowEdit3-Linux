@@ -8,7 +8,6 @@
 #include <imgui_internal.h>
 #include <iostream>
 #include <fstream>
-#include <ShlObj_core.h>
 
 #include <browedit/Map.h>
 #include <browedit/BrowEdit.h>
@@ -19,18 +18,17 @@
 #include <browedit/gl/Texture.h>
 #include <stb/stb_image.h>
 
-#ifdef WIN32
-	#include <Windows.h>
-	#include <direct.h>
-	#include <commdlg.h>
+#include <browedit/platform/Dialogs.h>
+#include <browedit/platform/Process.h>
 
+#ifdef _WIN32
+	// Only for callstack(), which uses the Windows debug help library.
+	#include <Windows.h>
 	#include <DbgHelp.h>
 	#pragma comment(lib,"dbghelp.lib")
-
-	#define GLFW_EXPOSE_NATIVE_WIN32
-	#define GLFW_NATIVE_INCLUDE_NONE
+#else
+	#include <execinfo.h>
 #endif
-#include <GLFW/glfw3native.h>
 
 // The hacks are continuing
 extern BrowEdit* browEdit;
@@ -642,7 +640,6 @@ namespace util
 	template bool InputTextMulti<RswSound>(BrowEdit* browEdit, Map* map, const std::vector<RswSound*>& data, const char* label, const std::function<std::string* (RswSound*)>& getProp);
 	template bool InputTextMulti<RswModel>(BrowEdit* browEdit, Map* map, const std::vector<RswModel*>& data, const char* label, const std::function<std::string* (RswModel*)>& getProp);
 
-	const ImGuiDataTypeInfo* ImGui::DataTypeGetInfo(ImGuiDataType data_type);
 	bool DragScalarNMultiLabel(const char* label, ImGuiDataType data_type, void* p_data, int components, float v_speed, const void* p_min, const void* p_max, const std::vector<const char*> &formats, ImGuiSliderFlags flags)
 	{
 		ImGuiWindow* window = ImGui::GetCurrentWindow();
@@ -1757,106 +1754,17 @@ namespace util
 
 	std::string SelectFileDialog(std::string defaultFilename, const char* filter)
 	{
-		CoInitializeEx(0, 0);
-		char curdir[100];
-		_getcwd(curdir, 100);
-
-		char buf[256];
-		ZeroMemory(&buf, sizeof(buf));
-		strcpy_s(buf, 256, defaultFilename.c_str());
-
-		OPENFILENAME ofn;
-		ZeroMemory(&ofn, sizeof(ofn));
-		ofn.lStructSize = sizeof(ofn);
-		ofn.hwndOwner = glfwGetWin32Window(browEdit->window);
-		ofn.lpstrFile = buf;
-		ofn.nMaxFile = 1024;
-		ofn.lpstrFilter = filter;
-		ofn.nFilterIndex = 2;
-		ofn.lpstrFileTitle = NULL;
-		ofn.nMaxFileTitle = 0;
-		ofn.lpstrInitialDir = NULL;
-		ofn.Flags = OFN_PATHMUSTEXIST | OFN_ENABLESIZING | OFN_OVERWRITEPROMPT;
-		if (GetOpenFileName(&ofn))
-		{
-			_chdir(curdir);
-			return buf;
-		}
-		_chdir(curdir);
-		return "";
+		return platform::openFileDialog(defaultFilename, filter);
 	}
 
 	std::string SaveAsDialog(const std::string& fileNameStr, const char* filter)
 	{
-		CoInitializeEx(0, 0);
-
-		char fileName[1024];
-		strcpy_s(fileName, 1024, fileNameStr.c_str());
-		
-		char curdir[100];
-		_getcwd(curdir, 100);
-
-		OPENFILENAME ofn;
-		ZeroMemory(&ofn, sizeof(ofn));
-		ofn.lStructSize = sizeof(ofn);
-		ofn.hwndOwner = glfwGetWin32Window(browEdit->window);
-		ofn.lpstrFile = fileName;
-		ofn.nMaxFile = 1024;
-		ofn.lpstrFilter = filter;
-		ofn.nFilterIndex = 2;
-		ofn.lpstrFileTitle = NULL;
-		ofn.nMaxFileTitle = 0;
-		ofn.lpstrInitialDir = NULL;
-		ofn.Flags = OFN_PATHMUSTEXIST | OFN_ENABLESIZING | OFN_OVERWRITEPROMPT;
-		if (GetSaveFileName(&ofn))
-		{
-			std::string newFileName(fileName);
-			if (newFileName.rfind(".") > newFileName.rfind("\\"))
-				newFileName = newFileName.substr(0, newFileName.rfind("."));
-			_chdir(curdir);
-			return fileName;
-		}
-		_chdir(curdir);
-		return "";
+		return platform::saveFileDialog(fileNameStr, filter);
 	}
 
-	int CALLBACK BrowseCallBackProc(HWND hwnd, UINT uMsg, LPARAM lParam, LPARAM lpData)
-	{
-		switch (uMsg)
-		{
-		case BFFM_INITIALIZED:
-			::SendMessage(hwnd, BFFM_SETSELECTION, TRUE, lpData);
-			break;
-		}
-		return 0;
-	}
 	std::string SelectPathDialog(std::string path, std::string title)
 	{
-		CoInitializeEx(0, 0);
-		CHAR szDir[MAX_PATH];
-		BROWSEINFO bInfo;
-		bInfo.hwndOwner = glfwGetWin32Window(browEdit->window);
-		bInfo.pidlRoot = NULL;
-		bInfo.pszDisplayName = szDir;
-		bInfo.lpszTitle = title.c_str();
-		bInfo.ulFlags = 0;
-		bInfo.lpfn = BrowseCallBackProc;
-		if (path.find(":") == std::string::npos)
-			path = std::filesystem::current_path().string() + "\\" + path; //TODO: fix this
-
-		bInfo.lParam = (LPARAM)path.c_str();
-		bInfo.iImage = -1;
-
-		LPITEMIDLIST lpItem = SHBrowseForFolder(&bInfo);
-		if (lpItem != NULL)
-		{
-			SHGetPathFromIDList(lpItem, szDir);
-			std::string retpath = szDir;
-			if (retpath[retpath.size() - 1] != '\\')
-				retpath += "\\";
-			return retpath;
-		}
-		return "";
+		return platform::selectFolderDialog(path, title);
 	}
 
 	glm::quat RotationBetweenVectors(glm::vec3 start, glm::vec3 dest) {
@@ -1932,7 +1840,7 @@ namespace util
 
 	std::string callstack()
 	{
-#ifdef WIN32
+#ifdef _WIN32
 //#ifdef _DEBUG
 #if 1
 		if (IsDebuggerPresent())
@@ -2096,16 +2004,8 @@ namespace util
 			}
 			out.close();
 
-			STARTUPINFO info = { sizeof(info) };
-			PROCESS_INFORMATION processInfo;
 			std::string cmd = browEdit->config.grfEditorPath + "GrfCL.exe -lub .\\tmp.lub .\\tmp.lua";
-
-			if (CreateProcess(nullptr, (LPSTR)cmd.c_str(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &info, &processInfo))
-			{
-				WaitForSingleObject(processInfo.hProcess, INFINITE);
-				CloseHandle(processInfo.hProcess);
-				CloseHandle(processInfo.hThread);
-			}
+			platform::runAndWait(cmd);
 			data = "";
 			std::ifstream lua("tmp.lua", std::ios_base::binary | std::ios_base::in);
 			if (lua.is_open())
@@ -2143,8 +2043,8 @@ namespace util
 		if (fileName.size() >= 4) {
 			std::string ext = fileName.substr(fileName.size() - 4);
 
-			if (_stricmp(ext.c_str(), ".tga") == 0 ||
-				_stricmp(ext.c_str(), ".png") == 0) {
+			if (util::iequals(ext, ".tga") ||
+				util::iequals(ext, ".png")) {
 				ditherDividerShift = 4;
 				ditherDivider = 16;
 				ditherMultiplier = 17;

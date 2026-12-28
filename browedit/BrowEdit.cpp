@@ -2,7 +2,11 @@
 #include "Version.h"
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
-#include <BugTrap.h>
+#ifdef _WIN32
+	#include <BugTrap.h>
+#else
+	#include <browedit/platform/CrashHandler.h>
+#endif
 
 #include <iostream>
 #include <fstream>
@@ -48,7 +52,7 @@
 	extern "C" __declspec(dllexport) DWORD AmdPowerXpressRequestHighPerformance = 0x00000001;
 #endif
 
-#ifndef _DEBUG
+#if defined(_WIN32) && !defined(_DEBUG)
 #pragma comment(lib, "BugTrap-x64.lib") // Link to ANSI DLL
 #endif
 
@@ -56,11 +60,15 @@ void fixEffectPreviews();
 
 static void SetupExceptionHandler()
 {
+#ifndef _WIN32
+	platform::installCrashHandler("V3." QUOTE(VERSION));
+#else
 	BT_InstallSehFilter();
 	BT_SetAppName("Browedit");
 	BT_SetAppVersion("V3." QUOTE(VERSION));
 	BT_SetFlags(BTF_DETAILEDMODE | BTF_SCREENCAPTURE);
 	BT_SetSupportURL("https://discord.gg/bQaj5dKtbV");
+#endif
 }
 
 int main()

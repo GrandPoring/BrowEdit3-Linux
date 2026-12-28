@@ -59,7 +59,9 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-The editor itself doesn't build yet; that's Phases 2 and 3.
+This builds `build/browedit3`. It doesn't get far yet: it looks for
+`data\defaulthotkeys.json` with a backslash, which Linux reads as part of the name
+(Phase 4). File dialogs need `zenity` or `kdialog` at run time.
 
 ## Phases
 
@@ -133,26 +135,52 @@ Done when: every file not listed in Phase 3 compiles on Linux and still on Windo
 
 ### Phase 3: the platform layer (`phase/3-platform`)
 
-A `browedit/platform/` module with Windows and Linux implementations:
+`browedit/platform/`: one header per feature, `*_linux.cpp` built by CMake on Linux,
+`*_win32.cpp` listed in the `.vcxproj` for Windows. Tests: `tests/test_platform.cpp`.
 
-| Feature | Today (file) | Linux |
-|---|---|---|
-| Open, save and folder dialogs | `GetOpenFileName`, `GetSaveFileName`, `SHBrowseForFolder` (`util/Util.cpp`) | A cross-platform library (nativefiledialog-extended or portable-file-dialogs) for both systems |
-| Run a program and read its output | `CreateProcess` with pipes (`windows/CinematicModeWindow.cpp`, `util/Util.cpp`) | `posix_spawn` with pipes |
-| Play a sound from memory | `PlaySound` (`components/Rsw.Sound.cpp`, `windows/ObjectPickerAll.h`, `windows/ObjectSelectWindow.Objects.cpp`) | miniaudio for both systems |
-| Open a file, folder or URL | `ShellExecute` (`Map.cpp`, `windows/HelpWindow.cpp`) | `xdg-open` |
-| Error message box | `MessageBox` (`Config.cpp`, `Map.cpp`) | The dialog library, or an ImGui popup |
-| Console colours and UTF-8 | `SetConsole*` (`util/Console.cpp`) | ANSI escape codes |
-| CPU and memory use | `GetProcessTimes`, `GetProcessMemoryInfo` (`windows/Toolbar.cpp`, `BrowEdit.glfw.cpp`) | `getrusage`, `/proc/self/statm` |
-| Window icon | `WM_SETICON` (`BrowEdit.glfw.cpp`) | `glfwSetWindowIcon` (works on both) |
-| Debugger check | `IsDebuggerPresent` (`util/Util.cpp`) | `/proc/self/status` `TracerPid` |
-| Sleep, working directory | `Sleep`, `_getcwd`, `_chdir` | `std::this_thread::sleep_for`, `std::filesystem` |
-| Crash reports | BugTrap (`BrowEdit.cpp`) | Windows only; on Linux a signal handler that writes a backtrace |
-| Fast-GPU hint | `NvOptimusEnablement` exports (`BrowEdit.cpp`) | Windows only; not needed on Linux |
-| Loading RagEffects | `LoadLibraryA`, `GetProcAddress` (`components/RagEffects.cpp`) | `dlopen`, `dlsym`, behind a small `platform::Library` |
+| Feature | Was (file) | Now | Linux |
+|---|---|---|---|
+| Open, save and folder dialogs | `GetOpenFileName`, `GetSaveFileName`, `SHBrowseForFolder` (`util/Util.cpp`) | `platform/Dialogs.h` | portable-file-dialogs ([ADR 0012](adr/0012-file-dialogs-on-linux.md)); the Win32 code is unchanged on Windows |
+| Error and warning boxes | `MessageBox` (`Config.cpp`, `Map.cpp`) | `platform/Dialogs.h` | portable-file-dialogs, and also printed to stderr |
+| Run a program; pipe data into one | `CreateProcess` (`util/Util.cpp` for GrfCL, `windows/CinematicModeWindow.cpp` for ffmpeg) | `platform/Process.h` | `posix_spawn` through `/bin/sh`, with pipes |
+| Open a URL or show a file | `ShellExecute` (`windows/HelpWindow.cpp`, `Map.cpp`) | `platform/Process.h` | `xdg-open` (shows the file's folder) |
+| Play a sound from memory | `PlaySound` (`components/Rsw.Sound.cpp`, `windows/ObjectPickerAll.h`) | `platform/Sound.h` | miniaudio ([ADR 0013](adr/0013-sound-on-linux.md)) |
+| Load a shared library | `LoadLibraryA`, `GetProcAddress` (`components/RagEffects.cpp`) | `platform/Library.h` | `dlopen` (`./libRagEffects.so`, `data/libRagEffects.so`) |
+| Crash reports | BugTrap (`BrowEdit.cpp`) | BugTrap stays on Windows | `platform/CrashHandler.h`: prints a backtrace to stderr |
 
-Done when: the whole project compiles and links on Linux, and Windows behaves as
-before.
+Done:
+
+- [x] The table above, test-first where a test can run without a desktop, a sound
+      device or a user (10 test cases).
+- [x] `util/Console.cpp`, `BrowEdit.glfw.cpp`: these already had Linux branches from
+      upstream; they now compile. Upstream's GLX code never had (`glxGetGPUIDsAMD`
+      for `glXGetGPUIDsAMD`) and needs X11, so it's gone: on Linux the status bar
+      shows free GPU memory but not the total on AMD.
+- [x] `Util.cpp`'s `DataTypeGetInfo` redeclaration, `<GLFW/glfw3.h>`'s case, a
+      `sprintf_s` with no arguments, Windows-only includes.
+- [x] `PlaySound` with `SND_ASYNC` was given a buffer that was freed right after the
+      call (it reads it while playing). `platform::playSound` keeps a copy.
+- [x] The whole editor compiles and links on Linux with clang; `browedit3` is in the
+      default build.
+- [ ] The Windows build in CI. **The `*_win32.cpp` files were written on Linux and
+      haven't been compiled yet**: they're the Win32 code moved out of the editor,
+      with as few changes as possible.
+- Left as they were: the window icon (`WM_SETICON`, Windows only; Linux has no
+      icon yet, Phase 6), the fast-GPU exports, memory use on Linux (upstream's
+      `getrusage` code, which shows the peak, not the current use), the CPU counter in
+      `Toolbar.cpp` (commented out upstream).
+- Not ported: `windows/ObjectSelectWindow.Objects.cpp` still calls `PlaySound`, but
+      it isn't in the project (dead code upstream).
+
+Manual checklist, for a desktop (Phase 6 repeats it with real maps):
+
+- [ ] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
+      (zenity) and KDE (kdialog). The second filter is selected, as on Windows.
+- [ ] The "data folder not found" warning shows a box.
+- [ ] Sound preview in the object picker and on a sound object.
+- [ ] Help window links open the browser; "export walkable minimap" opens the folder.
+- [ ] Cinematic video export with ffmpeg.
+- [ ] A crash (e.g. `kill -SEGV`) prints a backtrace.
 
 ### Phase 4: files and paths (`phase/4-paths`)
 

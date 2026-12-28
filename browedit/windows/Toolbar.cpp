@@ -1,5 +1,5 @@
-#include <Windows.h>
 #include <glad/gl.h>
+#include <format>
 #include <browedit/Icons.h>
 #include <browedit/BrowEdit.h>
 #include <browedit/MapView.h>
@@ -156,11 +156,9 @@ void BrowEdit::toolbar()
 	lastUserCPU = user;
 	lastSysCPU = sys;*/
 
-	static char images[100];
+	std::string images;
 	if (util::ResourceManager<Image>::count() > 0)
-		sprintf_s(images, 100, "Images(%zu), ", util::ResourceManager<Image>::count());
-	else
-		sprintf_s(images, 100, "");
+		images = std::format("Images({}), ", util::ResourceManager<Image>::count());
 
 	std::string stats = std::format("Load: Tex({}), Models({}), {}Mem({:.3g} {} / {:.3g} {}), GPU({:.3g} {} / {:.3g} {})",
 		util::ResourceManager<gl::Texture>::count(), util::ResourceManager<Rsm>::count(), images,
