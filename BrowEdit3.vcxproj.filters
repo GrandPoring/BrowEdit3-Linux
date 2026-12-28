@@ -244,6 +244,15 @@
     <ClCompile Include="browedit\remote\EditorCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\remote\ObjectCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\remote\ResourceCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\remote\ViewCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\remote\Server.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
@@ -802,6 +811,12 @@
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\remote\Commands.h">
+      <Filter>browedit\remote</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\remote\Coordinates.h">
+      <Filter>browedit\remote</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\remote\EditorAccess.h">
       <Filter>browedit\remote</Filter>
     </ClInclude>
     <ClInclude Include="browedit\remote\Server.h">
