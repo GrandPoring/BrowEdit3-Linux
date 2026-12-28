@@ -187,12 +187,13 @@ Done:
 Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 
 - [ ] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
+      (zenity: RO folder, GRFs and Save as work)
       (zenity) and KDE (kdialog). The second filter is selected, as on Windows.
 - [ ] The "data folder not found" warning shows a box.
-- [ ] Sound preview in the object picker and on a sound object.
+- [x] Sound preview on a sound object. (The object picker's Play: not yet.)
 - [ ] Help window links open the browser; "export walkable minimap" opens the folder.
 - [ ] Cinematic video export with ffmpeg.
-- [ ] A crash (e.g. `kill -SEGV`) prints a backtrace.
+- [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
 - [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
       Windows (mixed case); from one extracted on Linux with Korean folder names; save
       it and check the files land next to the originals, not in new folders.
@@ -240,17 +241,17 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] On Linux it looks for `./libRagEffects.so`, then `data/libRagEffects.so`.
 - Linux has no effect previews until a Linux build of RagEffects exists (it's closed
       source). Effects still show as markers and can be placed and edited.
-- [ ] Manual: on Linux, the start-up log says the library wasn't found once, and maps
+- [x] Manual: on Linux, the start-up log says the library wasn't found once, and maps
       with effects open and render.
 
 ### Phase 6: run it and fix what breaks (`phase/6-testing`)
 
-- [ ] Start-up, configuration window, opening a map.
-- [ ] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
+- [x] Start-up, configuration window, opening a map.
+- [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow, (each opens on Mesa; sprite mode has no code upstream)
       cinematic.
 - [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
       Windows build's output for the same edits.
-- [ ] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
+- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA). (lightmapper run on Mesa/Intel: shadows come out; NVIDIA not yet)
 - [ ] Model editor, sound preview, cinematic export.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
