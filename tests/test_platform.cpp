@@ -78,6 +78,20 @@ TEST_CASE("Library loads a shared library and finds a function")
 	CHECK(libm.symbol("not_a_symbol_in_libm") == nullptr);
 }
 
+TEST_CASE("Library::get fills in a function pointer, or nullptr if it's missing")
+{
+	platform::Library libm;
+	REQUIRE_MESSAGE(libm.open("libm.so.6"), libm.error());
+	double (*sine)(double) = nullptr;
+	CHECK(libm.get("sin", sine));
+	REQUIRE(sine != nullptr);
+	CHECK((*sine)(0.0) == 0.0);
+
+	int (*missing)(int) = reinterpret_cast<int (*)(int)>(&libm);   // anything but nullptr
+	CHECK_FALSE(libm.get("not_a_symbol_in_libm", missing));
+	CHECK(missing == nullptr);
+}
+
 TEST_CASE("Library reports a library it can't load")
 {
 	platform::Library missing;
