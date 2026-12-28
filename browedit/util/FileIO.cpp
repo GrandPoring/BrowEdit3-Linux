@@ -219,7 +219,9 @@ namespace util
 		if (it == lookup.end())
 			throw "error";
 
-		GrfError error;
+		// grflib only sets the error on a file's first read (later reads return the cached
+		// data untouched), so start it as success.
+		GrfError error = {};
 		unsigned int size = 0;
 		char* data = (char*)grf_index_get(grf, it->second, &size, &error);
 		if (data == nullptr || error.type != GE_SUCCESS)

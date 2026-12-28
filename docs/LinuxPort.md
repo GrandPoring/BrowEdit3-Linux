@@ -270,6 +270,14 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       `NodeRenderContext` whose `outlineFbo` was never set. All 82 pointer members
       in the editor's headers without a default now start as `nullptr`, and
       `tests/test_sources.cpp` fails on any new one (upstream merges included).
+- [x] `.str` effect textures were looked up without their folder:
+      `std::filesystem::path` only splits on `\` on Windows. New `util::parentPath`
+      and `util::fileName` (tested) split the editor's paths on both systems; used for
+      STR textures, "show in object picker" and the skybox names.
+- [x] A GRF file read a second time was reported as unreadable: grflib leaves the
+      error untouched for cached files. The error now starts as success.
+- [x] Saving: `test01.rsw/.gnd/.gat`, `.extra.json` and the effect `.lub` landed in the
+      RO folder's existing `data/` folders.
 - [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
       resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
       Multi-viewport is now off on Linux; panels stay inside the main window.

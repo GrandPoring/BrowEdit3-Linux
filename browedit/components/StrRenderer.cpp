@@ -1,4 +1,5 @@
 #include "StrRenderer.h"
+#include <browedit/util/Util.h>
 #include "Rsm.h"
 #include "Rsw.h"
 #include "Gnd.h"
@@ -83,14 +84,14 @@ void StrRenderer::render(NodeRenderContext& context)
 				util::ResourceManager<gl::TexturePoT>::unload(t);
 		textures.clear();
 
-		std::filesystem::path strFolder = std::filesystem::path(str->fileName).parent_path();
+		const std::string strFolder = util::parentPath(str->fileName);
 
 		for (auto& layer : str->layers) {
 			std::vector<gl::TexturePoT*> layerTextures;
 
 			for (auto& textureFilename : layer->textures) {
-				std::filesystem::path finalPath = strFolder / textureFilename;
-				layerTextures.push_back(util::ResourceManager<gl::TexturePoT>::load(finalPath.string()));
+				const std::string finalPath = strFolder.empty() ? textureFilename : strFolder + "\\" + textureFilename;
+				layerTextures.push_back(util::ResourceManager<gl::TexturePoT>::load(finalPath));
 			}
 
 			textures.push_back(layerTextures);

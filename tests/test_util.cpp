@@ -22,3 +22,16 @@ TEST_CASE("iequals compares ASCII text ignoring case, like _stricmp == 0")
 	CHECK_FALSE(util::iequals(".gif", ".tga"));
 	CHECK_FALSE(util::iequals("a", ""));
 }
+
+// The editor's paths use backslashes; std::filesystem::path only splits on them on Windows.
+TEST_CASE("util::parentPath and util::fileName split the editor's paths on every system")
+{
+	CHECK(util::parentPath("data\\texture\\effect\\20th_firework\\fiw.str") == "data\\texture\\effect\\20th_firework");
+	CHECK(util::fileName("data\\texture\\effect\\20th_firework\\fiw.str") == "fiw.str");
+	CHECK(util::parentPath("data/model/camp/tent.rsm") == "data/model/camp");
+	CHECK(util::fileName("data/model/camp/tent.rsm") == "tent.rsm");
+	CHECK(util::parentPath("tent.rsm") == "");
+	CHECK(util::fileName("tent.rsm") == "tent.rsm");
+	CHECK(util::parentPath("") == "");
+	CHECK(util::fileName("") == "");
+}
