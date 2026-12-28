@@ -64,11 +64,17 @@ bool Config::showWindow(BrowEdit* browEdit)
 			if (!path.empty()) ropath = util::iso_8859_1_to_utf8(path);
 		}
 		ImGui::Text("GRF Files");
-		if(ImGui::BeginListBox("##GRFs"))
+		// Widths that keep each row's buttons, and the Add button next to the list, in view
+		// however narrow the window is: the path field takes what's left.
+		const ImGuiStyle& uiStyle = ImGui::GetStyle();
+		auto buttonWidth = [&](const char* label) { return ImGui::CalcTextSize(label, nullptr, true).x + uiStyle.FramePadding.x * 2 + uiStyle.ItemSpacing.x; };
+		const float rowButtons = buttonWidth("Browse") + buttonWidth("Remove") + buttonWidth("Up") + buttonWidth("Down");
+		if(ImGui::BeginListBox("##GRFs", ImVec2(-buttonWidth("Add"), 0)))
 		{
 			for (int i = 0; i < grfs.size(); i++)
 			{
 				ImGui::PushID(i);
+				ImGui::SetNextItemWidth(-rowButtons);
 				ImGui::InputText("##", &grfs[i]);
 				ImGui::SameLine();
 				if (ImGui::Button("Browse##grf"))
