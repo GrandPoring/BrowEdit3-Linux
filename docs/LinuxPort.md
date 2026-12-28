@@ -70,6 +70,11 @@ cd ~/browedit3 && /path/to/BrowEdit3-Linux/build/browedit3
 
 File dialogs need `zenity` or `kdialog` at run time.
 
+If GCC 14 is also installed, clang 18 uses its standard library and crashes compiling
+`MapView.cpp`. Point it at GCC 13's:
+`cmake -B build -DCMAKE_CXX_FLAGS=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13`
+(the Linux CI job does this).
+
 ## Phases
 
 ### Phase 0: preparation (done)
