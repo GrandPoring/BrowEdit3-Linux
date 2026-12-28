@@ -41,8 +41,36 @@ static void SetupExceptionHandler()
 #endif
 }
 
-int main()
+static void usage()
 {
+	std::cout << "Usage: browedit3 [--remote [--remote-socket <path>]]\n"
+		"  --remote                 accept remote commands on a local socket (docs/RemoteCommands.md)\n"
+		"  --remote-socket <path>   where to listen (default: $XDG_RUNTIME_DIR/browedit3/remote.sock)\n";
+}
+
+int main(int argc, char** argv)
+{
+	BrowEdit editor;
+	for (int i = 1; i < argc; i++)
+	{
+		std::string arg = argv[i];
+		if (arg == "--remote")
+			editor.remoteEnabled = true;
+		else if (arg == "--remote-socket" && i + 1 < argc)
+			editor.remoteSocketPath = argv[++i];
+		else if (arg == "--help" || arg == "-h")
+		{
+			usage();
+			return 0;
+		}
+		else
+		{
+			std::cerr << "Unknown argument: " << arg << "\n";
+			usage();
+			return 1;
+		}
+	}
+
 #ifndef _DEBUG
 	SetupExceptionHandler();
 #endif
@@ -87,5 +115,5 @@ int main()
 
 )V0G0N" << std::endl;
 
-	BrowEdit().run();
+	editor.run();
 }

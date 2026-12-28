@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: plan, 2026-12-28.
+Status: M0 done (2026-12-28); M1 next.
 
 ## Goal
 
@@ -43,19 +43,45 @@ bug is:
 Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 `arguments` (failed validation), `editor` (the edit failed or threw).
 
-## Protocol (draft; fixed in M0's ADR)
+## Protocol (version 1; docs/adr/0019-remote-commands.md)
 
-- A Unix socket, owner-only (`$XDG_RUNTIME_DIR/browedit3/remote.sock`; the dev container
-  puts it in a folder shared with the host). Windows later: the same messages over a
-  local TCP port with a token.
+- Start the editor with `--remote` (and `--remote-socket <path>` to choose where). It
+  listens on a Unix socket, owner-only, at `$XDG_RUNTIME_DIR/browedit3/remote.sock` by
+  default. Not available on Windows yet (later: the same messages over a local TCP port
+  with a token).
 - One JSON object per line, each way:
   - request: `{"id": 7, "command": "objects.add_model", "args": {...}}`
   - answer: `{"id": 7, "ok": true, "result": {...}}`, or
     `{"id": 7, "ok": false, "error": {"layer": "arguments", "message": "..."}}`
-- Commands run on the **main thread**, picked up once per frame in `BrowEdit::run`, so
-  they never race the renderer or the GUI. Slow ones (loading a map, the lightmapper)
-  answer when done; the client waits.
+- A connection may send several requests; they're answered in order.
+- Commands run on the **main thread**, at the start of a frame, so they never race the
+  renderer or the GUI. Slow ones (loading a map, the lightmapper) answer when done; the
+  client waits.
+- Arguments are checked against the command's schema before it runs; unknown arguments
+  are refused.
+- `editor.ping` returns `{"protocol": 1, "editor": "..."}`. Adding commands or optional
+  arguments keeps the protocol version; changing or removing them raises it.
+- Every request and answer is written to `remote.log` beside the socket.
 - Images (screenshots) come back as base64 PNG in the result.
+
+### Commands so far
+
+| Command | Does |
+|---|---|
+| `editor.ping` | protocol and editor version |
+| `commands.list` | every command, its description and argument schema |
+| `map.info` | the active map: name, size in tiles and cells, version, object counts, unsaved changes; the open maps |
+| `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
+| `editor.quit` | closes the editor; refuses with unsaved changes unless `discard_changes` |
+
+### Trying it
+
+```sh
+./browedit3 --remote &
+tools/browedit-cmd editor.ping
+tools/browedit-cmd map.new '{"name": "test", "width": 40, "height": 40}'
+tools/browedit-cmd map.info
+```
 
 ## Coordinates
 

@@ -23,7 +23,8 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y --no-install-recommends build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev
+        sudo apt-get install -y --no-install-recommends build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev \
+          xvfb libgl1-mesa-dri
 
     # The runner also has GCC 14, whose standard library clang 18 picks by default and
     # crashes on (MapView.cpp). Use GCC 13's, Ubuntu 24.04's default.
@@ -37,6 +38,16 @@ jobs:
 
     - name: Test
       run: ctest --test-dir build --output-on-failure
+
+    # The real editor, driven over its remote command socket on a virtual display with
+    # Mesa's software OpenGL (docs/RemoteCommands.md).
+    - name: End-to-end test
+      env:
+        LIBGL_ALWAYS_SOFTWARE: "1"
+      run: |
+        Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+        sleep 2
+        DISPLAY=:99 timeout 300 python3 tests/remote_e2e.py build/browedit3
 
     - name: Package
       run: |

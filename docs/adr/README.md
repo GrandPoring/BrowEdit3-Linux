@@ -23,6 +23,7 @@ follows from it. They follow Michael Nygard's format (see [ADR 0001](0001-record
 | [0016](0016-release-and-feature-branches.md) | Release branches and feature branches after 0.1 | Accepted |
 | [0017](0017-editor-library.md) | The tests link the editor's code | Accepted |
 | [0018](0018-korean-text.md) | Korean names shown as Korean | Accepted |
+| [0019](0019-remote-commands.md) | Remote commands | Accepted |
 
 ## Writing a new one
 

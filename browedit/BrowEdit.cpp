@@ -1,4 +1,5 @@
 #include "BrowEdit.h"
+#include <browedit/remote/Server.h>
 #include <browedit/platform/Paths.h>
 #include "Version.h"
 #include <glad/gl.h>
@@ -68,6 +69,17 @@ void BrowEdit::run()
 		windowData.objectWindowVisible = false;
 	registerActions();
 	HotkeyRegistry::init(config.hotkeys);
+	if (remoteEnabled)
+	{
+		remoteServer = new remote::Server();
+		std::string error;
+		if (!remoteServer->start(remoteSocketPath, error))
+		{
+			std::cerr << "Remote commands: " << error << std::endl;
+			delete remoteServer;
+			remoteServer = nullptr;
+		}
+	}
 	{
 		try {
 			// Names in the file are in the old form (docs/adr/0018-korean-text.md).
@@ -149,6 +161,8 @@ void BrowEdit::run()
 	{
 		if (!glfwLoopBegin())
 			break;
+		if (remoteServer)
+			remoteServer->poll(this); // before the frame, so the GUI shows the result
 		imguiLoopBegin();
 
 		if (cursor != nullptr)
@@ -400,6 +414,8 @@ void BrowEdit::run()
 		glfwLoopEnd();
 	}
 	
+	delete remoteServer; // stops it: clients still waiting get an error
+	remoteServer = nullptr;
 	NodeRenderer::end();
 	imguiEnd();
 	glfwEnd();
