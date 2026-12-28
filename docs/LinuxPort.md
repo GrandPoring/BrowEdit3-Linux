@@ -248,14 +248,15 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 ### Phase 6: run it and fix what breaks (`phase/6-testing`)
 
 - [x] Start-up, configuration window, opening a map.
-- [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow, (each opens on Mesa; sprite mode has no code upstream)
-      cinematic.
+- [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
+      cinematic (each opens on Mesa; sprite mode has no code upstream).
 - [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
       Windows build's output for the same edits.
-- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA). (CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
+- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
+      CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
       needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks. On NVIDIA (PRIME offload) it
-      works: shadows in about 0.3 s on Prontera.)
+      works: shadows in about 0.3 s on Prontera.
 - [ ] Model editor, sound preview, cinematic export.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
@@ -316,8 +317,11 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       executable, `data/` and `docs/`) as a build artifact. Checked in a clean `ubuntu:24.04`
       container; not yet run on GitHub.
 - [x] Linux build instructions in `docs/Readme.md`.
-- [ ] Releases: attach the tarball to releases, later an AppImage or Flatpak. With a
-      system-wide install, `config.json` and `imgui.ini` need a home of their own
+- [x] Releases: pushing a `linux-v*` tag builds the tarball (with `imgui.ini`'s default
+      layout) and publishes a GitHub release with the notes in `docs/releases/<tag>.md`.
+      First one: `linux-v0.1`, after Phase 6's first desktop session. The unticked
+      Phase 6 items carry over to the next release.
+- [ ] Later an AppImage or Flatpak. With a system-wide install, `config.json` and `imgui.ini` need a home of their own
       (`~/.config/browedit3/`); that's an ADR to write then (ADR 0014).
 
 ### Keeping up with upstream (ongoing)
