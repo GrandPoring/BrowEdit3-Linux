@@ -313,9 +313,11 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       don't change ([ADR 0018](adr/0018-korean-text.md)). Checked by saving a map as a new
       name unchanged: the `.gnd`, `.gat` and `.extra.json` came out identical, and the
       `.rsw` too apart from its own file names and the quadtree.
-- [ ] The `.rsw` quadtree (bounding boxes, rebuilt on each save) can differ slightly
-      between two saves of the same map (by under 0.01): probably animated models'
-      boxes. Harmless for the game; worth a look.
+- The `.rsw` quadtree (bounding boxes, rebuilt on each save from the ground and the
+      models' collision faces) differs slightly between two saves of the same map with
+      the same version (under 0.01 on Prontera): animated models are measured in the pose
+      they're in when saving. Upstream behaviour; harmless for the game. To save it
+      exactly as loaded, turn off "Recalculate quadtree on save" in the configuration.
 - Same as on Windows, not port bugs: Korean names in the terminal log (the bytes are
       printed as they are); `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
