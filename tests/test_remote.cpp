@@ -98,3 +98,47 @@ TEST_CASE("an answer is a single line")
 	std::string line = commands.handle(nullptr, R"({"id": 1, "command": "test.echo", "args": {"text": "two\nlines"}})");
 	CHECK(line.find('\n') == std::string::npos);
 }
+
+#include <browedit/remote/Coordinates.h>
+
+TEST_CASE("cells convert to object positions and back, as the editor's status bar counts them")
+{
+	using namespace remote::coordinates;
+	const int w = 40, h = 30; // ground tiles: 80 x 60 cells
+
+	// The map's centre is object position (0, 0): between cells 39 and 40.
+	glm::vec2 centre = objectToCell(glm::vec2(0, 0), w, h);
+	CHECK(centre.x == doctest::Approx(39.5));
+	CHECK(centre.y == doctest::Approx(29.5));
+
+	// Cell (0, 0)'s centre is 2.5 units in from the corner.
+	glm::vec2 corner = cellToObject(glm::vec2(0, 0), w, h);
+	CHECK(corner.x == doctest::Approx(-200 + 2.5));
+	CHECK(corner.y == doctest::Approx(-150 + 2.5));
+
+	for (glm::vec2 cell : { glm::vec2(0, 0), glm::vec2(12, 57), glm::vec2(79.25f, 0.5f) })
+	{
+		glm::vec2 back = objectToCell(cellToObject(cell, w, h), w, h);
+		CHECK(back.x == doctest::Approx(cell.x));
+		CHECK(back.y == doctest::Approx(cell.y));
+		glm::vec2 fromWorld = worldToCell(cellToWorld(cell, 7, w, h), w, h);
+		CHECK(fromWorld.x == doctest::Approx(cell.x));
+		CHECK(fromWorld.y == doctest::Approx(cell.y));
+	}
+}
+
+TEST_CASE("the editor's world: x as cells, z the other way, matching where objects are drawn")
+{
+	using namespace remote::coordinates;
+	const int w = 40, h = 30;
+	glm::vec2 cell(12, 7);
+	glm::vec2 object = cellToObject(cell, w, h);
+	glm::vec3 world = cellToWorld(cell, 0, w, h);
+	// How the editor places an object (MapView.Objectmode.cpp, Lightmapper.cpp).
+	CHECK(world.x == doctest::Approx(5 * w + object.x));
+	CHECK(world.z == doctest::Approx(5 * h + 10 - object.y));
+
+	// The cell's world square, as GatRenderer draws it: x from 5x, z from 5 * rows - 5y + 5.
+	CHECK(world.x == doctest::Approx(5 * cell.x + 2.5));
+	CHECK(world.z == doctest::Approx(5 * (2 * h) - 5 * cell.y + 7.5));
+}

@@ -6,7 +6,11 @@ over the socket, and closes it. Needs a display (CI: Xvfb with Mesa) and no game
 
 The editor runs in a temporary folder holding a link to the repository's data/, so no
 config.json of yours is read or written.
+
+With real game data: BROWEDIT_TEST_GRF=<one or more GRFs, separated by :> also opens
+prontera and checks reading it. BROWEDIT_E2E_SHOTS=<folder> keeps the screenshots.
 """
+import base64
 import json
 import os
 import socket
@@ -50,10 +54,100 @@ class Editor:
         return answer
 
 
+def image(answer, name):
+    """The screenshot's bytes, kept in BROWEDIT_E2E_SHOTS if set."""
+    data = base64.b64decode(answer["result"]["data"])
+    shots = os.environ.get("BROWEDIT_E2E_SHOTS")
+    if shots:
+        os.makedirs(shots, exist_ok=True)
+        with open(os.path.join(shots, name), "wb") as f:
+            f.write(data)
+    return data
+
+
+def look_at_new_map(editor):
+    objects = editor.call("objects.list")
+    check(objects["ok"] and objects["result"]["total"] == 0, "objects.list: a new map has no objects")
+
+    view = editor.call("view.look_at", x=40, y=30, distance=300, pitch=60, yaw=30)
+    check(view["ok"], "view.look_at a cell")
+    view = editor.call("view.get")["result"]
+    check(abs(view["x"] - 40) < 0.01 and abs(view["y"] - 30) < 0.01 and view["pitch"] == 60 and view["yaw"] == 30,
+          "view.get: where view.look_at pointed")
+
+    shot = editor.call("view.screenshot", width=320, height=200)
+    check(shot["ok"], "view.screenshot")
+    if shot["ok"]:
+        data = image(shot, "new_map.jpg")
+        check(data[:3] == b"\xff\xd8\xff", "view.screenshot: a JPEG by default")
+    shot = editor.call("view.screenshot", width=320, height=200, format="png")
+    if shot["ok"]:
+        data = image(shot, "new_map.png")
+        size = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+        check(data[:8] == b"\x89PNG\r\n\x1a\n" and size == (320, 200), "view.screenshot: a 320 x 200 PNG")
+    else:
+        check(False, "view.screenshot as PNG")
+
+    found = editor.call("models.find", query="anything")
+    check(found["ok"] and found["result"]["total"] == 0, "models.find without game data: nothing")
+    wrong = editor.call("objects.get", id=0)
+    check(not wrong["ok"] and wrong["error"]["layer"] == "editor", "objects.get of a missing id: an editor error")
+
+
+def real_map(editor):
+    maps = editor.call("map.list", filter="prontera")
+    check(maps["ok"] and "prontera" in maps["result"]["maps"], "map.list finds prontera in the GRFs")
+    opened = editor.call("map.open", name="prontera", )
+    check(opened["ok"] and opened["result"]["cells"] == {"width": 312, "height": 392}, "map.open prontera: 312 x 392 cells")
+    if not opened["ok"]:
+        print(opened)
+        return
+    info = editor.call("map.info")["result"]
+    check(info["name"] == "data\\prontera.rsw" and info["objects"]["models"] > 100, "map.info: prontera, with its models")
+
+    models = editor.call("objects.list", type="model", limit=5)["result"]
+    check(models["total"] == info["objects"]["models"] and len(models["objects"]) == 5, "objects.list: models, limited")
+    first = models["objects"][0]
+    details = editor.call("objects.get", id=first["id"])["result"]
+    check(details["model"] == first["model"] and "rotation" in details and "properties" in details, "objects.get: one model's details")
+    inside = all(0 <= o["position"]["x"] < 312 and 0 <= o["position"]["y"] < 392
+                 for o in editor.call("objects.list", type="model", limit=100000)["result"]["objects"])
+    check(inside, "every model's position is a cell on the map")
+    area = editor.call("objects.list", area={"x1": 140, "y1": 170, "x2": 170, "y2": 210}, limit=100000)["result"]
+    check(all(140 <= o["position"]["x"] <= 170 and 170 <= o["position"]["y"] <= 210 for o in area["objects"]),
+          "objects.list by area: only objects inside")
+
+    used = editor.call("models.find", map="prontera", limit=5)
+    check(used["ok"] and used["result"]["total"] > 10, "models.find: models prontera uses, from tags.json")
+    textures = editor.call("textures.find", map="prontera")
+    check(textures["ok"] and textures["result"]["total"] > 5, "textures.find: textures prontera uses")
+
+    # The fountain model sits in the middle of the cells prontera.gat blocks around it
+    # (155 to 156, 203 to 204); @warp prontera 156 191 is the open square south of it.
+    fountain = [o for o in editor.call("objects.list", type="model", name="분수대")["result"]["objects"]
+                if o["model"].endswith("프론테라\\분수대.rsm")]
+    check(len(fountain) == 1 and abs(fountain[0]["position"]["x"] - 155.5) < 0.6
+          and abs(fountain[0]["position"]["y"] - 203.5) < 0.6, "prontera's fountain model is at cell 155.5, 203.5")
+    if fountain:
+        editor.call("view.look_at", object=fountain[0]["id"], distance=400, pitch=55, yaw=0)
+    shot = editor.call("view.screenshot")
+    check(shot["ok"] and len(image(shot, "prontera.jpg")) > 20000, "view.screenshot of prontera")
+    editor.call("view.look_at", x=156, y=196, distance=1700, top_down=True)
+    shot = editor.call("view.screenshot", width=800, height=1000)
+    check(shot["ok"] and len(image(shot, "prontera_top.jpg")) > 20000, "view.screenshot top-down")
+
+
 def main():
     binary = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "browedit3"))
     with tempfile.TemporaryDirectory(prefix="browedit-e2e-") as work:
         os.symlink(os.path.join(REPO, "data"), os.path.join(work, "data"))
+        grfs = [g for g in os.environ.get("BROWEDIT_TEST_GRF", "").split(":") if g]
+        if grfs:
+            # The editor's path form: backslashes, the RO folder ending in one.
+            ro = os.path.dirname(os.path.abspath(grfs[0]))
+            with open(os.path.join(work, "config.json"), "w") as f:
+                json.dump({"ropath": ro.replace("/", "\\") + "\\",
+                           "grfs": [os.path.abspath(g).replace("/", "\\") for g in grfs]}, f)
         sock = os.path.join(work, "run", "remote.sock")
         log = open(os.path.join(work, "editor.log"), "w")
         editor_process = subprocess.Popen([binary, "--remote", "--remote-socket", sock], cwd=work,
@@ -74,7 +168,9 @@ def main():
             check(ping["ok"] and ping["result"]["protocol"] == 1, "editor.ping answers with protocol 1")
 
             names = [c["name"] for c in editor.call("commands.list")["result"]["commands"]]
-            check({"editor.ping", "commands.list", "map.info", "map.new", "editor.quit"} <= set(names),
+            check({"editor.ping", "commands.list", "map.info", "map.new", "map.open", "map.list", "objects.list",
+                   "objects.get", "models.find", "textures.find", "view.get", "view.look_at", "view.screenshot",
+                   "editor.quit"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -92,6 +188,8 @@ def main():
             check(info["ok"] and info["result"]["cells"] == {"width": 80, "height": 60}, "map.info: 80 x 60 walkability cells")
             check(info["ok"] and info["result"]["open_maps"] == ["data\\e2e_test.rsw"], "map.info lists the open map")
 
+            look_at_new_map(editor)
+
             # Several clients at once, each answered.
             answers = []
             sockets = []
@@ -105,6 +203,11 @@ def main():
                 answers.append(json.loads(s.makefile().readline()))
                 s.close()
             check(sorted(a["id"] for a in answers) == [100, 101, 102, 103, 104], "five clients at once are all answered")
+
+            missing = editor.call("map.open", name="no_such_map_here")
+            check(not missing["ok"] and missing["error"]["layer"] == "editor", "map.open of a missing map: an editor error")
+            if grfs:
+                real_map(editor)
 
             refused = editor.call("editor.quit")
             check(not refused["ok"], "editor.quit refuses with unsaved changes")

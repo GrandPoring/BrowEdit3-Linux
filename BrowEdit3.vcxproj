@@ -107,6 +107,9 @@
     <ClCompile Include="browedit\platform\LocalSocket_win32.cpp" />
     <ClCompile Include="browedit\remote\Commands.cpp" />
     <ClCompile Include="browedit\remote\EditorCommands.cpp" />
+    <ClCompile Include="browedit\remote\ObjectCommands.cpp" />
+    <ClCompile Include="browedit\remote\ResourceCommands.cpp" />
+    <ClCompile Include="browedit\remote\ViewCommands.cpp" />
     <ClCompile Include="browedit\remote\Server.cpp" />
     <ClCompile Include="browedit\util\Console.cpp" />
     <ClCompile Include="browedit\util\FileIO.cpp" />
@@ -301,6 +304,8 @@
     <ClInclude Include="browedit\platform\Text.h" />
     <ClInclude Include="browedit\platform\LocalSocket.h" />
     <ClInclude Include="browedit\remote\Commands.h" />
+    <ClInclude Include="browedit\remote\Coordinates.h" />
+    <ClInclude Include="browedit\remote\EditorAccess.h" />
     <ClInclude Include="browedit\remote\Server.h" />
     <ClInclude Include="browedit\platform\Sound.h" />
     <ClInclude Include="browedit\util\Tree.h" />

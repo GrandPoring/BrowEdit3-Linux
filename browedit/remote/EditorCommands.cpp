@@ -1,6 +1,8 @@
-// The editor's remote commands (docs/RemoteCommands.md). Each runs on the main thread;
-// edits go through the same undo actions as the GUI.
-#include "Commands.h"
+// The editor's remote commands (docs/RemoteCommands.md): shared helpers, and the map and
+// editor commands. Each runs on the main thread; edits go through the same undo actions
+// as the GUI.
+#include "EditorAccess.h"
+#include "Coordinates.h"
 
 #include <browedit/BrowEdit.h>
 #include <browedit/Map.h>
@@ -9,60 +11,226 @@
 #include <browedit/components/Gat.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Rsw.h>
+#include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
 
 #include <GLFW/glfw3.h>
+
+#include <algorithm>
+#include <set>
 
 using nlohmann::json;
 
 namespace remote
 {
+	Map* activeMap(BrowEdit* browEdit)
+	{
+		return activeView(browEdit)->map;
+	}
+
+	MapView* activeView(BrowEdit* browEdit)
+	{
+		if (browEdit->activeMapView && browEdit->activeMapView->map)
+			return browEdit->activeMapView;
+		if (!browEdit->mapViews.empty())
+			return &browEdit->mapViews.front();
+		throw Error("editor", "no map is open (map.open or map.new)");
+	}
+
+	json mapInfo(Map* map)
+	{
+		auto rsw = map->rootNode->getComponent<Rsw>();
+		auto gnd = map->rootNode->getComponent<Gnd>();
+		auto gat = map->rootNode->getComponent<Gat>();
+
+		std::map<std::string, int> counts = { { "model", 0 }, { "light", 0 }, { "sound", 0 }, { "effect", 0 } };
+		for (const auto& ref : listObjects(map))
+			counts[objectType(ref.node)]++;
+
+		json info = {
+			{ "name", util::gameToUtf8(map->name) },
+			{ "changed", map->changed },
+			{ "objects", { { "models", counts["model"] }, { "lights", counts["light"] }, { "sounds", counts["sound"] }, { "effects", counts["effect"] } } },
+		};
+		if (rsw)
+			info["rsw_version"] = rsw->version;
+		// Ground tiles (.gnd) and walkability cells (.gat, two per tile each way):
+		// positions in commands are cells, as in @warp.
+		if (gnd)
+			info["ground"] = { { "width", gnd->width }, { "height", gnd->height } };
+		if (gat)
+			info["cells"] = { { "width", gat->width }, { "height", gat->height } };
+		return info;
+	}
+
+	std::vector<ObjectRef> listObjects(Map* map)
+	{
+		std::vector<ObjectRef> objects;
+		map->rootNode->traverse([&](Node* node)
+		{
+			if (auto object = node->getComponent<RswObject>())
+				objects.push_back(ObjectRef{ (int)objects.size(), node, object });
+		});
+		return objects;
+	}
+
+	ObjectRef findObject(Map* map, int id)
+	{
+		auto objects = listObjects(map);
+		if (id < 0 || id >= (int)objects.size())
+			throw Error("editor", "no object with id " + std::to_string(id) + " (the map has " + std::to_string(objects.size()) + "; ids change when objects are added or removed)");
+		return objects[id];
+	}
+
+	std::string objectType(Node* node)
+	{
+		if (node->getComponent<RswModel>()) return "model";
+		if (node->getComponent<RswLight>()) return "light";
+		if (node->getComponent<RswSound>()) return "sound";
+		if (node->getComponent<RswEffect>()) return "effect";
+		return "object";
+	}
+
 	namespace
 	{
-		Map* activeMap(BrowEdit* browEdit)
+		std::string groupOf(Node* node)
 		{
-			if (browEdit->activeMapView && browEdit->activeMapView->map)
-				return browEdit->activeMapView->map;
-			if (!browEdit->mapViews.empty())
-				return browEdit->mapViews.front().map;
-			throw Error("editor", "no map is open");
+			std::string group;
+			for (Node* p = node->parent; p && p->parent; p = p->parent)
+				group = p->name + (group.empty() ? "" : "\\" + group);
+			return group;
 		}
 
-		json mapInfo(Map* map)
+		json position(Map* map, RswObject* object)
 		{
-			auto rsw = map->rootNode->getComponent<Rsw>();
 			auto gnd = map->rootNode->getComponent<Gnd>();
-			auto gat = map->rootNode->getComponent<Gat>();
-
-			json counts = { { "models", 0 }, { "lights", 0 }, { "sounds", 0 }, { "effects", 0 } };
-			map->rootNode->traverse([&](Node* node)
-			{
-				if (node->getComponent<RswModel>()) counts["models"] = counts["models"].get<int>() + 1;
-				if (node->getComponent<RswLight>()) counts["lights"] = counts["lights"].get<int>() + 1;
-				if (node->getComponent<RswSound>()) counts["sounds"] = counts["sounds"].get<int>() + 1;
-				if (node->getComponent<RswEffect>()) counts["effects"] = counts["effects"].get<int>() + 1;
-			});
-
-			json info = {
-				{ "name", util::gameToUtf8(map->name) },
-				{ "changed", map->changed },
-				{ "objects", counts },
-			};
-			if (rsw)
-				info["rsw_version"] = rsw->version;
-			// Ground tiles (.gnd) and walkability cells (.gat, two per tile each way):
-			// positions in commands are cells, as in @warp.
-			if (gnd)
-				info["ground"] = { { "width", gnd->width }, { "height", gnd->height } };
-			if (gat)
-				info["cells"] = { { "width", gat->width }, { "height", gat->height } };
-			return info;
+			glm::vec2 cell = gnd ? coordinates::objectToCell(glm::vec2(object->position.x, object->position.z), gnd->width, gnd->height) : glm::vec2(0);
+			auto round2 = [](float f) { return std::round(f * 100) / 100; };
+			return { { "x", round2(cell.x) }, { "y", round2(cell.y) }, { "height", round2(coordinates::objectHeight(object->position.y)) } };
 		}
+	}
+
+	json objectSummary(Map* map, const ObjectRef& ref)
+	{
+		json summary = {
+			{ "id", ref.id },
+			{ "type", objectType(ref.node) },
+			{ "name", ref.node->name },
+			{ "position", position(map, ref.object) },
+		};
+		std::string group = groupOf(ref.node);
+		if (!group.empty())
+			summary["group"] = group;
+		if (auto model = ref.node->getComponent<RswModel>())
+			summary["model"] = model->fileName;
+		if (auto sound = ref.node->getComponent<RswSound>())
+			summary["sound"] = sound->fileName;
+		if (auto effect = ref.node->getComponent<RswEffect>())
+			summary["effect_id"] = effect->id;
+		return summary;
+	}
+
+	json objectDetails(Map* map, const ObjectRef& ref)
+	{
+		json details = objectSummary(map, ref);
+		details["rotation"] = { { "x", ref.object->rotation.x }, { "y", ref.object->rotation.y }, { "z", ref.object->rotation.z } };
+		details["scale"] = { { "x", ref.object->scale.x }, { "y", ref.object->scale.y }, { "z", ref.object->scale.z } };
+		details["position"]["ground_height"] = groundHeight(map, details["position"]["x"], details["position"]["y"]);
+		// The type's own properties, as the editor stores them in .extra.json.
+		json properties;
+		if (auto model = ref.node->getComponent<RswModel>())
+			properties = *model;
+		else if (auto light = ref.node->getComponent<RswLight>())
+			properties = *light;
+		else if (auto sound = ref.node->getComponent<RswSound>())
+			properties = *sound;
+		else if (auto effect = ref.node->getComponent<RswEffect>())
+			properties = *effect;
+		if (!properties.is_null())
+			details["properties"] = properties;
+		return details;
+	}
+
+	float groundHeight(Map* map, float cellX, float cellY)
+	{
+		auto gat = map->rootNode->getComponent<Gat>();
+		int x = (int)std::round(cellX), y = (int)std::round(cellY);
+		if (!gat || !gat->inMap(glm::ivec2(x, y)))
+			return 0;
+		auto cube = gat->cubes[x][y];
+		return std::round(-(cube->h1 + cube->h2 + cube->h3 + cube->h4) / 4 * 100) / 100;
+	}
+
+	json integerArg(const std::string& description, int minimum, int maximum)
+	{
+		return { { "type", "integer" }, { "description", description }, { "minimum", minimum }, { "maximum", maximum } };
+	}
+	json numberArg(const std::string& description) { return { { "type", "number" }, { "description", description } }; }
+	json stringArg(const std::string& description) { return { { "type", "string" }, { "description", description } }; }
+	json booleanArg(const std::string& description) { return { { "type", "boolean" }, { "description", description } }; }
+
+	std::string base64(const unsigned char* data, size_t size)
+	{
+		static const char* table = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+		std::string out;
+		out.reserve((size + 2) / 3 * 4);
+		for (size_t i = 0; i < size; i += 3)
+		{
+			unsigned int n = data[i] << 16;
+			if (i + 1 < size) n |= data[i + 1] << 8;
+			if (i + 2 < size) n |= data[i + 2];
+			out += table[(n >> 18) & 63];
+			out += table[(n >> 12) & 63];
+			out += i + 1 < size ? table[(n >> 6) & 63] : '=';
+			out += i + 2 < size ? table[n & 63] : '=';
+		}
+		return out;
 	}
 
 	void Commands::addEditorCommands()
 	{
-		add("map.info", "The active map: name, size in ground tiles and in walkability cells (the coordinates of @warp), file version, how many objects of each kind, and whether it has unsaved changes. Also lists the open maps.",
+		addMapCommands(*this);
+		addObjectCommands(*this);
+		addResourceCommands(*this);
+		addViewCommands(*this);
+
+		add("editor.quit", "Closes the editor. Refuses if a map has unsaved changes, unless discard_changes is true.",
+			{ { "type", "object" },
+			  { "properties", { { "discard_changes", booleanArg("Close even with unsaved changes, losing them") } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				if (!args.value("discard_changes", false))
+					for (auto map : browEdit->maps)
+						if (map->changed)
+							throw Error("editor", util::gameToUtf8(map->name) + " has unsaved changes (discard_changes: true closes anyway)");
+				for (auto map : browEdit->maps)
+					map->changed = false; // no "save changes?" prompt
+				glfwSetWindowShouldClose(browEdit->window, GLFW_TRUE);
+				return json::object();
+			});
+	}
+
+	namespace
+	{
+		// "prontera", "prontera.rsw" or "data\prontera.rsw" to data\prontera.rsw, in the
+		// game's encoding.
+		std::string mapFile(const std::string& name)
+		{
+			std::string file = util::utf8ToGame(name);
+			std::replace(file.begin(), file.end(), '/', '\\');
+			if (file.size() > 5 && util::iequals(file.substr(0, 5), "data\\"))
+				file = file.substr(5);
+			if (file.size() > 4 && util::iequals(file.substr(file.size() - 4), ".rsw"))
+				file = file.substr(0, file.size() - 4);
+			if (file.empty() || file.find_first_of("\\:") != std::string::npos)
+				throw Error("arguments", "args.name: a map name, like prontera");
+			return "data\\" + file + ".rsw";
+		}
+	}
+
+	void addMapCommands(Commands& commands)
+	{
+		commands.add("map.info", "The active map: name, size in ground tiles and in walkability cells (the coordinates of @warp), file version, how many objects of each kind, and whether it has unsaved changes. Also lists the open maps.",
 			{ { "type", "object" } },
 			[](BrowEdit* browEdit, const json&)
 			{
@@ -74,19 +242,62 @@ namespace remote
 				return info;
 			});
 
-		add("map.new", "Creates an empty map and opens it, as File > New. width and height are in ground tiles (a tile is two walkability cells each way). Not saved until map.save.",
+		commands.add("map.list", "Maps the editor can open (from the GRFs and the RO folder), by name. Optional filter: part of the name.",
 			{ { "type", "object" },
 			  { "properties", {
-				{ "name", { { "type", "string" }, { "description", "Map name, without data\\ or .rsw, e.g. my_town" } } },
-				{ "width", { { "type", "integer" }, { "minimum", 2 }, { "maximum", 1024 }, { "description", "Ground tiles, even" } } },
-				{ "height", { { "type", "integer" }, { "minimum", 2 }, { "maximum", 1024 }, { "description", "Ground tiles, even" } } } } },
+				{ "filter", stringArg("Part of the name, e.g. prt or _fild") },
+				{ "limit", integerArg("At most this many (default 200)", 1, 100000) } } } },
+			[](BrowEdit*, const json& args)
+			{
+				std::string filter = util::tolower(args.value("filter", std::string()));
+				std::set<std::string> names;
+				for (const auto& file : util::FileIO::listAllFiles())
+				{
+					if (file.size() < 10 || !util::iequals(file.substr(0, 5), "data\\") || !util::iequals(file.substr(file.size() - 4), ".rsw"))
+						continue;
+					std::string name = util::tolower(util::gameToUtf8(file.substr(5, file.size() - 9)));
+					if (name.find('\\') != std::string::npos || name.find(filter) == std::string::npos)
+						continue;
+					names.insert(name);
+				}
+				int limit = args.value("limit", 200);
+				json list = json::array();
+				for (const auto& name : names)
+					if ((int)list.size() < limit)
+						list.push_back(name);
+				return json{ { "maps", list }, { "total", names.size() } };
+			});
+
+		commands.add("map.open", "Opens a map from the GRFs or the RO folder and makes it the active map. If it's already open, makes it active. Loading a big map takes a few seconds.",
+			{ { "type", "object" },
+			  { "properties", { { "name", stringArg("Map name, e.g. prontera") } } },
+			  { "required", { "name" } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				std::string file = mapFile(args["name"]);
+				for (auto& view : browEdit->mapViews)
+					if (view.map->name == file)
+					{
+						browEdit->activeMapView = &view;
+						return mapInfo(view.map);
+					}
+				if (!util::FileIO::exists(file))
+					throw Error("editor", "no map " + args["name"].get<std::string>() + " in the GRFs or the RO folder (map.list lists them)");
+				browEdit->loadMap(file);
+				browEdit->activeMapView = &browEdit->mapViews.back();
+				return mapInfo(browEdit->activeMapView->map);
+			});
+
+		commands.add("map.new", "Creates an empty map and opens it, as File > New. width and height are in ground tiles (a tile is two walkability cells each way). Not saved until map.save.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "name", stringArg("Map name, without data\\ or .rsw, e.g. my_town") },
+				{ "width", integerArg("Ground tiles, even", 2, 1024) },
+				{ "height", integerArg("Ground tiles, even", 2, 1024) } } },
 			  { "required", { "name", "width", "height" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
-				std::string name = util::utf8ToGame(args["name"].get<std::string>());
-				if (name.empty() || name.find_first_of("\\/:.") != std::string::npos)
-					throw Error("arguments", "args.name: a plain name, like my_town");
-				std::string file = "data\\" + name + ".rsw";
+				std::string file = mapFile(args["name"]);
 				for (auto map : browEdit->maps)
 					if (map->name == file)
 						throw Error("editor", "a map named " + args["name"].get<std::string>() + " is already open");
@@ -95,21 +306,6 @@ namespace remote
 				browEdit->mapViews.push_back(MapView(map, file + "#0"));
 				browEdit->activeMapView = &browEdit->mapViews.back();
 				return mapInfo(map);
-			});
-
-		add("editor.quit", "Closes the editor. Refuses if a map has unsaved changes, unless discard_changes is true.",
-			{ { "type", "object" },
-			  { "properties", { { "discard_changes", { { "type", "boolean" } } } } } },
-			[](BrowEdit* browEdit, const json& args)
-			{
-				if (!args.value("discard_changes", false))
-					for (auto map : browEdit->maps)
-						if (map->changed)
-							throw Error("editor", util::gameToUtf8(map->name) + " has unsaved changes (discard_changes: true closes anyway)");
-				for (auto map : browEdit->maps)
-					map->changed = false; // no "save changes?" prompt
-				glfwSetWindowShouldClose(browEdit->window, GLFW_TRUE);
-				return json::object();
 			});
 	}
 }
