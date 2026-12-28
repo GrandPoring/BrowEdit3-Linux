@@ -266,6 +266,13 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       often starts zeroed; Linux's doesn't. 32 such null-tested pointer members now
       default to `nullptr`. Builds default to `RelWithDebInfo`, so crash backtraces
       resolve to lines with `addr2line -f -C -e build/browedit3 <offset>`.
+- [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
+      resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
+      Multi-viewport is now off on Linux; panels stay inside the main window.
+- Same as on Windows, not port bugs: Korean object and texture names show as
+      Latin-1 garbage (the editor reads CP949 as Latin-1 everywhere; showing Hangul
+      would need a CP949 conversion and a Korean font); Korean names in the terminal
+      log; `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
       on Linux they're skipped, so maps open without their effect lists.
 - [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
