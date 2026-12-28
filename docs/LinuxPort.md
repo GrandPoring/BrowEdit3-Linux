@@ -254,7 +254,8 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
       Windows build's output for the same edits.
 - [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA). (CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
-      needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks: try NVIDIA.)
+      needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks. On NVIDIA (PRIME offload) it
+      works: shadows in about 0.3 s on Prontera.)
 - [ ] Model editor, sound preview, cinematic export.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
