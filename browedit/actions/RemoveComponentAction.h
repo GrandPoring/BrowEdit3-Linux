@@ -7,7 +7,7 @@ template<class T>
 class RemoveComponentAction : public Action
 {
 	std::vector<T*> removedComponents;
-	Node* n;
+	Node* n = nullptr;
 public:
 	RemoveComponentAction(Node* n) : n(n)
 	{

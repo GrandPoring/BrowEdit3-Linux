@@ -40,7 +40,7 @@ public:
 	};
 private:
 	RswObject* rswObject = nullptr;
-	gl::Texture* texture;
+	gl::Texture* texture = nullptr;
 	gl::Texture* textureSelected = nullptr;
 
 public:

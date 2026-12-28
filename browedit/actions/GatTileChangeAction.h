@@ -8,7 +8,7 @@ class GatTileChangeAction : public Action
 {
 	int oldValue;
 	int newValue;
-	Gat::Cube* cube;
+	Gat::Cube* cube = nullptr;
 	glm::ivec2 tile;
 public:
 	GatTileChangeAction(glm::ivec2 tile, Gat::Cube*, int newValue);

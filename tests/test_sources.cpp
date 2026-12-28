@@ -60,3 +60,30 @@ TEST_CASE("shaders use nothing the GLSL core profile removed or reserves")
 		MESSAGE(where);
 	CHECK(found.empty());
 }
+
+// A pointer member with no default starts as garbage unless every constructor sets it.
+// MSVC's heap often hands out zeroed memory, which hid this on Windows; on Linux it
+// crashed the editor (GndRenderer, NodeRenderContext). Give every one "= nullptr".
+TEST_CASE("pointer members in the editor's headers start as nullptr")
+{
+	const std::regex member(R"(^\s+(const\s+)?[\w:]+(<[^;()]*>)?\s*\*\s*(\w+)\s*;\s*(//.*)?$)");
+	const std::regex skip(R"(\(|\btypedef\b|\breturn\b|\bextern\b|\bstatic\b|\bfriend\b|\busing\b)");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(source_dir / "browedit"))
+	{
+		if (entry.path().extension() != ".h")
+			continue;
+		std::ifstream file(entry.path(), std::ios::binary);
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+		{
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+			if (!std::regex_search(line, skip) && std::regex_match(line, member))
+				found.push_back(std::filesystem::relative(entry.path(), source_dir).string() + ":" + std::to_string(number));
+		}
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}

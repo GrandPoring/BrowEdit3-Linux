@@ -25,8 +25,8 @@ public:
 		Object_RswEffect,
 	} objectType = ObjectType::Object_Rsm;
 
-	Node* node;
-	gl::FBO* fbo;
+	Node* node = nullptr;
+	gl::FBO* fbo = nullptr;
 	NodeRenderContext nodeRenderContext;
 	static inline gl::Texture* texture;
 	static inline SimpleShader* simpleShader;
@@ -34,7 +34,7 @@ public:
 	float lastTime = 0.0f;
 	float offsetTime = 0.0f;
 	float rotation = 0;
-	BrowEdit* browEdit;
+	BrowEdit* browEdit = nullptr;
 
 	ObjectWindowObject(const std::string& fileName, BrowEdit* browEdit);
 	ObjectWindowObject(const sol::table& table, BrowEdit* browEdit);

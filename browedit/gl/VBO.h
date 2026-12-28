@@ -11,7 +11,7 @@ namespace gl
 	private:
 		GLuint vbo;
 
-		T* element;
+		T* element = nullptr;
 		std::size_t length;
 		VBO(const VBO& other)
 		{

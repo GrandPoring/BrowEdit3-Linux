@@ -11,10 +11,10 @@
 template<class T>
 class ObjectChangeAction : public Action
 {
-	T* ptr;
+	T* ptr = nullptr;
 	T startValue;
 	T newValue;
-	Node* node;
+	Node* node = nullptr;
 	std::string action;
 public:
 	ObjectChangeAction(Node* node, T* ptr, T startValue, const std::string &action)

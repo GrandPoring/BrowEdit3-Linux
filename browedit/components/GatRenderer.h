@@ -37,7 +37,7 @@ public:
 		bool rebuilding;
 		gl::VBO<VertexP3T2N3> vbo;
 		int x, y;
-		GatRenderer* renderer;
+		GatRenderer* renderer = nullptr;
 		Gat* gat = nullptr;
 
 		Chunk(int x, int y, Gat* gnd, GatRenderer* renderer);

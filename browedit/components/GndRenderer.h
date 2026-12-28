@@ -55,7 +55,7 @@ public:
 		gl::VBO<VertexP3T2T2C4N3> vbo;
 		std::vector<VboIndex> vertIndices;
 		int x, y;
-		GndRenderer* renderer;
+		GndRenderer* renderer = nullptr;
 		Gnd* gnd = nullptr;
 
 		Chunk(int x, int y, Gnd* gnd, GndRenderer* renderer);
@@ -64,7 +64,7 @@ public:
 		void rebuild();
 	};
 
-	gl::Texture* white;
+	gl::Texture* white = nullptr;
 	std::vector<gl::Texture*> textures;
 	std::vector<std::vector<Chunk*> > chunks; //TODO: remove pointer?
 	bool allDirty = true;

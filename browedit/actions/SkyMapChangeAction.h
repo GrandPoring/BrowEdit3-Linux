@@ -57,7 +57,7 @@ public:
 
 class AddCustomCloudAction : public Action
 {
-	LubSkyMap::CloudEffect* newValue;
+	LubSkyMap::CloudEffect* newValue = nullptr;
 public:
 	AddCustomCloudAction(LubSkyMap::CloudEffect* newValue)
 	{

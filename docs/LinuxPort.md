@@ -266,6 +266,10 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       often starts zeroed; Linux's doesn't. 32 such null-tested pointer members now
       default to `nullptr`. Builds default to `RelWithDebInfo`, so crash backtraces
       resolve to lines with `addr2line -f -C -e build/browedit3 <offset>`.
+- [x] Crash in the object picker: model thumbnails are drawn with a
+      `NodeRenderContext` whose `outlineFbo` was never set. All 82 pointer members
+      in the editor's headers without a default now start as `nullptr`, and
+      `tests/test_sources.cpp` fails on any new one (upstream merges included).
 - [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
       resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
       Multi-viewport is now off on Linux; panels stay inside the main window.

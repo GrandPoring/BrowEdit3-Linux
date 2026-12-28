@@ -108,7 +108,7 @@ public:
 		~Mesh();
 
 		void save(std::ostream* pFile);
-		Rsm* model;
+		Rsm* model = nullptr;
 		int index;
 		std::string name;
 		std::string parentName;

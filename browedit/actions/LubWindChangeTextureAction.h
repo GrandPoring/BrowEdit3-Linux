@@ -10,7 +10,7 @@ class LubWindChangeTextureAction : public Action
 {
 	std::string oldValue;
 	std::string newValue;
-	LubWindEffect* lubEffect;
+	LubWindEffect* lubEffect = nullptr;
 public:
 	LubWindChangeTextureAction(LubWindEffect *lubEffect, std::string oldValue, std::string newValue)
 	{

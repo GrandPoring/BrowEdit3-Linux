@@ -9,9 +9,9 @@
 class ObjectPicker
 {
 public:
-	BrowEdit* browEdit;
+	BrowEdit* browEdit = nullptr;
 	std::string windowTitle;
-	BrowEdit::WindowData* windowData;
+	BrowEdit::WindowData* windowData = nullptr;
 
 	bool canVerticalLayout = true;
 	bool verticalLayoutSet = false;
@@ -24,7 +24,7 @@ public:
 
 	bool canTreeExplore = true;
 
-	ImGuiStyle* style;
+	ImGuiStyle* style = nullptr;
 	float window_visible_x2;
 
 	ObjectPicker(BrowEdit* browEdit);

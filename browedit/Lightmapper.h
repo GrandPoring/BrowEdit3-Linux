@@ -22,9 +22,9 @@ class Lightmapper
 public:
 	// For faster lookup, since using GetComponent gets slow if there are many models
 	struct light_model {
-		Node* node;
-		RswModel* rswModel;
-		RswModelCollider* collider;
+		Node* node = nullptr;
+		RswModel* rswModel = nullptr;
+		RswModelCollider* collider = nullptr;
 		int id;
 	};
 
@@ -35,25 +35,25 @@ public:
 
 	// For faster lookup, since using GetComponent gets slow if there are many lights
 	struct light_data {
-		Node* light;
-		RswObject* rswObject;
-		RswLight* rswLight;
+		Node* light = nullptr;
+		RswObject* rswObject = nullptr;
+		RswLight* rswLight = nullptr;
 	};
 
 private:
-	BrowEdit* browEdit;
-	Gnd* gnd;
-	Rsw* rsw;
+	BrowEdit* browEdit = nullptr;
+	Gnd* gnd = nullptr;
+	Rsw* rsw = nullptr;
 	std::vector<std::vector<struct Lightmapper::light_quad_node>> quadtree;
 	std::vector<struct Lightmapper::light_data> lights;
 	std::vector<struct Lightmapper::light_model> models;
 	std::vector<bool> ignoredTextureIdx;
 	glm::vec3 lightDirection;
-	LightmapChangeAction* lightmapChangeAction;
+	LightmapChangeAction* lightmapChangeAction = nullptr;
 
 	std::thread mainThread;
 public:
-	Map* map;
+	Map* map = nullptr;
 	bool running = true;
 
 	Lightmapper(Map* map, BrowEdit* browEdit);

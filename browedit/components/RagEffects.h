@@ -72,9 +72,9 @@ public:
 		std::uint32_t destinationBlend;
 		std::uint32_t textureId;
 		std::uint32_t primitiveType;
-		void* vertices;
-		void* texture;
-		void* indices;
+		void* vertices = nullptr;
+		void* texture = nullptr;
+		void* indices = nullptr;
 	};
 
 	struct RenderVertex {

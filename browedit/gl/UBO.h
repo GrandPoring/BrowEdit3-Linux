@@ -11,7 +11,7 @@ namespace gl
 	private:
 		GLuint ubo;
 
-		T* element;
+		T* element = nullptr;
 		GLuint bindingIndex;
 
 		UBO(const UBO& other)

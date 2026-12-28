@@ -36,7 +36,7 @@ public:
 		virtual void postFrame(NodeRenderContext& context) { }
 	};
 
-	RenderContext* renderContext;
+	RenderContext* renderContext = nullptr;
 	virtual void render(NodeRenderContext& context) = 0;
 	virtual bool shouldRender(int phase) { return phase == 0; }
 	bool enabled = true;

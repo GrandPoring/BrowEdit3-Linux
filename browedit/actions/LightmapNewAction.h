@@ -5,7 +5,7 @@
 
 class LightmapNewAction : public Action
 {
-	Gnd::Lightmap* lightmap;
+	Gnd::Lightmap* lightmap = nullptr;
 public:
 	LightmapNewAction(Gnd::Lightmap* lightmap);
 	~LightmapNewAction();

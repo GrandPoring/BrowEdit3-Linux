@@ -7,7 +7,7 @@ class StrChangeSourceAction : public Action
 {
 	std::string oldValue;
 	std::string newValue;
-	StrEffect* strEffect;
+	StrEffect* strEffect = nullptr;
 public:
 	StrChangeSourceAction(StrEffect * strEffect, std::string oldValue, std::string newValue)
 	{

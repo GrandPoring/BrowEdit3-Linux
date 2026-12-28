@@ -5,7 +5,7 @@
 
 class TileNewAction : public Action
 {
-	Gnd::Tile* tile;
+	Gnd::Tile* tile = nullptr;
 public:
 	TileNewAction(Gnd::Tile* tile);
 	~TileNewAction();

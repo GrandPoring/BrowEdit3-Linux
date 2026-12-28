@@ -113,10 +113,10 @@ public:
 	#pragma pack(pop)
 
 private:
-	BrowEdit* browEdit;
-	Gnd* gnd;
-	Rsw* rsw;
-	Rsw::LightmapSettings* settings;
+	BrowEdit* browEdit = nullptr;
+	Gnd* gnd = nullptr;
+	Rsw* rsw = nullptr;
+	Rsw::LightmapSettings* settings = nullptr;
 	std::vector<bool> ignoredTextureIdx;
 
 	// The RSW light direction.
@@ -169,7 +169,7 @@ private:
 	// This is the same value as the lightmapper settings, but capped between [1..5]. Going higher is rather pointless and it could risk stalling the GPU.
 	int quality = 1;
 public:
-	Map* map;
+	Map* map = nullptr;
 	bool dirty = true;
 
 	LightmapperGpu(Map* map, BrowEdit* browEdit);

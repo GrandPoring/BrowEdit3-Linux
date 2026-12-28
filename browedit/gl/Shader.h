@@ -11,7 +11,7 @@ namespace gl
 	{
 		std::string file;
 		std::string header;
-		int* uniforms;
+		int* uniforms = nullptr;
 	public:
 		GLuint programId;
 

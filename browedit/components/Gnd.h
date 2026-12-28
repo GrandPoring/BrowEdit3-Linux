@@ -92,7 +92,7 @@ public:
 			class LightmapCell
 			{
 			public:
-				Lightmap* lightmap;
+				Lightmap* lightmap = nullptr;
 				int x, y;
 
 				LightmapCell& operator = (const LightmapCell& other)
@@ -104,7 +104,7 @@ public:
 					return *this;
 				}
 			};
-			Lightmap* lightmap;
+			Lightmap* lightmap = nullptr;
 			int x;
 			LightmapCell operator [](int y)
 			{

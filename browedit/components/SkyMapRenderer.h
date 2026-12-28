@@ -91,10 +91,10 @@ public:
 	};
 
 	struct CloudInstance {
-		const LubSkyMap::CloudEffect* source;
+		const LubSkyMap::CloudEffect* source = nullptr;
 
 		ParticleParams params;
-		gl::TexturePoT* textureAtlas;
+		gl::TexturePoT* textureAtlas = nullptr;
 		RenderInfo* renderInfo = nullptr;
 		std::vector<Particle> particles;
 	};

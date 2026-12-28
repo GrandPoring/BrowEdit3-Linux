@@ -68,7 +68,7 @@ public:
 	NodeRenderContext nodeRenderContext;
 	Gadget gadget;
 	Gadget gadgetHeight[9];
-	BillboardRenderer::BillboardShader* billboardShader;
+	BillboardRenderer::BillboardShader* billboardShader = nullptr;
 	SimpleShader* simpleShader = nullptr;
 	OutlineShader* outlineShader = nullptr;
 	static inline SphereMesh sphereMesh;
@@ -81,11 +81,11 @@ public:
 	float skyboxHeight = 0;
 	float skyboxRotation = 0;
 	static inline gl::Texture* cubeTexture = nullptr;
-	gl::Texture* whiteTexture;
+	gl::Texture* whiteTexture = nullptr;
 
 	bool opened = true;
-	gl::FBO* fbo;
-	gl::FBO* outlineFbo;
+	gl::FBO* fbo = nullptr;
+	gl::FBO* outlineFbo = nullptr;
 	
 	bool showViewOptions = false;
 	bool ortho = false;

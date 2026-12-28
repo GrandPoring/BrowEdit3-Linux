@@ -94,17 +94,17 @@ public:
 class BrowEdit
 {
 public:
-	gl::Texture* backgroundTexture;
-	gl::Texture* lightTexture;
-	gl::Texture* effectTexture;
-	gl::Texture* soundTexture;
-	gl::Texture* prefabTexture;
+	gl::Texture* backgroundTexture = nullptr;
+	gl::Texture* lightTexture = nullptr;
+	gl::Texture* effectTexture = nullptr;
+	gl::Texture* soundTexture = nullptr;
+	gl::Texture* prefabTexture = nullptr;
 
 	std::vector<Map*> maps;
 	std::list<MapView> mapViews; //list, because vector reallocates mapviews when pushing back, which breaks activeMapview pointer
 	ModelEditor modelEditor;
-	gl::Texture* iconsTexture;
-	gl::Texture* gatTexture;
+	gl::Texture* iconsTexture = nullptr;
+	gl::Texture* gatTexture = nullptr;
 	Lightmapper* lightmapper = nullptr;
 
 	struct WindowData
@@ -219,7 +219,7 @@ public:
 
 
 	} windowData;
-	ImFont* font;
+	ImFont* font = nullptr;
 	enum class EditMode
 	{
 		Height,
@@ -279,8 +279,8 @@ public:
 		uint64_t gpuSharedUsed;
 	} memoryLimits;
 	GLFWwindow* window = nullptr;
-	GLFWcursor* dropperCursor;
-	GLFWcursor* cursor;
+	GLFWcursor* dropperCursor = nullptr;
+	GLFWcursor* cursor = nullptr;
 	double scrollDelta = 0;
 	Config config;
 	std::vector<std::pair<Node*, glm::vec3>> newNodes;
