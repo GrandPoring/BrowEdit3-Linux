@@ -76,7 +76,7 @@ public:
 						if (file.substr(file.size() - 4) == ".str")
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .str
-							name = name.substr(20); // remove data\texture\effect\ 
+							name = name.substr(20); // remove "data\texture\effect\"
 														Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
 							auto strEffect = new StrEffect();
 							strEffect->str = util::iso_8859_1_to_utf8(name + ".str");

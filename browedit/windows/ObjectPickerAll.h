@@ -183,12 +183,12 @@ public:
 							file.substr(file.size() - 5) == ".rsm2")
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .rsm
-							name = name.substr(11); // remove data\model\ 
+							name = name.substr(11); // remove "data\model\"
 														Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
 							newNode->addComponent(util::ResourceManager<Rsm>::load(path));
 							newNode->addComponent(new RsmRenderer());
 							newNode->addComponent(new RswObject());
-							newNode->addComponent(new RswModel(util::iso_8859_1_to_utf8(path.substr(11)))); //remove data\model\ 
+							newNode->addComponent(new RswModel(util::iso_8859_1_to_utf8(path.substr(11)))); //remove "data\model\"
 														newNode->addComponent(new RswModelCollider());
 							browEdit->newNodes.push_back(std::pair<Node*, glm::vec3>(newNode, glm::vec3(0, 0, 0)));
 						}
@@ -341,7 +341,7 @@ public:
 						}
 						else if (file.substr(file.size() - 4) == ".wav")
 						{
-							auto s = new RswSound(util::iso_8859_1_to_utf8(path.substr(9))); //remove data\wav\ 
+							auto s = new RswSound(util::iso_8859_1_to_utf8(path.substr(9))); //remove "data\wav\"
 														Node* newNode = new Node(file);
 							newNode->addComponent(new RswObject());
 							newNode->addComponent(s);
