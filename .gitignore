@@ -19,3 +19,7 @@ backups
 # CMake build folder (CMakeLists.txt)
 build/
 build-*/
+
+# Dev container: written by .devcontainer/setup-host.sh, and its build folder
+.devcontainer/.env
+.devcontainer/.cache/

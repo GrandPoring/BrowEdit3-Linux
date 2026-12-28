@@ -1,0 +1,52 @@
+# BrowEdit3 in a container (docs/adr/0015-dev-container.md). Used by the dev container
+# (devcontainer.json) and from a terminal (see .devcontainer/README.md).
+#
+# Run .devcontainer/setup-host.sh first: it writes .env next to this file, with the
+# host's display, GPU group, sound socket and RO folder. The dev container runs it for you.
+name: browedit3
+
+services:
+  browedit:
+    build:
+      context: .
+      args:
+        USER_UID: ${HOST_UID:-1000}
+        USER_GID: ${HOST_GID:-1000}
+        RENDER_GID: ${RENDER_GID:-}
+    image: browedit3-dev
+    command: sleep infinity
+    # A real init as PID 1, so ended child processes (zenity, compilers) are reaped.
+    init: true
+    working_dir: /workspaces/BrowEdit3-Linux
+
+    # What the container can reach: the checkout, the RO folder, its own home for
+    # BrowEdit's config, the GPU, the display and the sound server. Nothing else of
+    # the host's files.
+    volumes:
+      - ..:/workspaces/BrowEdit3-Linux
+      - ${BROWEDIT_RO_DIR:?run .devcontainer/setup-host.sh first}:/ro
+      - run:/home/ubuntu/browedit3
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XAUTH_FILE:?run .devcontainer/setup-host.sh first}:/tmp/.Xauthority:ro
+      - ${PULSE_SOCKET:-/dev/null}:/run/pulse/native
+    devices:
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-video}
+    environment:
+      DISPLAY: ${DISPLAY:-:0}
+      XAUTHORITY: /tmp/.Xauthority
+      PULSE_SERVER: unix:/run/pulse/native
+      # File dialogs (zenity, GTK 4). Started from BrowEdit in the container, GTK's GPU
+      # renderer leaves the dialog undrawn, so they draw in software. The container has
+      # no desktop settings service to read the light/dark choice from, so ask for dark.
+      GSK_RENDERER: cairo
+      ADW_DEBUG_COLOR_SCHEME: prefer-dark
+
+    # Docker's default capabilities, so the user's passwordless sudo works. Root inside
+    # the container is still unprivileged on the host and sees only the mounts above.
+
+volumes:
+  # config.json and imgui.ini of the BrowEdit started by `.devcontainer/browedit.sh run`.
+  run:

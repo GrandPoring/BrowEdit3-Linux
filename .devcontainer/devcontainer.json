@@ -1,0 +1,21 @@
+// BrowEdit3 dev container, rendering with Mesa (Intel or AMD GPUs).
+// For the NVIDIA GPU, open the "BrowEdit3 (NVIDIA)" configuration instead.
+// See .devcontainer/README.md.
+{
+	"name": "BrowEdit3 (Mesa)",
+	"dockerComposeFile": [ "compose.yaml" ],
+	"service": "browedit",
+	"workspaceFolder": "/workspaces/BrowEdit3-Linux",
+	"initializeCommand": ".devcontainer/setup-host.sh",
+	"remoteUser": "ubuntu",
+	"shutdownAction": "stopCompose",
+	"customizations": {
+		"vscode": {
+			"extensions": [ "ms-vscode.cpptools", "ms-vscode.cmake-tools" ],
+			"settings": {
+				"cmake.buildDirectory": "${workspaceFolder}/build-container",
+				"cmake.configureSettings": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+			}
+		}
+	}
+}
