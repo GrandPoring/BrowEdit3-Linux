@@ -1,0 +1,176 @@
+# BrowEdit 3: CMake build for Linux (and other non-Visual Studio systems).
+#
+# The Visual Studio project, BrowEdit3.vcxproj, stays the Windows build. This file
+# reads its list of source files from it, so both builds compile the same files
+# (docs/adr/0006-cmake-reads-the-visual-studio-project.md).
+#
+#   cmake -B build
+#   cmake --build build -j
+#   ctest --test-dir build --output-on-failure
+cmake_minimum_required(VERSION 3.20)
+project(BrowEdit3 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(BROWEDIT_BUILD_TESTS "Build the tests (browedit_tests)" ON)
+
+# --- The source list, from BrowEdit3.vcxproj ---------------------------------
+
+set(VCXPROJ "${CMAKE_CURRENT_SOURCE_DIR}/BrowEdit3.vcxproj")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${VCXPROJ}")
+file(READ "${VCXPROJ}" vcxproj_text)
+string(REGEX MATCHALL "<ClCompile Include=\"[^\"]+\"" vcxproj_entries "${vcxproj_text}")
+set(VCXPROJ_SOURCES "")
+foreach(entry IN LISTS vcxproj_entries)
+	string(REGEX REPLACE "^<ClCompile Include=\"([^\"]+)\"$" "\\1" path "${entry}")
+	string(REPLACE "\\" "/" path "${path}")
+	list(APPEND VCXPROJ_SOURCES "${path}")
+endforeach()
+
+# Files the Visual Studio project compiles that only make sense on Windows.
+set(WINDOWS_ONLY_SOURCES
+	lib/glad/src/wgl.c          # the WGL loader; GLFW creates the context elsewhere
+)
+if(NOT WIN32)
+	list(REMOVE_ITEM VCXPROJ_SOURCES ${WINDOWS_ONLY_SOURCES})
+endif()
+
+# vcxproj_sources(<out> <prefix>): the project's sources under <prefix>.
+function(vcxproj_sources out prefix)
+	set(result "")
+	foreach(path IN LISTS VCXPROJ_SOURCES)
+		string(FIND "${path}" "${prefix}" at)
+		if(at EQUAL 0)
+			list(APPEND result "${path}")
+		endif()
+	endforeach()
+	if(NOT result)
+		message(FATAL_ERROR "BrowEdit3.vcxproj lists no sources under ${prefix}")
+	endif()
+	set(${out} "${result}" PARENT_SCOPE)
+endfunction()
+
+# --- System libraries ---------------------------------------------------------
+
+find_package(OpenGL REQUIRED)
+if(WIN32)
+	# The Visual Studio project links lib/glfw-3.3.8/lib/glfw3.lib.
+	add_library(glfw STATIC IMPORTED)
+	set_target_properties(glfw PROPERTIES
+		IMPORTED_LOCATION "${CMAKE_CURRENT_SOURCE_DIR}/lib/glfw-3.3.8/lib/glfw3.lib"
+		INTERFACE_INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/lib/glfw-3.3.8/include")
+else()
+	find_package(glfw3 3.3 REQUIRED)
+endif()
+
+# --- Bundled libraries --------------------------------------------------------
+# Third-party code: built as it is, warnings off.
+
+# Header-only libraries.
+add_library(be_headers INTERFACE)
+target_include_directories(be_headers INTERFACE lib/glm lib/magic_enum/include lib/sfl)
+
+function(bundled_library name prefix)
+	vcxproj_sources(sources "${prefix}")
+	add_library(${name} STATIC ${sources})
+	target_compile_options(${name} PRIVATE $<$<C_COMPILER_ID:GNU,Clang>:-w> $<$<CXX_COMPILER_ID:GNU,Clang>:-w>)
+endfunction()
+
+if(WIN32)
+	bundled_library(be_zlib lib/zlib/)
+	target_include_directories(be_zlib PUBLIC lib/zlib)
+else()
+	# The bundled copy calls Windows-only functions (docs/adr/0010-system-zlib-on-linux.md).
+	find_package(ZLIB REQUIRED)
+	add_library(be_zlib INTERFACE)
+	target_link_libraries(be_zlib INTERFACE ZLIB::ZLIB)
+endif()
+
+bundled_library(be_lzma lib/lzma/)
+target_include_directories(be_lzma PUBLIC lib/lzma)
+
+bundled_library(be_lua lib/lua/)
+target_include_directories(be_lua PUBLIC lib/lua lib/sol)
+
+bundled_library(be_grf lib/grflib/)
+target_include_directories(be_grf PUBLIC lib/grflib)
+target_compile_definitions(be_grf PUBLIC GRF_STATIC)
+if(NOT MSVC)
+	# grflib's headers use MSVC's built-in __int64 for 64-bit offsets.
+	target_compile_definitions(be_grf PUBLIC "__int64=long long")
+	# ...and MSVC's 64-bit seek functions: the POSIX ones, with 64-bit offsets.
+	target_compile_definitions(be_grf PRIVATE _FILE_OFFSET_BITS=64 _fseeki64=fseeko _ftelli64=ftello)
+	# grflib marks shared helpers 'inline' for GCC-like compilers; with C99 rules that
+	# emits no linkable symbol. GNU89 rules do, as MSVC does.
+	target_compile_options(be_grf PRIVATE $<$<COMPILE_LANGUAGE:C>:-fgnu89-inline>)
+endif()
+target_link_libraries(be_grf PUBLIC be_zlib be_lzma)
+
+bundled_library(be_stb lib/sfl/stb/)
+target_include_directories(be_stb PUBLIC lib/sfl lib/sfl/stb)
+
+bundled_library(be_tinygltf lib/tinygltf/)
+target_include_directories(be_tinygltf PUBLIC lib/tinygltf)
+target_link_libraries(be_tinygltf PUBLIC be_stb)
+
+# imgui's core needs nothing; its backends need GLFW and OpenGL.
+vcxproj_sources(imgui_sources lib/imgui/)
+set(imgui_core "")
+set(imgui_backends "")
+foreach(path IN LISTS imgui_sources)
+	if(path MATCHES "/backends/")
+		list(APPEND imgui_backends "${path}")
+	else()
+		list(APPEND imgui_core "${path}")
+	endif()
+endforeach()
+add_library(be_imgui STATIC ${imgui_core})
+target_include_directories(be_imgui PUBLIC lib/imgui)
+target_compile_options(be_imgui PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w>)
+add_library(be_imgui_backends STATIC ${imgui_backends})
+target_link_libraries(be_imgui_backends PUBLIC be_imgui glfw OpenGL::GL)
+target_compile_options(be_imgui_backends PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-w>)
+
+bundled_library(be_imguizmo lib/imGuIZMO.quat/)
+target_include_directories(be_imguizmo PUBLIC lib/imGuIZMO.quat/imGuIZMO.quat)
+target_link_libraries(be_imguizmo PUBLIC be_imgui be_headers)
+
+bundled_library(be_glad lib/glad/)
+target_include_directories(be_glad PUBLIC lib/glad/include)
+target_link_libraries(be_glad PUBLIC OpenGL::GL ${CMAKE_DL_LIBS})
+
+# --- The editor ---------------------------------------------------------------
+# Phase 1: defined but not built by default; it doesn't compile on Linux yet
+# (docs/LinuxPort.md, Phase 2). Build it on purpose with: cmake --build build -t browedit3
+
+vcxproj_sources(editor_sources browedit/)
+add_executable(browedit3 EXCLUDE_FROM_ALL ${editor_sources})
+target_include_directories(browedit3 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(browedit3 PRIVATE
+	be_imgui_backends be_imguizmo be_glad be_grf be_lzma be_lua be_tinygltf be_stb be_headers
+	glfw OpenGL::GL)
+if(WIN32)
+	target_compile_definitions(browedit3 PRIVATE WIN32_LEAN_AND_MEAN VC_EXTRALEAN NOMINMAX _CONSOLE)
+	target_include_directories(browedit3 PRIVATE lib/bugtrap)
+endif()
+
+# --- Tests ----------------------------------------------------------------------
+
+if(BROWEDIT_BUILD_TESTS)
+	enable_testing()
+	add_executable(browedit_tests
+		tests/test_main.cpp
+		tests/test_libraries.cpp)
+	target_include_directories(browedit_tests PRIVATE lib/doctest)
+	target_link_libraries(browedit_tests PRIVATE
+		be_grf be_lzma be_lua be_tinygltf be_stb be_imgui be_headers)
+	target_compile_definitions(browedit_tests PRIVATE
+		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+	target_compile_options(browedit_tests PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
+	add_test(NAME browedit_tests COMMAND browedit_tests)
+endif()
