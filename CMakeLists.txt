@@ -200,9 +200,11 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_main.cpp
 		tests/test_libraries.cpp
 		tests/test_util.cpp
-		tests/test_sources.cpp)
+		tests/test_sources.cpp
+		tests/test_mapfiles.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
-	target_link_libraries(browedit_tests PRIVATE browedit_settings)
+	# The editor's code, for the map loading and saving tests (docs/adr/0017-editor-library.md).
+	target_link_libraries(browedit_tests PRIVATE browedit_editor)
 	if(NOT WIN32)
 		# Tests the Linux side of the platform layer (fork, pipes, dlopen).
 		target_sources(browedit_tests PRIVATE tests/test_platform.cpp tests/test_paths.cpp)
