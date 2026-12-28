@@ -5,6 +5,7 @@
 #include <imgui.h>
 #include <string_view>
 #include <mutex>
+#include <list>
 #include <browedit/util/FileIO.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Gat.h>

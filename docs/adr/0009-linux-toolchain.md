@@ -4,7 +4,7 @@ Date: 2026-12-27
 
 ## Status
 
-Accepted
+Accepted. The compiler choice is narrowed to clang by [ADR 0011](0011-clang-is-the-linux-compiler.md).
 
 ## Context
 

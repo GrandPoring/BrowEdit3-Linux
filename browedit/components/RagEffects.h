@@ -2,7 +2,6 @@
 
 #include <browedit/util/Singleton.h>
 #include <glm/gtc/matrix_transform.hpp>
-#include <Windows.h>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -151,6 +150,6 @@ private:
 	static inline std::unordered_map<int, EffectInfo> effectInfos;
 	static inline std::unordered_set<std::string> missingResources;
 
-	HMODULE _libModule = nullptr;
+	void* _libModule = nullptr;   // an HMODULE on Windows
 	EngineCallbacks _engineCallbacks;
 };

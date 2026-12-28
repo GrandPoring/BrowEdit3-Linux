@@ -3,6 +3,7 @@
 #include <glm/glm.hpp>
 #include <stb/stb_image_write.h>
 #include <thread>
+#include <cstring>
 #include <sstream>
 #include <iostream>
 

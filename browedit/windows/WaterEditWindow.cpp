@@ -13,7 +13,7 @@
 
 #include <browedit/components/WaterRenderer.h>
 
-template bool util::DragIntMulti<Rsw::Water>(
+extern template bool util::DragIntMulti<Rsw::Water>(   // instantiated in util/Util.cpp
 	BrowEdit* browEdit,
 	Map* map,
 	const std::vector<Rsw::Water*>& data,

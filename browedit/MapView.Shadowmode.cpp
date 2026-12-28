@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include "MapView.h"
 #include <browedit/BrowEdit.h>
 #include <browedit/shaders/SimpleShader.h>

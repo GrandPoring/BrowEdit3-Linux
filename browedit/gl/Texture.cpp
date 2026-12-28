@@ -1,4 +1,3 @@
-#include <Windows.h> //for warning
 #include <glad/gl.h>
 #include "Texture.h"
 
@@ -18,9 +17,9 @@ namespace gl
 		if (fileName.size() >= 4) {
 			std::string ext = fileName.substr(fileName.size() - 4);
 
-			if (_stricmp(ext.c_str(), ".tga") == 0)
+			if (util::iequals(ext, ".tga"))
 				semiTransparent = true;
-			if (_stricmp(ext.c_str(), ".gif") != 0)
+			if (!util::iequals(ext, ".gif"))
 				reload();
 		}
 	}

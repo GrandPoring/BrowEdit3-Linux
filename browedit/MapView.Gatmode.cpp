@@ -1,5 +1,4 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
-#include <Windows.h>
 #include "MapView.h"
 
 #include <browedit/BrowEdit.h>
@@ -538,7 +537,7 @@ void MapView::postRenderGatMode(BrowEdit* browEdit)
 								if (TriangleContainsPoint(pos[1], pos[3], pos[2], p))
 									gat->cubes[t.x][t.y]->heights[ii] = originalValues[gat->cubes[t.x][t.y]][ii] + (TriangleHeight(pos[1], pos[3], pos[2], p) - TriangleHeight(originalCorners[1], originalCorners[3], originalCorners[2], p));
 							}
-							else // \ 
+							else // '\' diagonal
 							{
 								if (TriangleContainsPoint(pos[0], pos[3], pos[2], p))
 									gat->cubes[t.x][t.y]->heights[ii] = originalValues[gat->cubes[t.x][t.y]][ii] + (TriangleHeight(pos[0], pos[3], pos[2], p) - TriangleHeight(originalCorners[0], originalCorners[3], originalCorners[2], p));

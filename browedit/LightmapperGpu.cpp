@@ -1,4 +1,4 @@
-#include <Windows.h>
+#include <browedit/util/Util.h>
 #include "LightmapperGpu.h"
 #include <browedit/BrowEdit.h>
 #include <browedit/Map.h>
@@ -530,8 +530,8 @@ void LightmapperGpu::initIgnoreTextures()
 
 	if (settings->ignoreBacksideTexture) {
 		for (int i = 0; i < gnd->textures.size(); i++)
-			if (_stricmp(gnd->textures[i]->file.c_str(), "backside.bmp") == 0 ||
-				_stricmp(gnd->textures[i]->file.c_str(), "black.bmp") == 0)
+			if (util::iequals(gnd->textures[i]->file, "backside.bmp") ||
+				util::iequals(gnd->textures[i]->file, "black.bmp"))
 				ignoredTextureIdx[i] = true;
 	}
 }

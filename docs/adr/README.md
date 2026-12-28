@@ -13,8 +13,9 @@ follows from it. They follow Michael Nygard's format (see [ADR 0001](0001-record
 | [0006](0006-cmake-reads-the-visual-studio-project.md) | A CMake build that reads its source list from `BrowEdit3.vcxproj` | Accepted |
 | [0007](0007-platform-layer.md) | OS-specific code behind a small platform layer | Accepted |
 | [0008](0008-rageffects-optional.md) | RagEffects is optional | Accepted |
-| [0009](0009-linux-toolchain.md) | Supported Linux toolchain and platforms | Accepted |
+| [0009](0009-linux-toolchain.md) | Supported Linux toolchain and platforms | Accepted; compiler narrowed by 0011 |
 | [0010](0010-system-zlib-on-linux.md) | The system zlib on Linux | Accepted |
+| [0011](0011-clang-is-the-linux-compiler.md) | Clang is the Linux compiler | Accepted |
 
 ## Writing a new one
 

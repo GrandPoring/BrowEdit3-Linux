@@ -7,6 +7,8 @@ class Node;
 #include <glm/glm.hpp>
 #include <array>
 #include <string>
+#include <string_view>
+#include <cctype>
 #include <vector>
 #include <imgui.h>
 #include <sol.hpp>
@@ -14,27 +16,27 @@ class Node;
 namespace math { class Ray; }
 namespace gl { class TexturePoT; }
 
-constexpr uint64_t operator""_KB(uint64_t x)
+constexpr uint64_t operator""_KB(unsigned long long x)
 {
   return x << 10;
 }
 
-constexpr uint64_t operator""_MB(uint64_t x)
+constexpr uint64_t operator""_MB(unsigned long long x)
 {
   return x << 20;
 }
 
-constexpr uint64_t operator""_GB(uint64_t x)
+constexpr uint64_t operator""_GB(unsigned long long x)
 {
   return x << 30;
 }
 
-constexpr uint64_t operator""_TB(uint64_t x)
+constexpr uint64_t operator""_TB(unsigned long long x)
 {
   return x << 40;
 }
 
-constexpr uint64_t operator""_PB(uint64_t x)
+constexpr uint64_t operator""_PB(unsigned long long x)
 {
   return x << 50;
 }
@@ -42,6 +44,16 @@ constexpr uint64_t operator""_PB(uint64_t x)
 namespace util
 {
 	constexpr std::array<const char*, 6> sizeUnits = {"B", "KB", "MB", "GB", "TB", "PB"};
+	// True if a and b are equal ignoring ASCII case (what _stricmp(a, b) == 0 checked).
+	inline bool iequals(std::string_view a, std::string_view b)
+	{
+		if (a.size() != b.size())
+			return false;
+		for (size_t i = 0; i < a.size(); i++)
+			if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+				return false;
+		return true;
+	}
 
 	std::pair<const char*, double> getSizeUnit(std::size_t x);
 	const char* toSizeUnit(std::size_t x);

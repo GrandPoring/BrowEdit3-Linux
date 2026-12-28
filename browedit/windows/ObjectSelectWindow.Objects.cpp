@@ -75,7 +75,7 @@ public:
 			break;
 		case ObjectType::Object_Str:
 			auto strEffect = new StrEffect();
-			strEffect->str = fileName.substr(20); // remove data\texture\effect\ 
+			strEffect->str = fileName.substr(20); // remove "data\texture\effect\"
 			node->addComponent(strEffect);
 			node->addComponent(new StrRenderer());
 			break;
@@ -494,12 +494,12 @@ void BrowEdit::showObjectWindow()
 							file.substr(file.size() - 5) == ".rsm2")
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .rsm
-							name = name.substr(11); // remove data\model\ 
+							name = name.substr(11); // remove "data\model\"
 							Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
 							newNode->addComponent(util::ResourceManager<Rsm>::load(path));
 							newNode->addComponent(new RsmRenderer());
 							newNode->addComponent(new RswObject());
-							newNode->addComponent(new RswModel(util::iso_8859_1_to_utf8(path.substr(11)))); //remove data\model\ 
+							newNode->addComponent(new RswModel(util::iso_8859_1_to_utf8(path.substr(11)))); //remove "data\model\"
 							newNode->addComponent(new RswModelCollider());
 							newNodes.push_back(std::pair<Node*, glm::vec3>(newNode, glm::vec3(0, 0, 0)));
 							newNodesCenter = glm::vec3(0, 0, 0);
@@ -658,7 +658,7 @@ void BrowEdit::showObjectWindow()
 						}
 						else if (file.substr(file.size() - 4) == ".wav")
 						{
-							auto s = new RswSound(util::iso_8859_1_to_utf8(path.substr(9))); //remove data\wav\ 
+							auto s = new RswSound(util::iso_8859_1_to_utf8(path.substr(9))); //remove "data\wav\"
 							Node* newNode = new Node(file);
 							newNode->addComponent(new RswObject());
 							newNode->addComponent(s);
@@ -922,7 +922,7 @@ void BrowEdit::showStrPickerWindow()
 						if (file.substr(file.size() - 4) == ".str")
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .str
-							name = name.substr(20); // remove data\texture\effect\ 
+							name = name.substr(20); // remove "data\texture\effect\"
 							Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
 							auto strEffect = new StrEffect();
 							strEffect->str = util::iso_8859_1_to_utf8(name + ".str");

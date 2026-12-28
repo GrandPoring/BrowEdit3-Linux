@@ -1,4 +1,3 @@
-#include <windows.h>
 #include <browedit/BrowEdit.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <browedit/util/FileIO.h>

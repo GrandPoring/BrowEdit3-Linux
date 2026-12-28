@@ -2,6 +2,7 @@
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE
 #define TINYGLTF_NO_INCLUDE_STB_IMAGE_WRITE
 #include "ModelEditor.h"
+#include <format>
 #include <browedit/BrowEdit.h>
 #include <browedit/Config.h>
 #include <browedit/Node.h>
@@ -493,9 +494,8 @@ void ModelEditor::run(BrowEdit* browEdit)
 	{
 		if (activeModelView.selectedMesh == nullptr)
 		{
-			char versionStr[10];
-			sprintf_s(versionStr, 10, "%04x", rsm->version);
-			if (ImGui::BeginCombo("Version", versionStr))
+			const std::string versionStr = std::format("{:04x}", rsm->version);
+			if (ImGui::BeginCombo("Version", versionStr.c_str()))
 			{
 				if (ImGui::Selectable("0101", rsm->version == 0x0101))
 				{

@@ -46,7 +46,7 @@ ObjectWindowObject::ObjectWindowObject(const std::string& fileName, BrowEdit* br
 		break;
 	case ObjectType::Object_Str:
 		auto strEffect = new StrEffect();
-		strEffect->str = fileName.substr(20); // remove data\texture\effect\ 
+		strEffect->str = fileName.substr(20); // remove "data\texture\effect\"
 					node->addComponent(strEffect);
 		node->addComponent(new StrRenderer());
 		break;

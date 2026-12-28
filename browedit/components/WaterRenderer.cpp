@@ -1,4 +1,5 @@
 #include "WaterRenderer.h"
+#include <format>
 #include "Rsw.h"
 #include "Gnd.h"
 #include <browedit/util/ResourceManager.h>
@@ -171,8 +172,8 @@ void WaterRenderer::reloadTextures()
 
 			if (type2textures.find(waterType) == type2textures.end()) {
 				for (int i = 0; i < 32; i++) {
-					char buf[128];
-					sprintf_s(buf, 128, "data/texture/워터/water%i%02i%s", rsw->water.zones[x][y].type, i, ".jpg");
+					// The folder name is CP949 bytes; only the numbers are formatted.
+					const std::string buf = std::string("data/texture/워터/water") + std::to_string(rsw->water.zones[x][y].type) + std::format("{:02}", i) + ".jpg";
 					type2textures[waterType].push_back(util::ResourceManager<gl::Texture>::load(buf));
 				}
 			}

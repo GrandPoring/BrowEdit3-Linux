@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include "CubeTileChangeAction.h"
 #include <browedit/Map.h>
 #include <browedit/Node.h>
