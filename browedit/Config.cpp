@@ -1,4 +1,5 @@
 #include "Config.h"
+#include <browedit/platform/Paths.h>
 #include <filesystem>
 #include <fstream>
 #include <imgui.h>
@@ -19,20 +20,20 @@ std::string Config::isValid() const
 	if (ropath == "")
 		return "Ro path is empty";
 
-	if (!std::filesystem::exists(util::utf8_to_iso_8859_1(ropath)))
+	if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(ropath))))
 		return "Ro path does not exist";
 
 	if (ropath[ropath.size() - 1] != '\\')
 		return "Ro path should end with a \\";
 
-	if (!std::filesystem::exists(util::utf8_to_iso_8859_1(ropath) + "data"))
+	if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(ropath) + "data")))
 		return "Please create a data directory in your RO directory";
 
-	if (grfEditorPath != "" && !std::filesystem::exists(util::utf8_to_iso_8859_1(grfEditorPath) + "GrfCL.exe"))
+	if (grfEditorPath != "" && !std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(grfEditorPath) + "GrfCL.exe")))
 		return "GrfCL.exe not found in grf editor path";
 	for (const auto& grf : grfs)
 	{
-		if (!std::filesystem::exists(util::utf8_to_iso_8859_1(grf)))
+		if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(grf))))
 			return "Grf " + grf + " does not exist";
 		if (grf.substr(std::max(0, (int)grf.size() - 4), 4) != ".grf")
 			return "Grf " + grf + " does not end with .grf";
@@ -408,7 +409,7 @@ void Config::setStyle(int style)
 void Config::defaultHotkeys()
 {
 	hotkeys.clear();
-	std::ifstream in("data\\defaulthotkeys.json");
+	std::ifstream in(platform::diskPath("data\\defaulthotkeys.json"));
 	if (!in.is_open())
 	{
 		std::cout << "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing" << std::endl;

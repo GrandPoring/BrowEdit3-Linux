@@ -1,4 +1,5 @@
 #include <browedit/BrowEdit.h>
+#include <browedit/platform/Paths.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/Map.h>
@@ -33,7 +34,7 @@ void BrowEdit::showExportWindow()
 				if (!e.enabled)
 					continue;
 				std::string outFileName = util::utf8_to_iso_8859_1(windowData.exportFolder) + e.filename;
-				std::filesystem::path path(outFileName);
+				std::filesystem::path path(platform::diskPath(outFileName));
 				auto p = path.parent_path().string();
 				std::filesystem::create_directories(p);
 
@@ -43,7 +44,7 @@ void BrowEdit::showExportWindow()
 					std::cout << "Error opening " << e.filename << std::endl;
 					continue;
 				}
-				auto os = std::ofstream(outFileName, std::ios_base::out | std::ios_base::binary);
+				auto os = std::ofstream(platform::diskPath(outFileName), std::ios_base::out | std::ios_base::binary);
 				while (!is->eof())
 				{
 					is->read(buf, 1024);

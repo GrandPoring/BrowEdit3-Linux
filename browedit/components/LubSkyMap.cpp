@@ -1,4 +1,5 @@
 #include "LubSkyMap.h"
+#include <browedit/platform/Paths.h>
 
 #include <browedit/util/Util.h>
 #include <browedit/util/FileIO.h>
@@ -122,8 +123,8 @@ bool LubSkyMap::save(const std::string& mapName, BrowEdit* browEdit)
 	std::string lubDirectory = lubPath.substr(0, lubPath.rfind("\\"));
 
 	std::cout << "LUB (skymap): " + lubPath << std::endl;
-	if (!std::filesystem::exists(lubDirectory)) {
-		std::filesystem::create_directories(lubDirectory);
+	if (!std::filesystem::exists(platform::diskPath(lubDirectory))) {
+		std::filesystem::create_directories(platform::diskPath(lubDirectory));
 	}
 
 	std::string mapIdentifier = "[\"" + mapName + ".rsw\"]";
@@ -169,7 +170,7 @@ bool LubSkyMap::save(const std::string& mapName, BrowEdit* browEdit)
 		}
 	}
 
-	std::ofstream lubFile(lubPath.c_str(), std::ios_base::out | std::ios_base::binary);
+	std::ofstream lubFile(platform::diskPath(lubPath).c_str(), std::ios_base::out | std::ios_base::binary);
 
 	lubFile << data;
 	lubFile.close();

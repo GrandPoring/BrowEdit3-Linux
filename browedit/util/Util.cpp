@@ -1,4 +1,5 @@
 #include "Util.h"
+#include <browedit/platform/Paths.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/quaternion.hpp>
 #include <glm/gtx/norm.hpp>
@@ -1754,17 +1755,17 @@ namespace util
 
 	std::string SelectFileDialog(std::string defaultFilename, const char* filter)
 	{
-		return platform::openFileDialog(defaultFilename, filter);
+		return platform::internalPath(platform::openFileDialog(platform::diskPath(defaultFilename), filter));
 	}
 
 	std::string SaveAsDialog(const std::string& fileNameStr, const char* filter)
 	{
-		return platform::saveFileDialog(fileNameStr, filter);
+		return platform::internalPath(platform::saveFileDialog(platform::diskPath(fileNameStr), filter));
 	}
 
 	std::string SelectPathDialog(std::string path, std::string title)
 	{
-		return platform::selectFolderDialog(path, title);
+		return platform::internalPath(platform::selectFolderDialog(platform::diskPath(path), title));
 	}
 
 	glm::quat RotationBetweenVectors(glm::vec3 start, glm::vec3 dest) {

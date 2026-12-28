@@ -59,9 +59,16 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-This builds `build/browedit3`. It doesn't get far yet: it looks for
-`data\defaulthotkeys.json` with a backslash, which Linux reads as part of the name
-(Phase 4). File dialogs need `zenity` or `kdialog` at run time.
+This builds `build/browedit3`. It runs from a folder that has BrowEdit's `data/`, and
+writes `config.json` and `imgui.ini` there, so rather than the repository root (where
+`imgui.ini` is tracked) use a folder of its own:
+
+```sh
+mkdir -p ~/browedit3 && ln -sfn "$PWD/data" ~/browedit3/data
+cd ~/browedit3 && /path/to/BrowEdit3-Linux/build/browedit3
+```
+
+File dialogs need `zenity` or `kdialog` at run time.
 
 ## Phases
 
@@ -181,23 +188,39 @@ Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 - [ ] Help window links open the browser; "export walkable minimap" opens the folder.
 - [ ] Cinematic video export with ffmpeg.
 - [ ] A crash (e.g. `kill -SEGV`) prints a backtrace.
+- [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
+      Windows (mixed case); from one extracted on Linux with Korean folder names; save
+      it and check the files land next to the originals, not in new folders.
 
 ### Phase 4: files and paths (`phase/4-paths`)
 
-`util/FileIO.cpp` lowercases every path and uses backslashes. That's right for GRF
-lookups but not for loose files in the RO `data` folder on Linux.
+The editor keeps writing paths the Windows way (backslashes, any case, CP949 bytes for
+Korean names); `platform::diskPath` turns them into real paths where they reach the
+disk, and `platform::internalPath` goes the other way ([ADR 0014](adr/0014-paths-on-linux.md)).
+Both do nothing on Windows. Tests: `tests/test_paths.cpp`.
 
-- [ ] Keep the internal form (lowercase, backslashes) for GRF lookups.
-- [ ] For files on disk: turn backslashes into `/` and find the real file name
-      ignoring case (cache each folder's listing so this stays fast).
-- [ ] Korean folder names: GRF paths are CP949 bytes; extracted folders on Linux
-      are usually UTF-8. Convert CP949 → UTF-8 when looking on disk.
-- [ ] `config.json`, `imgui.ini` and backups: keep the working directory on Windows;
-      use `~/.config/browedit3/` on Linux (or always next to the executable; decide in
-      an ADR).
-
-Done when: BrowEdit opens maps and textures from a GRF and from a loose `data`
-folder, including Korean-named folders.
+- [x] GRF lookups unchanged (lowercase, backslashes).
+- [x] Files on disk: `\` → `/`, each part found ignoring case; folder listings cached
+      and re-read when a folder changes.
+- [x] Korean names: a CP949 name finds the UTF-8 folder on disk; new folders are
+      created in UTF-8; names read from disk become CP949, like the GRFs'. Uses
+      glibc's `iconv`.
+- [x] `FileIO`'s folder source (`util/FileIO.cpp`): opens, checks and lists through
+      the two functions, which covers reading the editor's `data/` and loose RO files.
+- [x] Every other place that opens, saves or creates something on disk (saving maps,
+      models and lub files, backups, prefabs, light templates, hotkeys, tags,
+      minimap and shadow/colour map images, exports, screenshots).
+- [x] Dialog results come back in the editor's form, so the code that splits paths on
+      `\` keeps working with Linux dialogs.
+- [x] `config.json`, `imgui.ini`, backups: in the working directory, as on Windows;
+      system-wide installs are a Phase 7 question (ADR 0014).
+- [x] Checked without a display: `browedit3` reads `data\defaulthotkeys.json`, loads
+      `data/` into FileIO and stops at `glfwInit` (no display).
+- [ ] Done when: BrowEdit opens maps and textures from a GRF and from a loose `data`
+      folder, including Korean-named folders. **Needs a desktop** (manual checklist).
+- Known limit: a non-ASCII RO folder path on Linux (`/home/joão/ro`) goes through
+      the editor's Latin-1/UTF-8 conversions and may not be found. Plain-ASCII folders
+      are fine.
 
 ### Phase 5: RagEffects (`phase/5-rageffects`)
 

@@ -1,4 +1,5 @@
 #include <browedit/Map.h>
+#include <browedit/platform/Paths.h>
 #include <browedit/platform/Dialogs.h>
 #include <browedit/platform/Process.h>
 #include <browedit/Node.h>
@@ -524,7 +525,7 @@ void Map::exportShadowMap(BrowEdit* browEdit, bool exportWalls, bool exportBorde
 			}
 		}
 	}
-	stbi_write_png((browEdit->config.ropath + name + ".shadowmap.png").c_str(), gnd->width* wallMultiplier * tileSize, gnd->height* wallMultiplier * tileSize, 1, img, gnd->width * wallMultiplier * tileSize);
+	stbi_write_png(platform::diskPath(browEdit->config.ropath + name + ".shadowmap.png").c_str(), gnd->width* wallMultiplier * tileSize, gnd->height* wallMultiplier * tileSize, 1, img, gnd->width * wallMultiplier * tileSize);
 	delete[] img;
 }
 void Map::importShadowMap(BrowEdit* browEdit, bool exportWalls, bool exportBorders)
@@ -548,7 +549,7 @@ void Map::importShadowMap(BrowEdit* browEdit, bool exportWalls, bool exportBorde
 	};
 	auto gnd = rootNode->getComponent<Gnd>();
 	int w, h,c;
-	unsigned char* img = stbi_load((browEdit->config.ropath + name + ".shadowmap.png").c_str(), &w, &h, &c, 1);
+	unsigned char* img = stbi_load(platform::diskPath(browEdit->config.ropath + name + ".shadowmap.png").c_str(), &w, &h, &c, 1);
 	if (w != gnd->width * wallMultiplier * tileSize ||
 		h != gnd->height * wallMultiplier * tileSize)
 	{
@@ -621,7 +622,7 @@ void Map::exportLightMap(BrowEdit* browEdit, bool exportWalls, bool exportBorder
 			}
 		}
 	}
-	stbi_write_png((browEdit->config.ropath + name + ".colormap.png").c_str(), gnd->width * tileSize * wallMultiplier, gnd->height * tileSize * wallMultiplier, 3, img, gnd->width * tileSize * wallMultiplier *3);
+	stbi_write_png(platform::diskPath(browEdit->config.ropath + name + ".colormap.png").c_str(), gnd->width * tileSize * wallMultiplier, gnd->height * tileSize * wallMultiplier, 3, img, gnd->width * tileSize * wallMultiplier *3);
 	delete[] img;
 }
 void Map::importLightMap(BrowEdit* browEdit, bool exportWalls, bool exportBorders)
@@ -647,7 +648,7 @@ void Map::importLightMap(BrowEdit* browEdit, bool exportWalls, bool exportBorder
 	auto gnd = rootNode->getComponent<Gnd>();
 	gnd->makeLightmapsUnique();
 	int w, h, c;
-	unsigned char* img = stbi_load((browEdit->config.ropath + name + ".colormap.png").c_str(), &w, &h, &c, 3);
+	unsigned char* img = stbi_load(platform::diskPath(browEdit->config.ropath + name + ".colormap.png").c_str(), &w, &h, &c, 3);
 	if (w != gnd->width * wallMultiplier*tileSize ||
 		h != gnd->height * wallMultiplier*tileSize)
 	{
@@ -735,7 +736,7 @@ void Map::exportTileColors(BrowEdit* browEdit, bool exportWalls)
 	}
 
 
-	stbi_write_png((browEdit->config.ropath + name + ".tilecolor.png").c_str(), gnd->width * wallMultiplier, gnd->height * wallMultiplier, 3, img, gnd->width * wallMultiplier * 3);
+	stbi_write_png(platform::diskPath(browEdit->config.ropath + name + ".tilecolor.png").c_str(), gnd->width * wallMultiplier, gnd->height * wallMultiplier, 3, img, gnd->width * wallMultiplier * 3);
 	delete[] img;
 }
 
@@ -814,14 +815,14 @@ void Map::exportMinimapWalkable(BrowEdit* browEdit)
 		mapName = mapName.substr(0, pos);
 
 	std::string outDir = browEdit->config.ropath + "data\\texture\\\xc0\xaf\xc0\xfa\xc0\xce\xc5\xcd\xc6\xe4\xc0\xcc\xbd\xba\\map";
-	std::filesystem::create_directories(outDir);
+	std::filesystem::create_directories(platform::diskPath(outDir));
 	std::string outPath = outDir + "\\" + mapName + ".bmp";
-	int ok = stbi_write_bmp(outPath.c_str(), outW, outH, 3, img);
+	int ok = stbi_write_bmp(platform::diskPath(outPath).c_str(), outW, outH, 3, img);
 	delete[] img;
 	if (ok)
 	{
 		std::cout << "Exported walkable minimap: " << outPath << std::endl;
-		platform::showInFileManager(outPath);
+		platform::showInFileManager(platform::diskPath(outPath));
 	}
 	else
 	{
@@ -844,7 +845,7 @@ void Map::importTileColors(BrowEdit* browEdit, bool exportWalls)
 	};
 	auto gnd = rootNode->getComponent<Gnd>();
 	int w, h, c;
-	unsigned char* img = stbi_load((browEdit->config.ropath + name + ".colormap.png").c_str(), &w, &h, &c, 1);
+	unsigned char* img = stbi_load(platform::diskPath(browEdit->config.ropath + name + ".colormap.png").c_str(), &w, &h, &c, 1);
 	if (w != gnd->width * wallMultiplier ||
 		h != gnd->height * wallMultiplier)
 	{
@@ -925,7 +926,7 @@ void Map::shrinkTileSelection(BrowEdit* browEdit)
 
 void Map::createPrefab(const std::string& fileName, BrowEdit* browEdit)
 {
-	std::filesystem::path filePath("data\\prefabs\\" + fileName);
+	std::filesystem::path filePath(platform::diskPath("data\\prefabs\\" + fileName));
 	std::filesystem::create_directories(filePath.parent_path());
 	std::ofstream outFile(filePath);
 	json clipboard;

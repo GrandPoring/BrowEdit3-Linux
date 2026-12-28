@@ -198,7 +198,7 @@ if(BROWEDIT_BUILD_TESTS)
 	target_link_libraries(browedit_tests PRIVATE browedit_settings)
 	if(NOT WIN32)
 		# Tests the Linux side of the platform layer (fork, pipes, dlopen).
-		target_sources(browedit_tests PRIVATE tests/test_platform.cpp)
+		target_sources(browedit_tests PRIVATE tests/test_platform.cpp tests/test_paths.cpp)
 	endif()
 	target_compile_definitions(browedit_tests PRIVATE
 		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"

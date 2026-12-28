@@ -1,4 +1,5 @@
 #include "Gat.h"
+#include <browedit/platform/Paths.h>
 #include <format>
 #include <browedit/util/Util.h>
 #include <browedit/util/FileIO.h>
@@ -87,7 +88,7 @@ Gat::~Gat()
 
 void Gat::save(const std::string& fileName)
 {
-	std::ofstream file(fileName.c_str(), std::ios_base::binary | std::ios_base::out);
+	std::ofstream file(platform::diskPath(fileName).c_str(), std::ios_base::binary | std::ios_base::out);
 	if (!file.is_open())
 	{
 		std::cerr << "GAT: Unable to open gat file: " << fileName << std::endl;

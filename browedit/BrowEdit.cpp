@@ -1,4 +1,5 @@
 #include "BrowEdit.h"
+#include <browedit/platform/Paths.h>
 #include "Version.h"
 #include <glad/gl.h>
 #include <GLFW/glfw3.h>
@@ -665,10 +666,10 @@ void BrowEdit::showMapWindow(MapView& mapView, float deltaTime)
 
 void fixBackup(const std::string& fileName, const std::string& backupfileName)
 {
-	std::ifstream is(fileName, std::ios_base::binary | std::ios_base::in);
+	std::ifstream is(platform::diskPath(fileName), std::ios_base::binary | std::ios_base::in);
 	if (is.is_open())
 	{
-		std::filesystem::path path(backupfileName);
+		std::filesystem::path path(platform::diskPath(backupfileName));
 		auto p = path.parent_path().string();
 		try {
 			if (!std::filesystem::exists(p))
@@ -681,12 +682,12 @@ void fixBackup(const std::string& fileName, const std::string& backupfileName)
 
 		int c = 0;
 		for(int i = 0; i < 99999; i++)
-			if (!std::filesystem::exists(backupfileName + "." + std::to_string(i)))
+			if (!std::filesystem::exists(platform::diskPath(backupfileName + "." + std::to_string(i))))
 			{
 				c = i;
 					break;
 			}
-		std::ofstream os((backupfileName + "." + std::to_string(c)), std::ios_base::binary | std::ios_base::out);
+		std::ofstream os(platform::diskPath(backupfileName + "." + std::to_string(c)), std::ios_base::binary | std::ios_base::out);
 		char buf[1024];
 		while (!is.eof())
 		{
@@ -1013,7 +1014,7 @@ void BrowEdit::pasteGat()
 void BrowEdit::saveTagList()
 {
 	json tagListJson = tagList;
-	std::ofstream tagListFile("data\\tags.json");
+	std::ofstream tagListFile(platform::diskPath("data\\tags.json"));
 	tagListFile << std::setw(2) << tagListJson;
 }
 
@@ -1077,7 +1078,7 @@ void fixEffectPreviews()
 {
 	try
 	{
-		for (auto entry : std::filesystem::directory_iterator("data\\texture\\effect", std::filesystem::directory_options::follow_directory_symlink | std::filesystem::directory_options::skip_permission_denied))
+		for (auto entry : std::filesystem::directory_iterator(platform::diskPath("data\\texture\\effect"), std::filesystem::directory_options::follow_directory_symlink | std::filesystem::directory_options::skip_permission_denied))
 		{
 			if (entry.path().string().find(".png") != std::string::npos)
 				continue;
