@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 done (2026-12-28); M1 next.
+Status: M0 and M1 done (2026-12-28); M2 next.
 
 ## Goal
 
@@ -70,9 +70,21 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 |---|---|
 | `editor.ping` | protocol and editor version |
 | `commands.list` | every command, its description and argument schema |
-| `map.info` | the active map: name, size in tiles and cells, version, object counts, unsaved changes; the open maps |
-| `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
 | `editor.quit` | closes the editor; refuses with unsaved changes unless `discard_changes` |
+| `map.info` | the active map: name, size in tiles and cells, version, object counts, unsaved changes; the open maps |
+| `map.list` | maps in the GRFs and the RO folder, by part of the name |
+| `map.open` | opens a map (or makes an open one active) |
+| `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
+| `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
+| `objects.get` | one or more objects: rotation, scale, ground height, the type's properties |
+| `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
+| `textures.find` | the same for ground textures |
+| `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
+| `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets |
+
+Object ids are their order in the map: they change when objects are added or removed.
+Model and texture names come relative to `data\model\` and `data\texture\`, in UTF-8.
 
 ### Trying it
 
