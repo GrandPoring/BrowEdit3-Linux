@@ -1,4 +1,5 @@
 #include <browedit/BrowEdit.h>
+#include <browedit/platform/Paths.h>
 #include <magic_enum.hpp>
 #include <browedit/HotkeyRegistry.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -69,7 +70,7 @@ void BrowEdit::showHotkeyEditorWindow()
 	{
 		HotkeyRegistry::defaultHotkeys = windowData.hotkeys;
 		json j = HotkeyRegistry::defaultHotkeys;
-		std::ofstream out("data\\defaulthotkeys.json");
+		std::ofstream out(platform::diskPath("data\\defaulthotkeys.json"));
 		out << j;
 	}
 	ImGui::SameLine();

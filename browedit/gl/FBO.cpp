@@ -1,4 +1,5 @@
 #include "FBO.h"
+#include <browedit/platform/Paths.h>
 #include <glad/gl.h>
 #include <glm/glm.hpp>
 #include <stb/stb_image_write.h>
@@ -330,13 +331,13 @@ namespace gl
 		delete[] row;
 
 		if (fileName.substr(fileName.size() - 4) == ".bmp")
-			stbi_write_bmp(fileName.c_str(), getWidth(), getHeight(), 4, data);
+			stbi_write_bmp(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data);
 		else if (fileName.substr(fileName.size() - 4) == ".tga")
-			stbi_write_tga(fileName.c_str(), getWidth(), getHeight(), 4, data);
+			stbi_write_tga(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data);
 		else if (fileName.substr(fileName.size() - 4) == ".png")
-			stbi_write_png(fileName.c_str(), getWidth(), getHeight(), 4, data, 4 * getWidth());
+			stbi_write_png(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data, 4 * getWidth());
 		else if (fileName.substr(fileName.size() - 4) == ".jpg")
-			stbi_write_jpg(fileName.c_str(), getWidth(), getHeight(), 4, data, 100);
+			stbi_write_jpg(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data, 100);
 		delete[] data;
 	}
 	void FBO::saveAsFileBackground(const std::string& fileName, std::function<void()> callback)
@@ -356,13 +357,13 @@ namespace gl
 		std::thread thread([data, fileName, this, callback]()
 			{
 				if (fileName.substr(fileName.size() - 4) == ".bmp")
-					stbi_write_bmp(fileName.c_str(), getWidth(), getHeight(), 4, data);
+					stbi_write_bmp(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data);
 				else if (fileName.substr(fileName.size() - 4) == ".tga")
-					stbi_write_tga(fileName.c_str(), getWidth(), getHeight(), 4, data);
+					stbi_write_tga(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data);
 				else if (fileName.substr(fileName.size() - 4) == ".png")
-					stbi_write_png(fileName.c_str(), getWidth(), getHeight(), 4, data, 4 * getWidth());
+					stbi_write_png(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data, 4 * getWidth());
 				else if (fileName.substr(fileName.size() - 4) == ".jpg")
-					stbi_write_jpg(fileName.c_str(), getWidth(), getHeight(), 4, data, 100);
+					stbi_write_jpg(platform::diskPath(fileName).c_str(), getWidth(), getHeight(), 4, data, 100);
 				delete[] data;
 				callback();
 			});

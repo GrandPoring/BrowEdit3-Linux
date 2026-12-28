@@ -1,6 +1,7 @@
 #include <stdexcept>
 #include "Util.h"
 #include "FileIO.h"
+#include <browedit/platform/Paths.h>
 
 #include <iostream>
 #include <fstream>
@@ -267,7 +268,7 @@ namespace util
 
 	std::istream* FileIO::DirSource::open(const std::string& fileName)
 	{
-		return new std::ifstream(directory + fileName, std::ios_base::in | std::ios_base::binary);
+		return new std::ifstream(platform::diskPath(directory + fileName), std::ios_base::in | std::ios_base::binary);
 	}
 
 	bool FileIO::DirSource::exists(const std::string& fileName)
@@ -277,7 +278,7 @@ namespace util
 		std::error_code ec;
 		try
 		{
-			bool exists = std::filesystem::exists(directory + fileName, ec); //TODO
+			bool exists = std::filesystem::exists(platform::diskPath(directory + fileName), ec); //TODO
 			if (ec)
 			{
 				std::cerr << "Exception when checking if file exists: " << fileName << std::endl;
@@ -297,14 +298,17 @@ namespace util
 	{
 		try
 		{
-			if (!std::filesystem::exists(directory + dir))
+			const std::string onDisk = platform::diskPath(directory + dir);
+			if (!std::filesystem::exists(onDisk))
 				return;
 
-			for (const auto& entry : std::filesystem::directory_iterator(directory + dir, std::filesystem::directory_options::follow_directory_symlink | std::filesystem::directory_options::skip_permission_denied))
+			for (const auto& entry : std::filesystem::directory_iterator(onDisk, std::filesystem::directory_options::follow_directory_symlink | std::filesystem::directory_options::skip_permission_denied))
 			{
-				auto f = entry.path().string();
-				if (f.size() > directory.size() && directory.size() > 0 && f.find(directory) == 0)
-					f = f.substr(directory.size());
+				// The name relative to this source, in the editor's form (docs/adr/0014).
+				std::string f = dir;
+				if (!f.empty() && f.back() != '\\')
+					f += '\\';
+				f += platform::internalPath(entry.path().filename().string());
 				if (entry.is_directory() && f.find("game\\") != std::string::npos)
 					continue;
 				if (entry.is_directory())

@@ -1,4 +1,5 @@
 #include <stdexcept>
+#include <browedit/platform/Paths.h>
 #include "Rsm.h"
 
 #include <browedit/util/Util.h>
@@ -962,7 +963,7 @@ void Rsm::save(const std::string& filename)
 	char zeroes[100];
 	int todo = 0;
 	int len;
-	std::ofstream pFile( filename, std::ios::out | std::ios::binary);
+	std::ofstream pFile( platform::diskPath(filename), std::ios::out | std::ios::binary);
 	memset(&zeroes, 0x0, sizeof(zeroes));
 	
 	// Header + Version

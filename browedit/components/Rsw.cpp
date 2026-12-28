@@ -2,6 +2,7 @@
 	#include <Windows.h>
 #endif
 #include "Rsw.h"
+#include <browedit/platform/Paths.h>
 #include "Gnd.h"
 #include "Gat.h"
 #include "Rsm.h"
@@ -447,7 +448,7 @@ bool Rsw::loadLubEffectFile(const std::string& mapName, BrowEdit* browEdit, sol:
 void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 {
 	std::cout << "Saving to " << fileName << std::endl;
-	std::ofstream file(fileName.c_str(), std::ios_base::out | std::ios_base::binary);
+	std::ofstream file(platform::diskPath(fileName).c_str(), std::ios_base::out | std::ios_base::binary);
 	nlohmann::json extraProperties;
 
 	char header[4] = { 'G','R','S','W' };
@@ -607,7 +608,7 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 		file.write(reinterpret_cast<char*>(glm::value_ptr(n->range[1])), sizeof(float) * 3);
 	});
 
-	std::ofstream extraFile((fileName + ".extra.json").c_str(), std::ios_base::out | std::ios_base::binary);
+	std::ofstream extraFile(platform::diskPath(fileName + ".extra.json").c_str(), std::ios_base::out | std::ios_base::binary);
 	extraFile << std::setw(2)<<extraProperties;
 	extraFile.close();
 
@@ -632,11 +633,11 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 		std::string lubPath = lubDirectory + mapName + ".lub";
 
 		std::cout << "LUB (effect): " + lubPath << std::endl;
-		if (!std::filesystem::exists(lubDirectory)) {
-			std::filesystem::create_directories(lubDirectory);
+		if (!std::filesystem::exists(platform::diskPath(lubDirectory))) {
+			std::filesystem::create_directories(platform::diskPath(lubDirectory));
 		}
 
-		std::ofstream lubFile(lubPath.c_str(), std::ios_base::out | std::ios_base::binary);
+		std::ofstream lubFile(platform::diskPath(lubPath).c_str(), std::ios_base::out | std::ios_base::binary);
 		lubFile << "_" << luaMapName << "_effect_version = "<<lubVersion<<".0" << std::endl;
 
 #define SAVEPROP0(x,y) lubFile<<"\t\t"<<x<<" = { "<<y<<" }"

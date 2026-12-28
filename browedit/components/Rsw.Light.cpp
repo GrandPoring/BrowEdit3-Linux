@@ -1,4 +1,5 @@
 #include "Rsw.h"
+#include <browedit/platform/Paths.h>
 #include <browedit/BrowEdit.h>
 #include <browedit/Node.h>
 #include <browedit/components/GndRenderer.h>
@@ -297,7 +298,7 @@ void RswLight::buildImGuiMulti(BrowEdit* browEdit, const std::vector<Node*>& nod
 	{
 		json out;
 		to_json(out, *rswLights[0]);
-		std::ofstream file(("data\\lights\\" + templateName).c_str());
+		std::ofstream file(platform::diskPath("data\\lights\\" + templateName).c_str());
 		file << std::setw(2) << out;
 		util::FileIO::reload("data\\lights");
 	}
