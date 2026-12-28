@@ -223,6 +223,9 @@
     <ClCompile Include="browedit\platform\Library_win32.cpp">
       <Filter>browedit\platform</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\platform\Paths_win32.cpp">
+      <Filter>browedit\platform</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\platform\Process_win32.cpp">
       <Filter>browedit\platform</Filter>
     </ClCompile>
@@ -766,6 +769,9 @@
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\platform\Library.h">
+      <Filter>browedit\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\platform\Paths.h">
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\platform\Process.h">

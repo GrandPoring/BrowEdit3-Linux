@@ -18,6 +18,7 @@ follows from it. They follow Michael Nygard's format (see [ADR 0001](0001-record
 | [0011](0011-clang-is-the-linux-compiler.md) | Clang is the Linux compiler | Accepted |
 | [0012](0012-file-dialogs-on-linux.md) | portable-file-dialogs for dialogs on Linux | Accepted |
 | [0013](0013-sound-on-linux.md) | miniaudio for sound on Linux | Accepted |
+| [0014](0014-paths-on-linux.md) | Paths on Linux | Accepted |
 
 ## Writing a new one
 

@@ -99,6 +99,7 @@
     <ClCompile Include="browedit\NodeRenderer.cpp" />
     <ClCompile Include="browedit\platform\Dialogs_win32.cpp" />
     <ClCompile Include="browedit\platform\Library_win32.cpp" />
+    <ClCompile Include="browedit\platform\Paths_win32.cpp" />
     <ClCompile Include="browedit\platform\Process_win32.cpp" />
     <ClCompile Include="browedit\platform\Sound_win32.cpp" />
     <ClCompile Include="browedit\util\Console.cpp" />
@@ -289,6 +290,7 @@
     <ClInclude Include="browedit\platform\CrashHandler.h" />
     <ClInclude Include="browedit\platform\Dialogs.h" />
     <ClInclude Include="browedit\platform\Library.h" />
+    <ClInclude Include="browedit\platform\Paths.h" />
     <ClInclude Include="browedit\platform\Process.h" />
     <ClInclude Include="browedit\platform\Sound.h" />
     <ClInclude Include="browedit\util\Tree.h" />
