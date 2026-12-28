@@ -1,0 +1,133 @@
+# Plan: remote commands (BrowEdit3 for Linux 0.3)
+
+Status: plan, 2026-12-28.
+
+## Goal
+
+Other programs can drive a running BrowEdit: open a map, look at it, place and edit
+objects, shape the ground, set walkability, light it, save. Every change shows live in
+the editor and can be undone like an edit made by hand.
+
+Uses: end-to-end tests of the real editor in CI, scripts for repetitive edits, and tools
+built on top, such as an AI assistant's bridge (kept in its own repository; it talks to
+the editor only through what's described here).
+
+## Principles
+
+1. **One place for behaviour.** Commands call the same undo actions the GUI uses
+   (`Map::doAction` with `browedit/actions/*`). There's no second code path for "a
+   remote version" of an edit, so a bug in an edit shows by hand too, and a fix fixes
+   both.
+2. **The editor describes its own commands.** `commands.list` returns every command's
+   name, description and argument schema (JSON Schema), so clients can be generic.
+3. **A versioned protocol.** `editor.ping` reports the protocol version. Adding a command
+   or an optional argument keeps the version; changing or removing one raises it. This
+   document's protocol section is the contract.
+4. **Off by default, local only.** The socket only exists when the editor is started
+   with `--remote`, and only the user's own programs can reach it.
+5. **Each command is one undo step**, labelled with the command (`remote: add model ...`),
+   visible in the Undo stack.
+6. **Every command is logged** (a "Remote commands" window, and a file) with its exact
+   JSON, so any problem can be replayed with `tools/browedit-cmd`.
+
+## Telling problems apart
+
+When something goes wrong through a client, the first of these that fails says where the
+bug is:
+
+1. the same edit by hand in the GUI: an editor bug;
+2. the same command with `tools/browedit-cmd` (copy the JSON from the log): the command
+   layer;
+3. only through the client: the client.
+
+Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
+`arguments` (failed validation), `editor` (the edit failed or threw).
+
+## Protocol (draft; fixed in M0's ADR)
+
+- A Unix socket, owner-only (`$XDG_RUNTIME_DIR/browedit3/remote.sock`; the dev container
+  puts it in a folder shared with the host). Windows later: the same messages over a
+  local TCP port with a token.
+- One JSON object per line, each way:
+  - request: `{"id": 7, "command": "objects.add_model", "args": {...}}`
+  - answer: `{"id": 7, "ok": true, "result": {...}}`, or
+    `{"id": 7, "ok": false, "error": {"layer": "arguments", "message": "..."}}`
+- Commands run on the **main thread**, picked up once per frame in `BrowEdit::run`, so
+  they never race the renderer or the GUI. Slow ones (loading a map, the lightmapper)
+  answer when done; the client waits.
+- Images (screenshots) come back as base64 PNG in the result.
+
+## Coordinates
+
+Positions are **walkability cells** (`x`, `y` as in `@warp map x y`: the `.gat` grid, two
+per ground tile), plus a height where it matters. Commands convert to ground tiles
+(`.gnd`) and world units (`.rsw`, origin at the map's centre, height negative upwards)
+inside, with tests on the conversions. An ADR pins this down.
+
+## Milestones
+
+Each is usable on its own and ends with something real made with it.
+
+### M0: the spike
+- `--remote` opens the socket; `editor.ping` (version, protocol) and `commands.list`.
+- `map.info` on the open map, run on the main thread.
+- CI runs the real editor under Xvfb with Mesa (software OpenGL, the same drivers as the
+  dev container), creates an empty map and drives it over the socket: the base for every
+  later end-to-end test. (Maps can't load without OpenGL: textures go to the GPU when
+  created.)
+- `tools/browedit-cmd`: sends one command, prints the answer.
+- ADR: the remote command interface (transport, threading, versioning, safety).
+
+### M1: looking
+- `map.open`, `map.info` (size, version, water, light), `map.list` (maps in the GRFs).
+- `objects.list` (by type, name, area), `objects.get`.
+- `models.find` (by name, folder, or `tags.json`'s `map:` tags: "models used in payon"),
+  `textures.find`.
+- `view.look_at`, `view.screenshot` (perspective, or top-down over an area; PNG, 1024 px
+  wide by default).
+
+### M2: objects
+- `objects.add_model`, `objects.add_light`, `objects.add_sound`, `objects.add_effect`.
+- `objects.move`, `objects.rotate`, `objects.scale`, `objects.set`, `objects.delete`, on
+  one object or several.
+- `edit.undo`, `edit.redo`, `map.save` (only into the RO folder's `data/`).
+
+### M3: ground and walkability
+- `ground.heights` (raise, lower, flatten, smooth, set; over an area or with a brush).
+- `ground.paint` (a texture over tiles), `textures.add`.
+- `walk.set` (walkable, blocked, water; over cells), `walk.from_ground`.
+- `water.set` (level, type, waves).
+
+### M4: light
+- `light.set` (sun direction, ambient, diffuse); lights come from M2.
+- `light.bake` (CPU or GPU lightmapper); answers when done.
+
+### M5: new maps, into the game
+- `map.new` (size, base texture), `map.save_as`.
+- A script for the server side (map list, map index, map cache), as done by hand for
+  the `test02` check in 0.2.
+
+## Tests
+
+- **End to end, in CI:** the editor under Xvfb, driven over the socket: new map, add a
+  light and a sound, change heights, set walkability, save, reload, compare. No game data
+  needed.
+- **With real game data, locally** (`BROWEDIT_TEST_GRF`, as in 0.2): open Prontera, add
+  a model, save, check the bytes and the reloaded objects.
+- **Unit tests:** coordinate conversions, argument validation, the message format.
+
+## Safety
+
+- Off unless started with `--remote`; the socket is owner-only.
+- No command reads or writes outside the editor's sources (GRFs, the RO folder) and
+  `data/`; saving goes into the RO folder.
+- Every change is undoable; nothing reaches the disk unless `map.save` is called.
+
+## Branches (ADR 0016)
+
+`v0.3` from `dev`; `feature/remote-spike` (M0), `feature/remote-look` (M1),
+`feature/remote-objects` (M2), `feature/remote-ground` (M3), `feature/remote-light`
+(M4), `feature/remote-new-maps` (M5), each merged into `v0.3` when done. Editor bugs found
+on the way: `feature/fix-<name>`, merged on their own.
+
+Rough effort: M0 one or two sessions; M1 to M4 about two each; M5 one.
