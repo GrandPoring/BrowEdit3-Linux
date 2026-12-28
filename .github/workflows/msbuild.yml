@@ -2,7 +2,9 @@ name: BrowEdit3
 
 on:
   push:
-    branches: [ master ]
+    # The Linux port checks the Windows build on dev and the phase branches too
+    # (docs/adr/0002-independent-fork.md).
+    branches: [ master, dev, 'phase/**' ]
   pull_request:
     branches: [ master ]
 
