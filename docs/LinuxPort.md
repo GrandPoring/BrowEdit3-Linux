@@ -54,7 +54,7 @@ On Ubuntu 24.04:
 
 ```sh
 sudo apt install build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev
-cmake -B build
+CC=clang CXX=clang++ cmake -B build
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
@@ -101,24 +101,33 @@ compile errors of Phase 2.
 
 ### Phase 2: standard C++ fixes (`phase/2-compile-fixes`)
 
-Changes that are correct on every compiler, with no `#ifdef`s:
+Changes that are correct on every compiler, with no `#ifdef`s. The check is the
+`browedit_core` target: every editor file except the Phase 3 list (`PHASE3_PENDING` in
+`CMakeLists.txt`) compiles in the default build.
 
-- [ ] `util/Util.h`: user-defined literals take `unsigned long long`, not `uint64_t`
-      (blocks 63 files on Linux).
-- [ ] Includes with forward slashes and the real case of the file
-      (`<browedit\math\AABB.h>`, `<glfw/glfw3.h>` → `<GLFW/glfw3.h>`,
-      `browedit/Components/...` → `browedit/components/...`).
-- [ ] Missing standard headers (`<list>`, `<thread>`, `<cstring>`, ...) that MSVC
-      includes indirectly.
-- [ ] `std::exception("text")` → `std::runtime_error("text")`.
-- [ ] Template specializations with `template<>`; other code clang rejects
-      (`Rsw.cpp`, `Util.cpp`'s `DataTypeGetInfo`, `WaterEditWindow.cpp`'s
-      `DragIntMulti`, `WaterHeightChangeAction.h`).
-- [ ] `sprintf_s`, `strcpy_s` → `snprintf`, `std::string`; `_stricmp` → a small
-      `util::iequals`.
-- [ ] `__int64` in `lib/grflib/grftypes.h` → `int64_t`.
-- [ ] The GL debug callback's signature (`const void*` user parameter).
-- [ ] Remove `#include <Windows.h>` where nothing from it is used (~13 files).
+- [x] `util/Util.h`: user-defined literals take `unsigned long long`, not `uint64_t`
+      (blocked 63 files). Test: `tests/test_util.cpp`.
+- [x] Includes with forward slashes and the real case (`BVH.h`, `MapView.Objectmode.cpp`).
+- [x] Missing standard headers: `<list>` (`BrowEdit.h`), `<thread>` (`GatEditWindow.cpp`),
+      `<cstring>` (`gl/FBO.cpp`), `<stdexcept>`.
+- [x] `std::exception("text")` → `std::runtime_error("text")` (`Rsm.cpp`, `FileIO.cpp`).
+- [x] Standard C++ where MSVC was lenient: `template<>` on `Rsw.cpp`'s specializations,
+      `extern template` in `WaterEditWindow.cpp`, a forward declaration in `Map.h`, an
+      invalid one removed from `WaterHeightChangeAction.h`.
+- [x] `sprintf_s` → `snprintf` (5 files); `_stricmp` → `util::iequals` (3 files, tested).
+- [x] `#include <Windows.h>` removed from 22 files that used nothing from it.
+      `RagEffects.h` keeps the DLL handle as `void*`, so it no longer needs `Windows.h`.
+- [x] **Comments ending in a backslash and a space** (12 places, e.g.
+      `// remove data\model\ `): GCC and clang join the next line into the comment,
+      MSVC doesn't, so on Linux the next line silently disappeared. Fixed, and
+      `tests/test_sources.cpp` now fails if one comes back.
+- [x] Linux builds use clang ([ADR 0011](adr/0011-clang-is-the-linux-compiler.md)): GCC
+      rejects the `Gnd::Tile` union, used in ~140 places.
+- Moved to Phase 3 (they're in Phase 3 files): `Util.cpp`'s `DataTypeGetInfo`, the GL
+      debug callback's signature (`BrowEdit.glfw.cpp`), `<glfw/glfw3native.h>`
+      (`Config.cpp`).
+- `__int64` in grflib: done in Phase 1, from CMake.
+- [ ] The Windows build in CI (needs a push).
 
 Done when: every file not listed in Phase 3 compiles on Linux and still on Windows.
 

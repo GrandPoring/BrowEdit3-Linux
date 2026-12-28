@@ -10,6 +10,13 @@
 cmake_minimum_required(VERSION 3.20)
 project(BrowEdit3 LANGUAGES C CXX)
 
+# The editor uses Microsoft C++ extensions that clang supports and GCC doesn't
+# (docs/adr/0011-clang-is-the-linux-compiler.md).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+	message(FATAL_ERROR "BrowEdit 3 builds with clang on Linux, not GCC (see docs/adr/0011). "
+		"Use a new build folder and: CC=clang CXX=clang++ cmake -B build")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -145,19 +152,47 @@ target_include_directories(be_glad PUBLIC lib/glad/include)
 target_link_libraries(be_glad PUBLIC OpenGL::GL ${CMAKE_DL_LIBS})
 
 # --- The editor ---------------------------------------------------------------
-# Phase 1: defined but not built by default; it doesn't compile on Linux yet
-# (docs/LinuxPort.md, Phase 2). Build it on purpose with: cmake --build build -t browedit3
 
-vcxproj_sources(editor_sources browedit/)
-add_executable(browedit3 EXCLUDE_FROM_ALL ${editor_sources})
-target_include_directories(browedit3 PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(browedit3 PRIVATE
+# Include paths and libraries every editor file needs (the .vcxproj's settings).
+add_library(browedit_settings INTERFACE)
+target_include_directories(browedit_settings INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(browedit_settings INTERFACE
 	be_imgui_backends be_imguizmo be_glad be_grf be_lzma be_lua be_tinygltf be_stb be_headers
 	glfw OpenGL::GL)
 if(WIN32)
-	target_compile_definitions(browedit3 PRIVATE WIN32_LEAN_AND_MEAN VC_EXTRALEAN NOMINMAX _CONSOLE)
-	target_include_directories(browedit3 PRIVATE lib/bugtrap)
+	target_compile_definitions(browedit_settings INTERFACE WIN32_LEAN_AND_MEAN VC_EXTRALEAN NOMINMAX _CONSOLE)
+	target_include_directories(browedit_settings INTERFACE lib/bugtrap)
 endif()
+
+vcxproj_sources(editor_sources browedit/)
+
+# Files that call Windows APIs. They move to the platform layer in Phase 3
+# (docs/LinuxPort.md, docs/adr/0007-platform-layer.md); remove each one from this list
+# as it's ported.
+set(PHASE3_PENDING
+	browedit/BrowEdit.cpp
+	browedit/BrowEdit.glfw.cpp
+	browedit/Config.cpp
+	browedit/Map.cpp
+	browedit/components/RagEffects.cpp
+	browedit/components/Rsw.Sound.cpp
+	browedit/util/Console.cpp
+	browedit/util/Util.cpp
+	browedit/windows/CinematicModeWindow.cpp
+	browedit/windows/HelpWindow.cpp
+	browedit/windows/Toolbar.cpp
+)
+set(core_sources ${editor_sources})
+list(REMOVE_ITEM core_sources ${PHASE3_PENDING})
+
+# Every editor file that isn't waiting for Phase 3 must compile: part of the default build.
+add_library(browedit_core OBJECT ${core_sources})
+target_link_libraries(browedit_core PRIVATE browedit_settings)
+
+# The editor itself. Not built by default until all of it compiles (Phase 3).
+# Build it on purpose with: cmake --build build -t browedit3
+add_executable(browedit3 EXCLUDE_FROM_ALL ${editor_sources})
+target_link_libraries(browedit3 PRIVATE browedit_settings)
 
 # --- Tests ----------------------------------------------------------------------
 
@@ -165,12 +200,14 @@ if(BROWEDIT_BUILD_TESTS)
 	enable_testing()
 	add_executable(browedit_tests
 		tests/test_main.cpp
-		tests/test_libraries.cpp)
+		tests/test_libraries.cpp
+		tests/test_util.cpp
+		tests/test_sources.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
-	target_link_libraries(browedit_tests PRIVATE
-		be_grf be_lzma be_lua be_tinygltf be_stb be_imgui be_headers)
+	target_link_libraries(browedit_tests PRIVATE browedit_settings)
 	target_compile_definitions(browedit_tests PRIVATE
-		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data")
+		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
+		BROWEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 	target_compile_options(browedit_tests PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
 	add_test(NAME browedit_tests COMMAND browedit_tests)
 endif()
