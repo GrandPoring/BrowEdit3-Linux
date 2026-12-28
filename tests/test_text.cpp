@@ -126,3 +126,28 @@ TEST_CASE("every file name in a real GRF survives the trip (with BROWEDIT_TEST_G
 	CHECK(total > 0);
 	CHECK(changed == 0);
 }
+
+TEST_CASE("a name cut to fit a field never splits a Korean character")
+{
+	// 14 bytes of Korean (7 characters): cut to 5 bytes, only 2 characters fit.
+	CHECK(util::cutGameName(uiUtf8, 5) == util::gameToUtf8(uiCp949.substr(0, 4)));
+	CHECK(util::cutGameName(uiUtf8, 4) == util::gameToUtf8(uiCp949.substr(0, 4)));
+	CHECK(util::cutGameName("abcdef", 4) == "abcd");
+	CHECK(util::cutGameName("ab", 40) == "ab");
+	// Latin-1 text is cut a byte per character, as before.
+	CHECK(util::cutGameName(util::iso_8859_1_to_utf8("caf\xe9s"), 4) == util::iso_8859_1_to_utf8("caf\xe9"));
+}
+
+TEST_CASE("folder paths show as the folder is named on Linux, and turn back into the same bytes")
+{
+	// A folder with an accent: the editor's form holds its UTF-8 bytes (ADR 0014).
+	const std::string joao = "\\home\\jo\xc3\xa3o\\ro\\";
+	CHECK(util::pathToUtf8(joao) == joao);
+	CHECK(util::utf8ToPath(joao) == joao);
+	// A Korean folder: the editor's form is CP949.
+	CHECK(util::pathToUtf8("\\ro\\" + uiCp949) == "\\ro\\" + uiUtf8);
+	CHECK(util::utf8ToPath("\\ro\\" + uiUtf8) == "\\ro\\" + uiCp949);
+	// Configurations saved by older versions hold each byte as a Latin-1 character.
+	CHECK(util::utf8ToPath(util::iso_8859_1_to_utf8(joao)) == joao);
+	CHECK(util::utf8ToPath("\\mnt\\ro\\") == "\\mnt\\ro\\");
+}

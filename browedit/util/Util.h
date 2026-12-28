@@ -92,6 +92,15 @@ namespace util
 	//   with '?' for what CP949 can't hold.
 	std::string gameToUtf8(const std::string& bytes);
 	std::string utf8ToGame(const std::string& text);
+	// A game name cut to fit a field of maxBytes in the file, without splitting a Korean
+	// character.
+	std::string cutGameName(const std::string& text, size_t maxBytes);
+
+	// Folder paths in the editor's form (docs/adr/0014-paths-on-linux.md) as text to show
+	// and store in the configuration, and back. On Windows, a byte per Latin-1 character as
+	// before; on Linux, the folder's name as it is on disk (UTF-8, or CP949 for Korean).
+	std::string pathToUtf8(const std::string& path);
+	std::string utf8ToPath(const std::string& text);
 
 	float wrap360(float value);
 

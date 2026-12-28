@@ -197,6 +197,65 @@ namespace util
 		return bytes;
 	}
 
+	std::string cutGameName(const std::string& text, size_t maxBytes)
+	{
+		std::string bytes = utf8ToGame(text);
+		if (bytes.size() <= maxBytes)
+			return text;
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		bool korean = decodeUtf8(text, chars) && std::any_of(chars.begin(), chars.end(), [](const auto& c) { return c.first > 0xff; });
+		size_t end = maxBytes;
+		if (korean)
+		{
+			// CP949: ASCII is one byte, everything else two.
+			end = 0;
+			while (end < maxBytes)
+			{
+				size_t size = (unsigned char)bytes[end] < 0x80 ? 1 : 2;
+				if (end + size > maxBytes)
+					break;
+				end += size;
+			}
+		}
+		return gameToUtf8(bytes.substr(0, end));
+	}
+
+	std::string pathToUtf8(const std::string& path)
+	{
+#ifdef _WIN32
+		return iso_8859_1_to_utf8(path);
+#else
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (isAscii(path) || decodeUtf8(path, chars))
+			return path;
+		return gameToUtf8(path);
+#endif
+	}
+
+	std::string utf8ToPath(const std::string& text)
+	{
+#ifdef _WIN32
+		return utf8_to_iso_8859_1(text);
+#else
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (isAscii(text) || !decodeUtf8(text, chars))
+			return text;
+		// Saved by an older version: each byte of a UTF-8 path as a Latin-1 character.
+		if (std::all_of(chars.begin(), chars.end(), [](const auto& c) { return c.first <= 0xff; }))
+		{
+			std::string bytes = utf8_to_iso_8859_1(text), ignored;
+			std::vector<std::pair<uint32_t, std::string>> inner;
+			if (decodeUtf8(bytes, inner))
+				return bytes;
+		}
+		// The editor's form, as platform::internalPath makes it: CP949 where it can be.
+		std::string cp949;
+		if (platform::utf8ToCp949(text, cp949))
+			return cp949;
+		return text;
+#endif
+	}
+
 	std::string& tolowerInPlace(std::string& str)
 	{
 		std::transform(str.begin(), str.end(), str.begin(), ::tolower);
