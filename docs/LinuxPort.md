@@ -226,11 +226,17 @@ Both do nothing on Windows. Tests: `tests/test_paths.cpp`.
 
 See [ADR 0008](adr/0008-rageffects-optional.md).
 
-- [ ] Make it optional on every system: if the library doesn't load, effects show as
-      markers and the rest of the editor works. Check every function pointer before
-      use.
-- [ ] On Linux, look for `libRagEffects.so` next to the executable and in `data/`.
-- [ ] Until a Linux build exists, Linux has no effect previews.
+- [x] Loading goes through `platform::Library` (done in Phase 3).
+- [x] Every function is looked up with `Library::get` (tested); if one is missing,
+      RagEffects says which, unloads the library and the editor runs without effect
+      previews, as when there's no library at all.
+- [x] The callers (`RswEffectRenderer`, the effect picker) already check
+      `IsLoaded()` before each use; `getResourceNames` now checks too.
+- [x] On Linux it looks for `./libRagEffects.so`, then `data/libRagEffects.so`.
+- Linux has no effect previews until a Linux build of RagEffects exists (it's closed
+      source). Effects still show as markers and can be placed and edited.
+- [ ] Manual: on Linux, the start-up log says the library wasn't found once, and maps
+      with effects open and render.
 
 ### Phase 6: run it and fix what breaks (`phase/6-testing`)
 

@@ -17,6 +17,13 @@ namespace platform
 		bool isOpen() const { return handle != nullptr; }
 		// The address of an exported function or variable, or nullptr.
 		void* symbol(const char* name) const;
+		// Sets a function pointer to an exported function; false (and nullptr) if it's missing.
+		template<typename Function>
+		bool get(const char* name, Function& function) const
+		{
+			function = reinterpret_cast<Function>(symbol(name));
+			return function != nullptr;
+		}
 		void close();
 		const std::string& error() const { return lastError; }
 
