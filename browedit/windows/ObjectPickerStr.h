@@ -29,14 +29,14 @@ public:
 	}
 
 	void buildBox(const std::string& file, bool fullPath) {
-		std::string path = util::utf8_to_iso_8859_1(file);
+		std::string path = util::utf8ToGame(file);
 		if (!fullPath)
 		{
 			auto n = windowData->objectWindowSelectedTreeNode;
 			while (n)
 			{
 				if (n->name != "")
-					path = util::utf8_to_iso_8859_1(n->name) + "\\" + path;
+					path = util::utf8ToGame(n->name) + "\\" + path;
 				n = n->parent;
 			}
 		}
@@ -77,9 +77,9 @@ public:
 						{
 							std::string name = path.substr(0, path.rfind(".")); //remove .str
 							name = name.substr(20); // remove "data\texture\effect\"
-														Node* newNode = new Node(util::iso_8859_1_to_utf8(name));
+														Node* newNode = new Node(util::gameToUtf8(name));
 							auto strEffect = new StrEffect();
-							strEffect->str = util::iso_8859_1_to_utf8(name + ".str");
+							strEffect->str = util::gameToUtf8(name + ".str");
 							auto e = new RswEffect();
 							e->id = RswEffect::EffectType::Ez2Str;
 							newNode->addComponent(strEffect);
@@ -106,7 +106,7 @@ public:
 							browEdit->activeMapView->map->rootNode->traverse([&](Node* n)
 								{
 									auto str = n->getComponent<Str>();
-									if (str && str->fileName == util::iso_8859_1_to_utf8(path))
+									if (str && str->fileName == util::gameToUtf8(path))
 									{
 										auto sa = new SelectAction(browEdit->activeMapView->map, n, !first, false);
 										ga->addAction(sa);

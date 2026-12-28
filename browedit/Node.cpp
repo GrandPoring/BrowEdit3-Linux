@@ -208,7 +208,7 @@ void Node::addComponentsFromJson(const nlohmann::json& data, Map* map)
 			auto rswModel = new RswModel();
 			from_json(c, *rswModel);
 			this->addComponent(rswModel);
-			this->addComponent(util::ResourceManager<Rsm>::load("data\\model\\" + util::utf8_to_iso_8859_1(rswModel->fileName)));
+			this->addComponent(util::ResourceManager<Rsm>::load("data\\model\\" + util::utf8ToGame(rswModel->fileName)));
 			this->addComponent(new RsmRenderer());
 			this->addComponent(new RswModelCollider());
 		}

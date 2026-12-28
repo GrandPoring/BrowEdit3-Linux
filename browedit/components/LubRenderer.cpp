@@ -77,7 +77,7 @@ void LubRenderer::render(NodeRenderContext& context)
 		}
 		else if (lubEffect && lubEffect->texture != "")
 		{
-			texture = util::ResourceManager<gl::TexturePoT>::load("data\\texture\\" + util::utf8_to_iso_8859_1(util::replace(lubEffect->texture, "\\\\", "\\")));
+			texture = util::ResourceManager<gl::TexturePoT>::load("data\\texture\\" + util::utf8ToGame(util::replace(lubEffect->texture, "\\\\", "\\")));
 		}
 		else {
 			texture = nullptr;

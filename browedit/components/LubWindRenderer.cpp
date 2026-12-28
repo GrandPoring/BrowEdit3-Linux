@@ -55,7 +55,7 @@ void LubWindRenderer::render(NodeRenderContext& context)
 		if (texture)
 			util::ResourceManager<gl::TexturePoT>::unload(texture);
 
-		texture = util::ResourceManager<gl::TexturePoT>::load("data\\texture\\" + util::utf8_to_iso_8859_1(util::replace(lubWindEffect->texture, "\\\\", "\\")));
+		texture = util::ResourceManager<gl::TexturePoT>::load("data\\texture\\" + util::utf8ToGame(util::replace(lubWindEffect->texture, "\\\\", "\\")));
 		lubWindEffect->dirty = false;
 		dirty = false;
 	}

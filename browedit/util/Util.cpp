@@ -220,6 +220,41 @@ namespace util
 		return gameToUtf8(bytes.substr(0, end));
 	}
 
+	namespace
+	{
+		void convertJsonStrings(nlohmann::json& json, std::string(*convert)(const std::string&))
+		{
+			if (json.is_string())
+				json = convert(json.get<std::string>());
+			else if (json.is_array())
+				for (auto& item : json)
+					convertJsonStrings(item, convert);
+			else if (json.is_object())
+			{
+				nlohmann::json converted = nlohmann::json::object();
+				for (auto& [key, value] : json.items())
+				{
+					nlohmann::json item = value;
+					convertJsonStrings(item, convert);
+					converted[convert(key)] = std::move(item);
+				}
+				json = std::move(converted);
+			}
+		}
+		std::string toOldForm(const std::string& text) { return iso_8859_1_to_utf8(utf8ToGame(text)); }
+		std::string toNewForm(const std::string& text) { return gameToUtf8(utf8ToGame(text)); }
+	}
+
+	void gameTextToOldForm(nlohmann::json& json)
+	{
+		convertJsonStrings(json, toOldForm);
+	}
+
+	void gameTextToNewForm(nlohmann::json& json)
+	{
+		convertJsonStrings(json, toNewForm);
+	}
+
 	std::string pathToUtf8(const std::string& path)
 	{
 #ifdef _WIN32

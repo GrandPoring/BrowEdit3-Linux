@@ -95,6 +95,11 @@ namespace util
 	// A game name cut to fit a field of maxBytes in the file, without splitting a Korean
 	// character.
 	std::string cutGameName(const std::string& text, size_t maxBytes);
+	// Every string (and object key) in a JSON tree in the old form, a byte per Latin-1
+	// character, for files older versions read too (tags.json, prefabs); and back to text
+	// as gameToUtf8 gives it, from either form.
+	void gameTextToOldForm(nlohmann::json& json);
+	void gameTextToNewForm(nlohmann::json& json);
 
 	// Folder paths in the editor's form (docs/adr/0014-paths-on-linux.md) as text to show
 	// and store in the configuration, and back. On Windows, a byte per Latin-1 character as

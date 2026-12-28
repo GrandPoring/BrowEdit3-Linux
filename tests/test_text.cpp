@@ -151,3 +151,23 @@ TEST_CASE("folder paths show as the folder is named on Linux, and turn back into
 	CHECK(util::utf8ToPath(util::iso_8859_1_to_utf8(joao)) == joao);
 	CHECK(util::utf8ToPath("\\mnt\\ro\\") == "\\mnt\\ro\\");
 }
+
+TEST_CASE("JSON files keep game names in the old form, and are read in either")
+{
+	const std::string oldForm = util::iso_8859_1_to_utf8("data\\texture\\" + uiCp949 + "\\a.bmp");
+	const std::string newForm = "data\\texture\\" + uiUtf8 + "\\a.bmp";
+	nlohmann::json tags = { { "map:" + uiUtf8, { newForm, "data\\model\\x.rsm" } }, { "n", 3 } };
+
+	nlohmann::json saved = tags;
+	util::gameTextToOldForm(saved);
+	CHECK(saved.contains(util::iso_8859_1_to_utf8("map:" + uiCp949)));
+	CHECK(saved[util::iso_8859_1_to_utf8("map:" + uiCp949)][0] == oldForm);
+	CHECK(saved[util::iso_8859_1_to_utf8("map:" + uiCp949)][1] == "data\\model\\x.rsm");
+	CHECK(saved["n"] == 3);
+
+	nlohmann::json loaded = saved;
+	util::gameTextToNewForm(loaded);
+	CHECK(loaded == tags);
+	util::gameTextToNewForm(loaded);   // already new: unchanged
+	CHECK(loaded == tags);
+}
