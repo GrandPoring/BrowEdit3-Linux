@@ -11,8 +11,9 @@ it. This is an independent fork: changes here aren't sent upstream.
 
 Ready-made builds for x86-64 Linux are on the
 [releases page](https://github.com/GrandPoring/BrowEdit3-Linux/releases). The newest is
-**0.1**: everything opens and works on Ubuntu 24.04 with Intel and NVIDIA GPUs, with
-some limits (no effect previews, for one) listed in its release notes.
+**0.2**, which shows Korean names as Korean. Everything opens and works on Ubuntu 24.04
+with Intel and NVIDIA GPUs, with some limits (no effect previews, for one) listed in the
+release notes.
 
 ```sh
 sudo apt install libglfw3 zenity

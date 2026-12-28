@@ -40,7 +40,9 @@ Surveyed on 2026-12-27 at upstream commit `1c9f1ed`.
 
 ## Branches
 
-See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
+See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md) for the phases below (done,
+up to Linux 0.1), and [ADR 0016](adr/0016-release-and-feature-branches.md) for what came
+after: a `v<x.y>` branch per release, with `feature/<name>` branches merged into it.
 
 - `master`: mirrors upstream. Add the remote once:
   `git remote add upstream https://github.com/Borf/BrowEdit3.git`
@@ -144,7 +146,7 @@ Changes that are correct on every compiler, with no `#ifdef`s. The check is the
       debug callback's signature (`BrowEdit.glfw.cpp`), `<glfw/glfw3native.h>`
       (`Config.cpp`).
 - `__int64` in grflib: done in Phase 1, from CMake.
-- [ ] The Windows build in CI (needs a push).
+- [x] The Windows build in CI.
 
 Done when: every file not listed in Phase 3 compiles on Linux and still on Windows.
 
@@ -177,9 +179,8 @@ Done:
       call (it reads it while playing). `platform::playSound` keeps a copy.
 - [x] The whole editor compiles and links on Linux with clang; `browedit3` is in the
       default build.
-- [ ] The Windows build in CI. **The `*_win32.cpp` files were written on Linux and
-      haven't been compiled yet**: they're the Win32 code moved out of the editor,
-      with as few changes as possible.
+- [x] The Windows build in CI. The `*_win32.cpp` files, written on Linux, compiled on
+      the first try once `snprintf` was replaced (grflib redefines it).
 - Left as they were: the window icon (`WM_SETICON`, Windows only; Linux has no
       icon yet, Phase 6), the fast-GPU exports, memory use on Linux (upstream's
       `getrusage` code, which shows the peak, not the current use), the CPU counter in
@@ -189,18 +190,17 @@ Done:
 
 Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 
-- [ ] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
-      (zenity: RO folder, GRFs and Save as work)
-      (zenity) and KDE (kdialog). The second filter is selected, as on Windows.
+- [x] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
+      (zenity). KDE (kdialog): not tested.
 - [ ] The "data folder not found" warning shows a box.
 - [x] Sound preview on a sound object. (The object picker's Play: not yet.)
-- [ ] Help window links open the browser; "export walkable minimap" opens the folder.
+- [x] Help window links open the browser; "export walkable minimap" opens the folder.
 - [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
       camera tracks records 0 frames, as on Windows). A real recording: not yet.
 - [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
-- [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
-      Windows (mixed case); from one extracted on Linux with Korean folder names; save
-      it and check the files land next to the originals, not in new folders.
+- [x] Phase 4: open a map from a GRF; from the client's loose `data` folder; save it
+      and check the files land next to the originals, not in new folders. (A folder
+      extracted on Linux with Korean names: not tested.)
 
 ### Phase 4: files and paths (`phase/4-paths`)
 
@@ -228,9 +228,9 @@ Both do nothing on Windows. Tests: `tests/test_paths.cpp`.
       `data/` into FileIO and stops at `glfwInit` (no display).
 - [ ] Done when: BrowEdit opens maps and textures from a GRF and from a loose `data`
       folder, including Korean-named folders. **Needs a desktop** (manual checklist).
-- Known limit: a non-ASCII RO folder path on Linux (`/home/joão/ro`) goes through
-      the editor's Latin-1/UTF-8 conversions and may not be found. Plain-ASCII folders
-      are fine.
+- [x] A non-ASCII RO folder path on Linux (`/home/joão/ro`) was found, but showed
+      as `joÃ£o` in the configuration. Since 0.2 it shows as named
+      (`util::pathToUtf8`, ADR 0018).
 
 ### Phase 5: RagEffects (`phase/5-rageffects`)
 
@@ -253,8 +253,13 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] Start-up, configuration window, opening a map.
 - [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
       cinematic (each opens on Mesa; sprite mode has no code upstream).
-- [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
-      Windows build's output for the same edits.
+- [x] Saving `.gnd` and `.gat` (0.2): `tests/test_mapfiles.cpp` loads and saves maps
+      unchanged and compares the bytes. In CI with small made-up maps; locally with real
+      ones from an unencrypted GRF:
+      `BROWEDIT_TEST_GRF=/path/to/data.grf BROWEDIT_TEST_MAPS="prontera payon" ctest --test-dir build`.
+      Twelve maps came out identical, except the leftover bytes after each texture name
+      in `.gnd` files, which Gravity's tools leave and BrowEdit writes as zeros.
+- [ ] Saving `.rsw`: its loader needs a `Map` and the editor, not tested yet.
 - [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
       CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
@@ -303,15 +308,24 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
 - [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
       resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
       Multi-viewport is now off on Linux; panels stay inside the main window.
-- Same as on Windows, not port bugs: Korean object and texture names show as
-      Latin-1 garbage (the editor reads CP949 as Latin-1 everywhere; showing Hangul
-      would need a CP949 conversion and a Korean font); Korean names in the terminal
-      log; `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
+- [x] Korean object and texture names showed as Latin-1 garbage, on Windows too. Since
+      0.2 they show as Korean, with a bundled Korean font, and the bytes written to maps
+      don't change ([ADR 0018](adr/0018-korean-text.md)). Checked by saving a map as a new
+      name unchanged: the `.gnd`, `.gat` and `.extra.json` came out identical, and the
+      `.rsw` too apart from its own file names and the quadtree.
+- The `.rsw` quadtree (bounding boxes, rebuilt on each save from the ground and the
+      models' collision faces) differs slightly between two saves of the same map with
+      the same version (under 0.01 on Prontera): animated models are measured in the pose
+      they're in when saving. Upstream behaviour; harmless for the game. To save it
+      exactly as loaded, turn off "Recalculate quadtree on save" in the configuration.
+- Same as on Windows, not port bugs: Korean names in the terminal log (the bytes are
+      printed as they are); `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
       on Linux they're skipped, so maps open without their effect lists.
-- [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
-- [ ] Configuration window: a GRF row's file dialog doesn't start at the current file
-      (Windows-only `:` check in `Config.cpp`).
+- [x] Configuration window: the GRF list's Up and Down buttons were cut off in a narrow
+      window (they worked). The path field now gives up its width to the buttons. (0.2)
+- [x] Configuration window: a GRF row's file dialog didn't start at the current file
+      (Windows-only `:` check in `Config.cpp`); `platform::existingFile` now. (0.2)
 
 ### Phase 7: packaging and CI (`phase/7-ci`)
 

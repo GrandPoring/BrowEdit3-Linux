@@ -122,3 +122,23 @@ TEST_CASE("internalPath gives the editor's form of a name read from disk")
 	CHECK(platform::internalPath("odd\xff.txt") == "odd\xff.txt");
 	CHECK(platform::internalPath("smile\xf0\x9f\x98\x80.txt") == "smile\xf0\x9f\x98\x80.txt");
 }
+
+TEST_CASE("existingFile finds a file by an absolute or a relative path, for a dialog to start at")
+{
+	TempFolder folder;
+	folder.touch("Data.GRF");
+	// An absolute path in the editor's form (as the configuration stores GRFs on Linux).
+	std::string absolute = platform::internalPath(folder.root() + "Data.GRF");
+	CHECK(platform::existingFile(absolute) == absolute);
+	CHECK(platform::existingFile(platform::internalPath(folder.root() + "data.grf")) != "");
+
+	// A relative path is relative to the current folder.
+	auto before = fs::current_path();
+	fs::current_path(folder.path);
+	CHECK(platform::existingFile("Data.GRF") == platform::internalPath((folder.path / "Data.GRF").string()));
+	fs::current_path(before);
+
+	CHECK(platform::existingFile(platform::internalPath(folder.root() + "missing.grf")) == "");
+	CHECK(platform::existingFile(platform::internalPath(folder.path.string())) == "");  // a folder, not a file
+	CHECK(platform::existingFile("") == "");
+}

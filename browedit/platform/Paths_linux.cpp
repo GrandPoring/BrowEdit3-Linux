@@ -164,4 +164,17 @@ namespace platform
 			return cp949;
 		return p;
 	}
+
+	std::string existingFile(const std::string& path)
+	{
+		if (path.empty())
+			return "";
+		std::filesystem::path disk = diskPath(path);
+		if (disk.is_relative())
+			disk = std::filesystem::current_path() / disk;
+		std::error_code error;
+		if (!std::filesystem::is_regular_file(disk, error))
+			return "";
+		return internalPath(disk.string());
+	}
 }

@@ -2,9 +2,9 @@ name: Windows build
 
 on:
   push:
-    # The Linux port checks the Windows build on dev and the phase branches too
+    # The Linux port checks the Windows build on dev, release, feature and phase branches
     # (docs/adr/0002-independent-fork.md).
-    branches: [ master, dev, 'phase/**' ]
+    branches: [ master, dev, 'v*', 'feature/**', 'phase/**' ]
   pull_request:
     branches: [ master ]
   # Run it by hand from the Actions tab.

@@ -72,7 +72,7 @@ void StrRenderer::render(NodeRenderContext& context)
 			if (str != nullptr)
 				util::ResourceManager<Str>::unload(str);
 
-			str = util::ResourceManager<Str>::load("data\\texture\\effect\\" + util::utf8_to_iso_8859_1(strEffect->str));
+			str = util::ResourceManager<Str>::load("data\\texture\\effect\\" + util::utf8ToGame(strEffect->str));
 		}
 
 		if (!this->str)

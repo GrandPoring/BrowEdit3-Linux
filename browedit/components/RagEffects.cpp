@@ -189,7 +189,7 @@ std::vector<std::string> RagEffects::getResourceNames() {
 		int len = *reinterpret_cast<int*>(data + offset);
 		offset += 4;
 
-		std::string r = util::iso_8859_1_to_utf8(std::string(reinterpret_cast<char*>(data + offset), len));
+		std::string r = util::gameToUtf8(std::string(reinterpret_cast<char*>(data + offset), len));
 		offset += len + 1;
 		resources.push_back(r);
 	}

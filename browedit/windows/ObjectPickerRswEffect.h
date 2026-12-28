@@ -44,7 +44,7 @@ public:
 
 					if (browEdit->activeMapView && browEdit->newNodes.size() == 0)
 					{
-						Node* newNode = new Node(util::iso_8859_1_to_utf8(path));
+						Node* newNode = new Node(util::gameToUtf8(path));
 						auto rswEffect = new RswEffect();
 						rswEffect->isTemporaryNode = true;
 						rswEffect->id = idx;

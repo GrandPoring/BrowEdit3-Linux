@@ -1,5 +1,7 @@
 #include "Util.h"
 #include <browedit/platform/Paths.h>
+#include <browedit/platform/Text.h>
+#include <algorithm>
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtx/quaternion.hpp>
 #include <glm/gtx/norm.hpp>
@@ -120,6 +122,197 @@ namespace util
 			}
 		}
 		return strOut;
+	}
+
+	namespace
+	{
+		bool isAscii(const std::string& s)
+		{
+			return std::all_of(s.begin(), s.end(), [](char c) { return (unsigned char)c < 0x80; });
+		}
+
+		// The code points of UTF-8 text; false if it isn't valid UTF-8.
+		bool decodeUtf8(const std::string& text, std::vector<std::pair<uint32_t, std::string>>& chars)
+		{
+			chars.clear();
+			for (size_t i = 0; i < text.size();)
+			{
+				unsigned char c = text[i];
+				int extra = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xe ? 2 : (c >> 3) == 0x1e ? 3 : -1;
+				if (extra < 0 || i + extra >= text.size())
+					return false;
+				uint32_t code = extra == 0 ? c : (c & (0x3f >> extra));
+				for (int k = 1; k <= extra; k++)
+				{
+					unsigned char next = text[i + k];
+					if ((next & 0xc0) != 0x80)
+						return false;
+					code = (code << 6) | (next & 0x3f);
+				}
+				chars.emplace_back(code, text.substr(i, extra + 1));
+				i += extra + 1;
+			}
+			return true;
+		}
+	}
+
+	std::string gameToUtf8(const std::string& bytes)
+	{
+		if (isAscii(bytes))
+			return bytes;
+		std::string text;
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (platform::cp949ToUtf8(bytes, text) && decodeUtf8(text, chars) &&
+			std::any_of(chars.begin(), chars.end(), [](const auto& c) { return c.first > 0xff; }))
+			return text;
+		return iso_8859_1_to_utf8(bytes);
+	}
+
+	std::string utf8ToGame(const std::string& text)
+	{
+		if (isAscii(text))
+			return text;
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (!decodeUtf8(text, chars))
+			return text;
+		if (std::all_of(chars.begin(), chars.end(), [](const auto& c) { return c.first <= 0xff; }))
+			return utf8_to_iso_8859_1(text);
+		std::string bytes;
+		if (platform::utf8ToCp949(text, bytes))
+			return bytes;
+		// Some character has no CP949 form: convert one at a time.
+		bytes.clear();
+		for (const auto& [code, utf8] : chars)
+		{
+			std::string one;
+			if (code < 0x80)
+				bytes += char(code);
+			else if (platform::utf8ToCp949(utf8, one))
+				bytes += one;
+			else if (code <= 0xff)
+				bytes += char(code);
+			else
+				bytes += '?';
+		}
+		return bytes;
+	}
+
+	std::string cutGameName(const std::string& text, size_t maxBytes)
+	{
+		std::string bytes = utf8ToGame(text);
+		if (bytes.size() <= maxBytes)
+			return text;
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		bool korean = decodeUtf8(text, chars) && std::any_of(chars.begin(), chars.end(), [](const auto& c) { return c.first > 0xff; });
+		size_t end = maxBytes;
+		if (korean)
+		{
+			// CP949: ASCII is one byte, everything else two.
+			end = 0;
+			while (end < maxBytes)
+			{
+				size_t size = (unsigned char)bytes[end] < 0x80 ? 1 : 2;
+				if (end + size > maxBytes)
+					break;
+				end += size;
+			}
+		}
+		return gameToUtf8(bytes.substr(0, end));
+	}
+
+	namespace
+	{
+		void convertJsonStrings(nlohmann::json& json, std::string(*convert)(const std::string&))
+		{
+			if (json.is_string())
+				json = convert(json.get<std::string>());
+			else if (json.is_array())
+				for (auto& item : json)
+					convertJsonStrings(item, convert);
+			else if (json.is_object())
+			{
+				nlohmann::json converted = nlohmann::json::object();
+				for (auto& [key, value] : json.items())
+				{
+					nlohmann::json item = value;
+					convertJsonStrings(item, convert);
+					converted[convert(key)] = std::move(item);
+				}
+				json = std::move(converted);
+			}
+		}
+		std::string toOldForm(const std::string& text) { return iso_8859_1_to_utf8(utf8ToGame(text)); }
+		std::string toNewForm(const std::string& text) { return gameToUtf8(utf8ToGame(text)); }
+	}
+
+	void gameTextToOldForm(nlohmann::json& json)
+	{
+		convertJsonStrings(json, toOldForm);
+	}
+
+	void gameTextToNewForm(nlohmann::json& json)
+	{
+		convertJsonStrings(json, toNewForm);
+	}
+
+	ImFont* addEditorFonts(ImFontAtlas* atlas, const std::string& dataFolder)
+	{
+		const float size = 20.0f;
+		ImFont* font = atlas->AddFontFromFileTTF((dataFolder + "segoeui.ttf").c_str(), size);
+		if (font == nullptr)
+			return nullptr;
+		// Korean names (docs/adr/0018-korean-text.md). Nanum Gothic, SIL Open Font License
+		// (fonts/NanumGothic-OFL.txt).
+		const std::string korean = dataFolder + "fonts/NanumGothic-Regular.ttf";
+		if (std::ifstream(korean).good())
+		{
+			ImFontConfig merge;
+			merge.MergeMode = true;
+			// 11,172 syllables: drawn once each, not three times (the default, for smoother
+			// horizontal placement), the atlas is half the size (2048x4096).
+			merge.OversampleH = 1;
+			merge.PixelSnapH = true;
+			atlas->AddFontFromFileTTF(korean.c_str(), size, &merge, atlas->GetGlyphRangesKorean());
+		}
+		else
+			std::cerr << "No Korean font (" << korean << "): Korean names show as boxes" << std::endl;
+		return font;
+	}
+
+	std::string pathToUtf8(const std::string& path)
+	{
+#ifdef _WIN32
+		return iso_8859_1_to_utf8(path);
+#else
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (isAscii(path) || decodeUtf8(path, chars))
+			return path;
+		return gameToUtf8(path);
+#endif
+	}
+
+	std::string utf8ToPath(const std::string& text)
+	{
+#ifdef _WIN32
+		return utf8_to_iso_8859_1(text);
+#else
+		std::vector<std::pair<uint32_t, std::string>> chars;
+		if (isAscii(text) || !decodeUtf8(text, chars))
+			return text;
+		// Saved by an older version: each byte of a UTF-8 path as a Latin-1 character.
+		if (std::all_of(chars.begin(), chars.end(), [](const auto& c) { return c.first <= 0xff; }))
+		{
+			std::string bytes = utf8_to_iso_8859_1(text), ignored;
+			std::vector<std::pair<uint32_t, std::string>> inner;
+			if (decodeUtf8(bytes, inner))
+				return bytes;
+		}
+		// The editor's form, as platform::internalPath makes it: CP949 where it can be.
+		std::string cp949;
+		if (platform::utf8ToCp949(text, cp949))
+			return cp949;
+		return text;
+#endif
 	}
 
 	std::string& tolowerInPlace(std::string& str)

@@ -20,20 +20,20 @@ std::string Config::isValid() const
 	if (ropath == "")
 		return "Ro path is empty";
 
-	if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(ropath))))
+	if (!std::filesystem::exists(platform::diskPath(util::utf8ToPath(ropath))))
 		return "Ro path does not exist";
 
 	if (ropath[ropath.size() - 1] != '\\')
 		return "Ro path should end with a \\";
 
-	if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(ropath) + "data")))
+	if (!std::filesystem::exists(platform::diskPath(util::utf8ToPath(ropath) + "data")))
 		return "Please create a data directory in your RO directory";
 
-	if (grfEditorPath != "" && !std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(grfEditorPath) + "GrfCL.exe")))
+	if (grfEditorPath != "" && !std::filesystem::exists(platform::diskPath(util::utf8ToPath(grfEditorPath) + "GrfCL.exe")))
 		return "GrfCL.exe not found in grf editor path";
 	for (const auto& grf : grfs)
 	{
-		if (!std::filesystem::exists(platform::diskPath(util::utf8_to_iso_8859_1(grf))))
+		if (!std::filesystem::exists(platform::diskPath(util::utf8ToPath(grf))))
 			return "Grf " + grf + " does not exist";
 		if (grf.substr(std::max(0, (int)grf.size() - 4), 4) != ".grf")
 			return "Grf " + grf + " does not end with .grf";
@@ -60,28 +60,31 @@ bool Config::showWindow(BrowEdit* browEdit)
 		ImGui::SameLine();
 		if (ImGui::Button("Browse##rodir"))
 		{
-			auto path = util::SelectPathDialog(util::utf8_to_iso_8859_1(ropath));
-			if (!path.empty()) ropath = util::iso_8859_1_to_utf8(path);
+			auto path = util::SelectPathDialog(util::utf8ToPath(ropath));
+			if (!path.empty()) ropath = util::pathToUtf8(path);
 		}
 		ImGui::Text("GRF Files");
-		if(ImGui::BeginListBox("##GRFs"))
+		// Widths that keep each row's buttons, and the Add button next to the list, in view
+		// however narrow the window is: the path field takes what's left.
+		const ImGuiStyle& uiStyle = ImGui::GetStyle();
+		auto buttonWidth = [&](const char* label) { return ImGui::CalcTextSize(label, nullptr, true).x + uiStyle.FramePadding.x * 2 + uiStyle.ItemSpacing.x; };
+		const float rowButtons = buttonWidth("Browse") + buttonWidth("Remove") + buttonWidth("Up") + buttonWidth("Down");
+		if(ImGui::BeginListBox("##GRFs", ImVec2(-buttonWidth("Add"), 0)))
 		{
 			for (int i = 0; i < grfs.size(); i++)
 			{
 				ImGui::PushID(i);
+				ImGui::SetNextItemWidth(-rowButtons);
 				ImGui::InputText("##", &grfs[i]);
 				ImGui::SameLine();
 				if (ImGui::Button("Browse##grf"))
 				{
-					std::string initial = util::utf8_to_iso_8859_1(grfs[i]);
-					if (initial.find(":") == std::string::npos)
-						initial = std::filesystem::current_path().string() + "\\" + initial;
-
-					if (!std::filesystem::is_regular_file(initial))
-						initial = "";
+					// Start at the GRF the row names, if it exists (a relative name is from the
+					// current folder). Paths are in the editor's form: no drive letter on Linux.
+					std::string initial = platform::existingFile(util::utf8ToPath(grfs[i]));
 
 					auto path = util::SelectFileDialog(initial, "All\0*.*\0GRF files\0*.grf\0");
-					if (!path.empty()) grfs[i] = util::iso_8859_1_to_utf8(path);
+					if (!path.empty()) grfs[i] = util::pathToUtf8(path);
 				}
 				ImGui::SameLine();
 				if (ImGui::Button("Remove"))
@@ -199,19 +202,19 @@ bool Config::showWindow(BrowEdit* browEdit)
 		ImGui::SameLine();
 		if (ImGui::Button("Browse##grfeditor"))
 		{
-			std::string initial = util::utf8_to_iso_8859_1(grfEditorPath);
+			std::string initial = util::utf8ToPath(grfEditorPath);
 			if (initial == "")
 				initial = "c:\\Program Files (x86)\\GRF Editor\\";
 
 			auto path = util::SelectPathDialog(initial, "Select your GRF editor path (not data)");
-			if (!path.empty()) grfEditorPath = util::iso_8859_1_to_utf8(path);
+			if (!path.empty()) grfEditorPath = util::pathToUtf8(path);
 		}
 
 		ImGui::InputText("ffmpeg path", &ffmpegPath);
 		ImGui::SameLine();
 		if (ImGui::Button("Browse##ffmpegPath"))
 		{
-			std::string initial = util::utf8_to_iso_8859_1(ffmpegPath);
+			std::string initial = util::utf8ToPath(ffmpegPath);
 			if (initial.find(":") == std::string::npos)
 				initial = std::filesystem::current_path().string() + "\\" + initial;
 
@@ -219,7 +222,7 @@ bool Config::showWindow(BrowEdit* browEdit)
 				initial = "";
 
 			auto path = util::SelectFileDialog(initial, "ffmpeg\0ffmpeg.exe\0All Files\0*.*\0");
-			if (!path.empty()) ffmpegPath = util::iso_8859_1_to_utf8(path);
+			if (!path.empty()) ffmpegPath = util::pathToUtf8(path);
 		}
 
 		if (ImGui::Button("Save"))
@@ -264,9 +267,9 @@ void Config::setupFileIO()
 {
 	util::FileIO::begin();
 	util::FileIO::addDirectory(".\\");
-	util::FileIO::addDirectory(util::utf8_to_iso_8859_1(ropath));
+	util::FileIO::addDirectory(util::utf8ToPath(ropath));
 	for (const auto& grf : grfs)
-		util::FileIO::addGrf(util::utf8_to_iso_8859_1(grf));
+		util::FileIO::addGrf(util::utf8ToPath(grf));
 	util::FileIO::end();
 }
 

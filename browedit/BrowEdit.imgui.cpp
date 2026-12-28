@@ -51,7 +51,7 @@ bool BrowEdit::imguiBegin()
     // - Read 'docs/FONTS.md' for more instructions and details.
     //io.Fonts->AddFontDefault();
     //io.Fonts->AddFontFromFileTTF("../../misc/fonts/Roboto-Medium.ttf", 16.0f);
-    io.Fonts->AddFontFromFileTTF("data/segoeui.ttf", 20.0f);
+    util::addEditorFonts(io.Fonts, "data/");
     //font = io.Fonts->AddFontFromFileTTF("data/BATANG.ttf", 20.0f, nullptr, io.Fonts->GetGlyphRangesKorean());
     io.Fonts->Build();
 

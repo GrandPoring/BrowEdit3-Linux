@@ -82,6 +82,36 @@ namespace util
 	std::string iso_8859_1_to_utf8(const std::string& str);
 	std::string utf8_to_iso_8859_1(const std::string& str);
 
+	// Names from the game's files (CP949 bytes) as text to show and edit, and back
+	// (docs/adr/0018-korean-text.md). utf8ToGame(gameToUtf8(bytes)) == bytes for any bytes,
+	// so what's written to maps and looked up in GRFs never changes.
+	// - gameToUtf8: Korean text if bytes are CP949 with something beyond Latin-1 in them;
+	//   otherwise each byte as a Latin-1 character, as before.
+	// - utf8ToGame: text with nothing beyond Latin-1 is read a byte per character, as
+	//   before (so names saved by older versions read the same); other text as CP949,
+	//   with '?' for what CP949 can't hold.
+	std::string gameToUtf8(const std::string& bytes);
+	std::string utf8ToGame(const std::string& text);
+	// A game name cut to fit a field of maxBytes in the file, without splitting a Korean
+	// character.
+	std::string cutGameName(const std::string& text, size_t maxBytes);
+	// Every string (and object key) in a JSON tree in the old form, a byte per Latin-1
+	// character, for files older versions read too (tags.json, prefabs); and back to text
+	// as gameToUtf8 gives it, from either form.
+	void gameTextToOldForm(nlohmann::json& json);
+	void gameTextToNewForm(nlohmann::json& json);
+
+	// The editor's font from dataFolder (ending in a separator): segoeui.ttf, with Hangul
+	// merged in from fonts/NanumGothic-Regular.ttf when it's there. nullptr if the main
+	// font can't be loaded.
+	ImFont* addEditorFonts(ImFontAtlas* atlas, const std::string& dataFolder);
+
+	// Folder paths in the editor's form (docs/adr/0014-paths-on-linux.md) as text to show
+	// and store in the configuration, and back. On Windows, a byte per Latin-1 character as
+	// before; on Linux, the folder's name as it is on disk (UTF-8, or CP949 for Korean).
+	std::string pathToUtf8(const std::string& path);
+	std::string utf8ToPath(const std::string& text);
+
 	float wrap360(float value);
 
 	std::string& tolowerInPlace(std::string& str);
