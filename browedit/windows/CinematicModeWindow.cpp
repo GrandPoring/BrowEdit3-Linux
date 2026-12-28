@@ -100,7 +100,8 @@ void BrowEdit::showCinematicModeWindow()
 		if (ImGui::Button("Record"))
 		{
 			while(true) {
-				std::string path = platform::diskPath(config.ffmpegPath) + " ";
+				// With no path set, use the ffmpeg on the PATH.
+				std::string path = (config.ffmpegPath.empty() ? std::string("ffmpeg") : platform::diskPath(config.ffmpegPath)) + " ";
 				path += "-y ";
 				//path += "-f image2pipe ";
 				//path += "-vcodec png ";
