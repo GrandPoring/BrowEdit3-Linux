@@ -192,7 +192,8 @@ Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 - [ ] The "data folder not found" warning shows a box.
 - [x] Sound preview on a sound object. (The object picker's Play: not yet.)
 - [ ] Help window links open the browser; "export walkable minimap" opens the folder.
-- [ ] Cinematic video export with ffmpeg.
+- [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
+      camera tracks records 0 frames, as on Windows). A real recording: not yet.
 - [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
 - [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
       Windows (mixed case); from one extracted on Linux with Korean folder names; save
@@ -251,7 +252,9 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
       cinematic.
 - [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
       Windows build's output for the same edits.
-- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA). (lightmapper run on Mesa/Intel: shadows come out; NVIDIA not yet)
+- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA). (CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
+      maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
+      needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks: try NVIDIA.)
 - [ ] Model editor, sound preview, cinematic export.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
