@@ -14,6 +14,8 @@ services:
         USER_GID: ${HOST_GID:-1000}
     image: browedit3-dev
     command: sleep infinity
+    # A real init as PID 1, so ended child processes (zenity, compilers) are reaped.
+    init: true
     working_dir: /workspaces/BrowEdit3-Linux
 
     # What the container can reach: the checkout, the RO folder, its own home for
