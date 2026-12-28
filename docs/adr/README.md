@@ -20,6 +20,7 @@ follows from it. They follow Michael Nygard's format (see [ADR 0001](0001-record
 | [0013](0013-sound-on-linux.md) | miniaudio for sound on Linux | Accepted |
 | [0014](0014-paths-on-linux.md) | Paths on Linux | Accepted |
 | [0015](0015-dev-container.md) | A dev container to build and run the Linux version | Accepted |
+| [0016](0016-release-and-feature-branches.md) | Release branches and feature branches after 0.1 | Accepted |
 
 ## Writing a new one
 

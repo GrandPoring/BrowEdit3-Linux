@@ -4,7 +4,8 @@ Date: 2026-12-27
 
 ## Status
 
-Accepted
+Accepted. For work after Linux 0.1, the phase branches are replaced by release and
+feature branches ([ADR 0016](0016-release-and-feature-branches.md)).
 
 ## Context
 

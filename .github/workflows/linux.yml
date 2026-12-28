@@ -5,7 +5,7 @@ name: Linux build
 # docs/releases/<tag>.md.
 on:
   push:
-    branches: [ dev, 'phase/**' ]
+    branches: [ dev, 'v*', 'feature/**', 'phase/**' ]
     tags: [ 'linux-v*' ]
   pull_request:
     branches: [ dev ]

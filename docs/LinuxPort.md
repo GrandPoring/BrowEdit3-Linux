@@ -40,7 +40,9 @@ Surveyed on 2026-12-27 at upstream commit `1c9f1ed`.
 
 ## Branches
 
-See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
+See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md) for the phases below (done,
+up to Linux 0.1), and [ADR 0016](adr/0016-release-and-feature-branches.md) for what came
+after: a `v<x.y>` branch per release, with `feature/<name>` branches merged into it.
 
 - `master`: mirrors upstream. Add the remote once:
   `git remote add upstream https://github.com/Borf/BrowEdit3.git`
