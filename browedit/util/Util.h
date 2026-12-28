@@ -44,6 +44,25 @@ constexpr uint64_t operator""_PB(unsigned long long x)
 namespace util
 {
 	constexpr std::array<const char*, 6> sizeUnits = {"B", "KB", "MB", "GB", "TB", "PB"};
+	// A color channel (0 to 1) as a lightmap byte. Out-of-range channels, such as a
+	// typed-in negative color, are clamped instead of wrapping around in the byte.
+	inline unsigned char colorToByte(float channel)
+	{
+		return (unsigned char)glm::clamp((int)(channel * 255), 0, 255);
+	}
+	// The folder and the name in one of the editor's paths, split at the last backslash or
+	// slash. std::filesystem::path only treats a backslash as a separator on Windows.
+	inline std::string parentPath(const std::string& path)
+	{
+		auto last = path.find_last_of("\\/");
+		return last == std::string::npos ? std::string() : path.substr(0, last);
+	}
+	inline std::string fileName(const std::string& path)
+	{
+		auto last = path.find_last_of("\\/");
+		return last == std::string::npos ? path : path.substr(last + 1);
+	}
+
 	// True if a and b are equal ignoring ASCII case (what _stricmp(a, b) == 0 checked).
 	inline bool iequals(std::string_view a, std::string_view b)
 	{

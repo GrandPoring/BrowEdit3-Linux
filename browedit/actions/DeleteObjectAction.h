@@ -4,8 +4,8 @@
 class Node;
 class DeleteObjectAction : public Action
 {
-	Node* node;
-	Node* parent;
+	Node* node = nullptr;
+	Node* parent = nullptr;
 public:
 	DeleteObjectAction(Node* node);
 	virtual void perform(Map* map, BrowEdit* browEdit) override;

@@ -64,7 +64,7 @@ writes `config.json` and `imgui.ini` there, so rather than the repository root (
 `imgui.ini` is tracked) use a folder of its own:
 
 ```sh
-mkdir -p ~/browedit3 && ln -sfn "$PWD/data" ~/browedit3/data
+mkdir -p ~/browedit3 && ln -sfn "$PWD/data" ~/browedit3/data && ln -sfn "$PWD/docs" ~/browedit3/docs
 cd ~/browedit3 && /path/to/BrowEdit3-Linux/build/browedit3
 ```
 
@@ -187,12 +187,14 @@ Done:
 Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 
 - [ ] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
+      (zenity: RO folder, GRFs and Save as work)
       (zenity) and KDE (kdialog). The second filter is selected, as on Windows.
 - [ ] The "data folder not found" warning shows a box.
-- [ ] Sound preview in the object picker and on a sound object.
+- [x] Sound preview on a sound object. (The object picker's Play: not yet.)
 - [ ] Help window links open the browser; "export walkable minimap" opens the folder.
-- [ ] Cinematic video export with ffmpeg.
-- [ ] A crash (e.g. `kill -SEGV`) prints a backtrace.
+- [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
+      camera tracks records 0 frames, as on Windows). A real recording: not yet.
+- [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
 - [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
       Windows (mixed case); from one extracted on Linux with Korean folder names; save
       it and check the files land next to the originals, not in new folders.
@@ -240,30 +242,86 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] On Linux it looks for `./libRagEffects.so`, then `data/libRagEffects.so`.
 - Linux has no effect previews until a Linux build of RagEffects exists (it's closed
       source). Effects still show as markers and can be placed and edited.
-- [ ] Manual: on Linux, the start-up log says the library wasn't found once, and maps
+- [x] Manual: on Linux, the start-up log says the library wasn't found once, and maps
       with effects open and render.
 
 ### Phase 6: run it and fix what breaks (`phase/6-testing`)
 
-- [ ] Start-up, configuration window, opening a map.
-- [ ] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
-      cinematic.
+- [x] Start-up, configuration window, opening a map.
+- [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
+      cinematic (each opens on Mesa; sprite mode has no code upstream).
 - [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
       Windows build's output for the same edits.
-- [ ] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
+- [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
+      CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
+      maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
+      needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks. On NVIDIA (PRIME offload) it
+      works: shadows in about 0.3 s on Prontera.
 - [ ] Model editor, sound preview, cinematic export.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
+
+Found while testing on a desktop (Ubuntu 24.04, Mesa):
+
+- [x] Shaders used `texture2D()`, which the core profile removed; Mesa refused them
+      (also a variable named `output`, a reserved word). Fixed, with a test.
+- [x] GRFs didn't open: their paths from the dialog are in the editor's form and
+      went to `grf_open` without `diskPath`. Same for the ffmpeg path. Fixed.
+- [x] Opening Prontera hung for good. SpringRO's own GRFs are encrypted by its client
+      (`spring.dll`); grflib read those entries as empty files, and the `.lub` loader's
+      `while (!eof())` never ends on a failed stream. Now an unreadable GRF entry is
+      logged and skipped (the next GRF's copy is used), and the loader stops on errors.
+      Windows had the same hang. SpringRO maps need unencrypted files from its team.
+- [x] Crash drawing the ground: `GndRenderer`'s `gnd` and `rsw` pointers were never
+      initialized, and `render()` treats null as "not looked up yet". MSVC's heap
+      often starts zeroed; Linux's doesn't. 32 such null-tested pointer members now
+      default to `nullptr`. Builds default to `RelWithDebInfo`, so crash backtraces
+      resolve to lines with `addr2line -f -C -e build/browedit3 <offset>`.
+- [x] Crash in the object picker: model thumbnails are drawn with a
+      `NodeRenderContext` whose `outlineFbo` was never set. All 82 pointer members
+      in the editor's headers without a default now start as `nullptr`, and
+      `tests/test_sources.cpp` fails on any new one (upstream merges included).
+- [x] `.str` effect textures were looked up without their folder:
+      `std::filesystem::path` only splits on `\` on Windows. New `util::parentPath`
+      and `util::fileName` (tested) split the editor's paths on both systems; used for
+      STR textures, "show in object picker" and the skybox names.
+- [x] A GRF file read a second time was reported as unreadable: grflib leaves the
+      error untouched for cached files. The error now starts as success.
+- [x] Saving: `test01.rsw/.gnd/.gat`, `.extra.json` and the effect `.lub` landed in the
+      RO folder's existing `data/` folders.
+- [x] A light with a negative color channel (typed into the R/G/B fields, which ImGui
+      doesn't clamp) turned the lightmap pink: negative values wrapped around in the
+      color bytes. Both lightmappers now clamp to 0-255, and the color fields to 0-1.
+      Upstream bug.
+- [x] GPU lightmapper (NVIDIA) crashed gathering model triangles: a face with no
+      valid texture has `texId = -1`, which was used as an index (`textures[-1]`).
+      Now such faces, and textures that didn't load, keep -1 ("no texture"). An
+      upstream bug; Windows reads out of bounds too.
+- [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
+      resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
+      Multi-viewport is now off on Linux; panels stay inside the main window.
+- Same as on Windows, not port bugs: Korean object and texture names show as
+      Latin-1 garbage (the editor reads CP949 as Latin-1 everywhere; showing Hangul
+      would need a CP949 conversion and a Korean font); Korean names in the terminal
+      log; `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
+- [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
+      on Linux they're skipped, so maps open without their effect lists.
+- [ ] Configuration window: the GRF list's Up and Down buttons do nothing.
+- [ ] Configuration window: a GRF row's file dialog doesn't start at the current file
+      (Windows-only `:` check in `Config.cpp`).
 
 ### Phase 7: packaging and CI (`phase/7-ci`)
 
 - [x] `.github/workflows/linux.yml`: on `dev` and `phase/**`, builds with clang on
       Ubuntu 24.04, runs the tests and uploads `browedit3-linux-x86_64.tar.gz` (the
-      executable and `data/`) as a build artifact. Checked in a clean `ubuntu:24.04`
+      executable, `data/` and `docs/`) as a build artifact. Checked in a clean `ubuntu:24.04`
       container; not yet run on GitHub.
 - [x] Linux build instructions in `docs/Readme.md`.
-- [ ] Releases: attach the tarball to releases, later an AppImage or Flatpak. With a
-      system-wide install, `config.json` and `imgui.ini` need a home of their own
+- [x] Releases: pushing a `linux-v*` tag builds the tarball (with `imgui.ini`'s default
+      layout) and publishes a GitHub release with the notes in `docs/releases/<tag>.md`.
+      First one: `linux-v0.1`, after Phase 6's first desktop session. The unticked
+      Phase 6 items carry over to the next release.
+- [ ] Later an AppImage or Flatpak. With a system-wide install, `config.json` and `imgui.ini` need a home of their own
       (`~/.config/browedit3/`); that's an ADR to write then (ADR 0014).
 
 ### Keeping up with upstream (ongoing)

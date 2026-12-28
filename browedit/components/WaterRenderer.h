@@ -42,8 +42,8 @@ public:
 		}
 	};
 
-	Rsw* rsw;
-	Gnd* gnd;
+	Rsw* rsw = nullptr;
+	Gnd* gnd = nullptr;
 	gl::VBO<VertexP3T2>* vbo = nullptr;
 	std::vector<VboIndex> vertIndices;
 	std::unordered_map<int, std::vector<gl::Texture*>> type2textures;

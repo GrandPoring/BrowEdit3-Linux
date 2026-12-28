@@ -73,9 +73,9 @@ public:
 		virtual void postFrame(NodeRenderContext& context) override;
 	};
 private:
-	RswObject* rswObject;
-	RagEffects* ragEffects;
-	RswEffectShader* shader;
+	RswObject* rswObject = nullptr;
+	RagEffects* ragEffects = nullptr;
+	RswEffectShader* shader = nullptr;
 	std::vector<gl::TexturePoT*> textures;
 	std::vector<gl::TexturePoT*> textures_noMgr;
 	std::vector<RswEffect*> rswEffects;

@@ -108,7 +108,7 @@ public:
 		~Mesh();
 
 		void save(std::ostream* pFile);
-		Rsm* model;
+		Rsm* model = nullptr;
 		int index;
 		std::string name;
 		std::string parentName;
@@ -124,7 +124,7 @@ public:
 		glm::mat4 matrix1;
 		glm::mat4 matrix2;
 
-		Mesh* parent;
+		Mesh* parent = nullptr;
 
 		bool reverseCullFace;
 		bool reverseCullFaceSub;
@@ -183,7 +183,7 @@ public:
 	std::string fileName;
 	bool loaded;
 	short version;
-	Mesh* rootMesh;
+	Mesh* rootMesh = nullptr;
 
 
 

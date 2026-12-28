@@ -36,6 +36,58 @@ TEST_CASE("no line ends with a backslash followed by spaces")
 
 #include <regex>
 
+// Shaders say "#version 420" (or 330) without "compatibility", which means the core
+// profile. Windows drivers forgive old names in it; Mesa on Linux doesn't.
+TEST_CASE("shaders use nothing the GLSL core profile removed or reserves")
+{
+	// texture2D() and friends became texture(); a variable called "texture" would hide it.
+	const std::regex removed(R"(\b(texture[123]D(Lod|Proj)?|textureCube|shadow[12]D|gl_FragColor|gl_FragData)\b|^\s*(varying|attribute)\b|\bvec[234]\s+texture\b)");
+	// Names GLSL reserves for later use.
+	const std::regex reserved(R"(\b(input|output|sample|filter|common|partition|active)\b)");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::directory_iterator(source_dir / "data" / "shaders"))
+	{
+		std::ifstream file(entry.path());
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+		{
+			auto code = line.substr(0, line.find("//"));
+			if (std::regex_search(code, removed) || std::regex_search(code, reserved))
+				found.push_back(entry.path().filename().string() + ":" + std::to_string(number) + ": " + code);
+		}
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}
+
+// A pointer member with no default starts as garbage unless every constructor sets it.
+// MSVC's heap often hands out zeroed memory, which hid this on Windows; on Linux it
+// crashed the editor (GndRenderer, NodeRenderContext). Give every one "= nullptr".
+TEST_CASE("pointer members in the editor's headers start as nullptr")
+{
+	const std::regex member(R"(^\s+(const\s+)?[\w:]+(<[^;()]*>)?\s*\*\s*(\w+)\s*;\s*(//.*)?$)");
+	const std::regex skip(R"(\(|\btypedef\b|\breturn\b|\bextern\b|\bstatic\b|\bfriend\b|\busing\b)");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(source_dir / "browedit"))
+	{
+		if (entry.path().extension() != ".h")
+			continue;
+		std::ifstream file(entry.path(), std::ios::binary);
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+		{
+			if (!line.empty() && line.back() == '\r')
+				line.pop_back();
+			if (!std::regex_search(line, skip) && std::regex_match(line, member))
+				found.push_back(std::filesystem::relative(entry.path(), source_dir).string() + ":" + std::to_string(number));
+		}
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}
+
 // grflib's grfsupport.h turns snprintf into _snprintf on Windows, which MSVC's /sdl
 // rejects as deprecated. Editor code formats with std::format instead.
 TEST_CASE("editor code doesn't call snprintf")

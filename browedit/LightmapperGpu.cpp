@@ -321,7 +321,12 @@ void LightmapperGpu::gatherModelTriangles()
 	
 				for (int i = 0; i < triangles.size(); i++) {
 					triangles[i].shadowStrength = m->shadowStrength;
-					triangles[i].texId = rsmRenderer->textures[triangles[i].texId]->getId();
+					// texId is an index into the model's textures, or -1 for a face with no valid
+					// texture. Keep -1 ("no texture", as for the ground) for those and for textures
+					// that didn't load, instead of reading outside the list.
+					const int index = triangles[i].texId;
+					auto texture = (index >= 0 && index < (int)rsmRenderer->textures.size()) ? rsmRenderer->textures[index] : nullptr;
+					triangles[i].texId = (texture && texture->loaded) ? (int)texture->getId() : -1;
 				}
 	
 				totalTriangles += triangles.size();
@@ -643,9 +648,9 @@ void LightmapperGpu::applyLightmapResult()
 				auto color = result.color / count;
 
 				data[xx + gnd->lightmapWidth * yy] = (unsigned char)(color.a * 255.0f);
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 0] = glm::min(255, (int)(color.r * 255));
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 1] = glm::min(255, (int)(color.g * 255));
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 2] = glm::min(255, (int)(color.b * 255));
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 0] = util::colorToByte(color.r);
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 1] = util::colorToByte(color.g);
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 2] = util::colorToByte(color.b);
 			}
 		}
 	});

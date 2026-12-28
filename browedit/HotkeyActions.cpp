@@ -97,8 +97,7 @@ void BrowEdit::registerActions()
 		auto selected = activeMapView->map->selectedNodes[0]->getComponent<RswModel>();
 		if (!selected)
 			return;
-		std::filesystem::path path(util::utf8_to_iso_8859_1(selected->fileName));
-		std::string dir = path.parent_path().string();
+		std::string dir = util::parentPath(util::utf8_to_iso_8859_1(selected->fileName));
 		windowData.objectWindowSelectedTreeNode = util::FileIO::directoryNode("data\\model\\" + dir);
 		windowData.objectWindowScrollToModel = "data\\model\\" + util::utf8_to_iso_8859_1(selected->fileName);
 

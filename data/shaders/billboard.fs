@@ -9,7 +9,7 @@ out vec4 fragColor;
 
 void main()
 {
-	vec4 outColor = texture2D(s_texture, texCoord);
+	vec4 outColor = texture(s_texture, texCoord);
 	outColor *= color;
 	if(outColor.a < 0.1)
 		discard;

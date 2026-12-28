@@ -15,10 +15,10 @@
 template<class T>
 class TileChangeAction : public Action
 {
-	T* ptr;
+	T* ptr = nullptr;
 	T startValue;
 	T newValue;
-	Gnd::Tile* tile;
+	Gnd::Tile* tile = nullptr;
 	std::string action;
 	glm::ivec2 position;
 public:

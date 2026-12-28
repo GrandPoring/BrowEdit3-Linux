@@ -13,8 +13,8 @@ class ModelEditor
 	class ModelView
 	{
 	public:
-		Node* node;
-		gl::FBO* fbo;
+		Node* node = nullptr;
+		gl::FBO* fbo = nullptr;
 		Rsm::Mesh* selectedMesh = nullptr;
 		glm::vec3 camera = glm::vec3(0,0,50);
 	};
@@ -24,8 +24,8 @@ public:
 	std::vector<ModelView> models;
 	NodeRenderContext nodeRenderContext;
 
-	gl::Texture* gridTexture;
-	SimpleShader* simpleShader;
+	gl::Texture* gridTexture = nullptr;
+	SimpleShader* simpleShader = nullptr;
 
 //#ifdef _DEBUG
 //	bool opened = true;

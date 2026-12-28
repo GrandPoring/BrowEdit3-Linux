@@ -6,7 +6,8 @@ Just unzip browedit3.zip somewhere on your hard disk and you're good to go. Befo
 ### Linux
 
 The Linux version is new and not fully tested yet; see [LinuxPort.md](LinuxPort.md).
-To build it (Ubuntu 24.04; other distributions need the same packages):
+Ready-made builds are on the [releases page](https://github.com/GrandPoring/BrowEdit3-Linux/releases)
+(`linux-v*`, with install steps). To build it yourself (Ubuntu 24.04; other distributions need the same packages):
 
 ```sh
 sudo apt install build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev zenity
@@ -14,8 +15,8 @@ CC=clang CXX=clang++ cmake -B build
 cmake --build build -j
 ```
 
-Run `build/browedit3` from a folder that has BrowEdit's `data` folder in it (a copy or
-a link). Effect previews (RagEffects) are only available on Windows.
+Run `build/browedit3` from a folder that has BrowEdit's `data` and `docs` folders in it
+(copies or links; `docs` holds the help pages). Effect previews (RagEffects) are only available on Windows.
 
 ## General Controls
 Browedit3 is based on different panels that can be docked. When you drag the top part of a window, you'll get some little help icons on where to dock this window. It is also possible to drag windows out of the main window, so you can use multiple computer screens. A lot of boxes where you can enter numbers can be dragged to change the value with your mouse. On those textboxes, doubleclick or ctrl+click to manually type values

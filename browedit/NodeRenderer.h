@@ -26,10 +26,10 @@ class NodeRenderContext
 public:
 	glm::mat4 viewMatrix;
 	glm::mat4 projectionMatrix;
-	float time;
-	gl::FBO* fbo;
-	gl::FBO* outlineFbo;
-	MapView* mapView;
+	float time = 0;
+	gl::FBO* fbo = nullptr;
+	gl::FBO* outlineFbo = nullptr;
+	MapView* mapView = nullptr;
 	void* data = nullptr;
 
 	std::map<Node*, std::map<Renderer::RenderContext*, std::vector<Renderer*>>> renderers;

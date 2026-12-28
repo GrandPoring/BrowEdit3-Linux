@@ -24,7 +24,7 @@ class ConsoleInject
 				bool ansiEscape;
 				bool newLine;
 
-				std::streambuf* sink;
+				std::streambuf* sink = nullptr;
 
 				#ifdef _WIN32
 					HANDLE errorHandle;

@@ -28,8 +28,11 @@ namespace util
 	{
 		for (auto& source : sources)
 		{
+			// A source that has the file but can't read it (an encrypted or damaged GRF
+			// entry) gives nullptr: try the next one.
 			if (source->exists(fileName))
-				return source->open(fileName);
+				if (auto stream = source->open(fileName))
+					return stream;
 		}
 		return nullptr;
 	}
@@ -191,7 +194,7 @@ namespace util
 			grfFileName = grfFileName.substr(grfFileName.rfind("\\") + 1);
 		std::cout << "GRF: Loading " << fileName << std::endl;
 		GrfError error;
-		grf = grf_open(fileName.c_str(), "rb", &error);
+		grf = grf_open(platform::diskPath(fileName).c_str(), "rb", &error);
 		if (grf == NULL)
 		{
 			std::cerr << "Error opening GRF file: " << grfFile << std::endl;
@@ -216,9 +219,16 @@ namespace util
 		if (it == lookup.end())
 			throw "error";
 
-		GrfError error;
+		// grflib only sets the error on a file's first read (later reads return the cached
+		// data untouched), so start it as success.
+		GrfError error = {};
 		unsigned int size = 0;
 		char* data = (char*)grf_index_get(grf, it->second, &size, &error);
+		if (data == nullptr || error.type != GE_SUCCESS)
+		{
+			std::cerr << "GRF: can't read " << fileName << " from " << grfFileName << " (encrypted or damaged), skipping it" << std::endl;
+			return nullptr;
+		}
 		auto ss = new std::istringstream(std::string(data, size));
 		//todo: check if data should really not be freed
 		return ss;

@@ -5,7 +5,7 @@
 
 class NewObjectAction : public Action
 {
-	Node* node;
+	Node* node = nullptr;
 public:
 	~NewObjectAction();
 	NewObjectAction(Node* node);

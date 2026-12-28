@@ -1,9 +1,12 @@
 name: BrowEdit3 Linux
 
 # The Linux build and its tests (docs/LinuxPort.md, Phase 7).
+# A linux-v* tag also publishes a GitHub release with the tarball, using the notes in
+# docs/releases/<tag>.md.
 on:
   push:
     branches: [ dev, 'phase/**' ]
+    tags: [ 'linux-v*' ]
   pull_request:
     branches: [ dev ]
   workflow_dispatch:
@@ -11,6 +14,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
 
     steps:
     - uses: actions/checkout@v4
@@ -37,10 +42,19 @@ jobs:
       run: |
         mkdir -p package/browedit3
         cp build/browedit3 package/browedit3/
-        cp -r data package/browedit3/
+        cp -r data docs imgui.ini package/browedit3/
         tar -C package -czf browedit3-linux-x86_64.tar.gz browedit3
 
     - uses: actions/upload-artifact@v4
       with:
         name: browedit3-linux-x86_64
         path: browedit3-linux-x86_64.tar.gz
+
+    - name: Release
+      if: startsWith(github.ref, 'refs/tags/linux-v')
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: >
+        gh release create "$GITHUB_REF_NAME" browedit3-linux-x86_64.tar.gz
+        --title "BrowEdit3 for Linux ${GITHUB_REF_NAME#linux-v}"
+        --notes-file "docs/releases/$GITHUB_REF_NAME.md"

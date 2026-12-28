@@ -588,9 +588,9 @@ void Lightmapper::calcPos(int direction, int tileId, int x, int y)
 			glm::vec3 color = totalColor / (float)count;
 
 			lightmap->data[xx + gnd->lightmapWidth * yy] = intensity;
-			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 0] = glm::min(255, (int)(color.r * 255));
-			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 1] = glm::min(255, (int)(color.g * 255));
-			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 2] = glm::min(255, (int)(color.b * 255));
+			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 0] = util::colorToByte(color.r);
+			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 1] = util::colorToByte(color.g);
+			lightmap->data[gnd->lightmapOffset() + 3 * (xx + gnd->lightmapWidth * yy) + 2] = util::colorToByte(color.b);
 		}
 	}
 };

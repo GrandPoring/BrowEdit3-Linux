@@ -5,7 +5,7 @@ class Node;
 
 class ModelChangeAction : public Action
 {
-	Node* node;
+	Node* node = nullptr;
 	std::string newFileName;
 	std::string oldFileName;
 public:

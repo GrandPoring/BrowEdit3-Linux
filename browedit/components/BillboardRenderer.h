@@ -39,12 +39,12 @@ public:
 		}
 	};
 private:
-	RswObject* rswObject;
-	gl::Texture* texture;
+	RswObject* rswObject = nullptr;
+	gl::Texture* texture = nullptr;
 	gl::Texture* textureSelected = nullptr;
 
 public:
-	Gnd* gnd;
+	Gnd* gnd = nullptr;
 	class BillboardRenderContext : public Renderer::RenderContext, public util::Singleton<BillboardRenderContext>
 	{
 	public:

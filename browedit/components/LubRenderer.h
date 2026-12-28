@@ -76,7 +76,7 @@ private:
 	std::vector<Particle> particles;
 
 public:
-	Gnd* gnd;
+	Gnd* gnd = nullptr;
 	class LubRenderContext : public Renderer::RenderContext, public util::Singleton<LubRenderContext>
 	{
 	public:

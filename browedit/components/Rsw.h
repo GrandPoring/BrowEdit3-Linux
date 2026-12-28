@@ -30,8 +30,8 @@ struct LubEffectTableData {
 };
 
 struct RswLubEffectPair {
-	RswObject* rswObject;
-	Component* effect;
+	RswObject* rswObject = nullptr;
+	Component* effect = nullptr;
 
 	RswLubEffectPair(RswObject* rO, Component* e) : rswObject(rO), effect(e) {}
 };

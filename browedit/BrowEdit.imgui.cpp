@@ -14,7 +14,12 @@ bool BrowEdit::imguiBegin()
     //io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;       // Enable Keyboard Controls
     //io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;           // Enable Docking
+#ifdef _WIN32
+    // Panels that become their own desktop windows. With GLFW 3.3 on Linux the window
+    // manager places them and they can't be moved, resized or docked back reliably, so
+    // on Linux panels stay inside the main window (docs/LinuxPort.md, Phase 6).
     io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;         // Enable Multi-Viewport / Platform Windows
+#endif
     io.ConfigFlags |= ImGuiConfigFlags_DpiEnableScaleFonts;
     io.ConfigFlags |= ImGuiConfigFlags_DpiEnableScaleViewports;
 

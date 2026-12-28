@@ -1,5 +1,6 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "MapView.h"
+#include <browedit/util/Util.h>
 #include "Map.h"
 #include "BrowEdit.h"
 #include "Node.h"
@@ -176,7 +177,7 @@ void MapView::toolbar(BrowEdit* browEdit)
 
 			std::string skybox = "";
 			if(skyTexture)
-				skybox = std::filesystem::path(skyTexture->fileName).filename().string();
+				skybox = util::fileName(skyTexture->fileName);
 
 			if (ImGui::BeginCombo("Skybox", skybox.c_str(), ImGuiComboFlags_HeightLargest))
 			{
@@ -212,7 +213,7 @@ void MapView::toolbar(BrowEdit* browEdit)
 					ImGui::SameLine(0);
 					ImGui::Image((ImTextureID)(long long)skyTextures[i]->id(), ImVec2(64, 64));
 					ImGui::SameLine(80);
-					ImGui::Text(std::filesystem::path(skyTextures[i]->fileName).filename().string().c_str());
+					ImGui::Text(util::fileName(skyTextures[i]->fileName).c_str());
 
 				}
 				ImGui::EndCombo();

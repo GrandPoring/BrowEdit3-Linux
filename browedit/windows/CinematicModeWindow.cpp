@@ -11,6 +11,7 @@
 #include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <stb/stb_image_write.h>
+#include <browedit/platform/Paths.h>
 #include <browedit/platform/Process.h>
 #include <chrono>
 #include <iostream>
@@ -99,7 +100,8 @@ void BrowEdit::showCinematicModeWindow()
 		if (ImGui::Button("Record"))
 		{
 			while(true) {
-				std::string path = config.ffmpegPath + " ";
+				// With no path set, use the ffmpeg on the PATH.
+				std::string path = (config.ffmpegPath.empty() ? std::string("ffmpeg") : platform::diskPath(config.ffmpegPath)) + " ";
 				path += "-y ";
 				//path += "-f image2pipe ";
 				//path += "-vcodec png ";
