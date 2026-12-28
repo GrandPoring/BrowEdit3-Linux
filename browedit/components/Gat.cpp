@@ -1,5 +1,6 @@
 #include "Gat.h"
 #include <browedit/platform/Paths.h>
+#include <format>
 #include <browedit/util/Util.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/math/AABB.h>
@@ -205,9 +206,8 @@ glm::vec3 Gat::rayCast(const math::Ray& ray, int xMin, int yMin, int xMax, int y
 void Gat::buildImGui(BrowEdit* browEdit)
 {
 	ImGui::Text("GAT");
-	char versionStr[10];
-	snprintf(versionStr, 10, "%04x", version);
-	if (ImGui::BeginCombo("GatVersion", versionStr))
+	const std::string versionStr = std::format("{:04x}", version);
+	if (ImGui::BeginCombo("GatVersion", versionStr.c_str()))
 	{
 		if (ImGui::Selectable("0103", version == 0x0103))
 			version = 0x0103;
