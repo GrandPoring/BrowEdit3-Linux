@@ -253,8 +253,13 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] Start-up, configuration window, opening a map.
 - [x] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
       cinematic (each opens on Mesa; sprite mode has no code upstream).
-- [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
-      Windows build's output for the same edits.
+- [x] Saving `.gnd` and `.gat` (0.2): `tests/test_mapfiles.cpp` loads and saves maps
+      unchanged and compares the bytes. In CI with small made-up maps; locally with real
+      ones from an unencrypted GRF:
+      `BROWEDIT_TEST_GRF=/path/to/data.grf BROWEDIT_TEST_MAPS="prontera payon" ctest --test-dir build`.
+      Twelve maps came out identical, except the leftover bytes after each texture name
+      in `.gnd` files, which Gravity's tools leave and BrowEdit writes as zeros.
+- [ ] Saving `.rsw`: its loader needs a `Map` and the editor, not tested yet.
 - [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
       CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper

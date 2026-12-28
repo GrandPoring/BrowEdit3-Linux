@@ -180,10 +180,17 @@ if(NOT WIN32)
 	target_link_libraries(browedit_settings INTERFACE browedit_platform)
 endif()
 
+# The editor's code, compiled once for the executable and the tests (they test loading
+# and saving maps with it): everything but main.cpp (docs/adr/0017-editor-library.md).
+# An object library, so every file is linked in, as in the executable before.
+list(REMOVE_ITEM editor_sources browedit/main.cpp)
+add_library(browedit_editor OBJECT ${editor_sources})
+target_link_libraries(browedit_editor PUBLIC browedit_settings)
+
 # The editor itself. The executable lands in the build folder; BrowEdit 3 still expects to
 # run from a folder that holds its data/ (docs/LinuxPort.md, Phase 4).
-add_executable(browedit3 ${editor_sources})
-target_link_libraries(browedit3 PRIVATE browedit_settings)
+add_executable(browedit3 browedit/main.cpp)
+target_link_libraries(browedit3 PRIVATE browedit_editor)
 
 # --- Tests ----------------------------------------------------------------------
 
@@ -193,9 +200,11 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_main.cpp
 		tests/test_libraries.cpp
 		tests/test_util.cpp
-		tests/test_sources.cpp)
+		tests/test_sources.cpp
+		tests/test_mapfiles.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
-	target_link_libraries(browedit_tests PRIVATE browedit_settings)
+	# The editor's code, for the map loading and saving tests (docs/adr/0017-editor-library.md).
+	target_link_libraries(browedit_tests PRIVATE browedit_editor)
 	if(NOT WIN32)
 		# Tests the Linux side of the platform layer (fork, pipes, dlopen).
 		target_sources(browedit_tests PRIVATE tests/test_platform.cpp tests/test_paths.cpp)
