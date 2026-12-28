@@ -424,8 +424,12 @@ namespace gl
 				buf.write((char*)data, size);
 			}, &buf, w, h, 4, data, quality);
 		delete[] data;
-		len = (int)buf.str().size();
-		return (char*)buf.str().c_str();
+		// A copy the caller deletes, as saveToMemoryPng: buf.str() is a temporary.
+		std::string encoded = buf.str();
+		len = (int)encoded.size();
+		char* out = new char[encoded.size()];
+		memcpy(out, encoded.data(), encoded.size());
+		return out;
 	}
 
 	char* FBO::saveToMemoryRaw()
