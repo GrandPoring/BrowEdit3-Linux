@@ -228,9 +228,9 @@ Both do nothing on Windows. Tests: `tests/test_paths.cpp`.
       `data/` into FileIO and stops at `glfwInit` (no display).
 - [ ] Done when: BrowEdit opens maps and textures from a GRF and from a loose `data`
       folder, including Korean-named folders. **Needs a desktop** (manual checklist).
-- Known limit: a non-ASCII RO folder path on Linux (`/home/joão/ro`) goes through
-      the editor's Latin-1/UTF-8 conversions and may not be found. Plain-ASCII folders
-      are fine.
+- [x] A non-ASCII RO folder path on Linux (`/home/joão/ro`) was found, but showed
+      as `joÃ£o` in the configuration. Since 0.2 it shows as named
+      (`util::pathToUtf8`, ADR 0018).
 
 ### Phase 5: RagEffects (`phase/5-rageffects`)
 
@@ -308,10 +308,16 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
 - [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
       resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
       Multi-viewport is now off on Linux; panels stay inside the main window.
-- Same as on Windows, not port bugs: Korean object and texture names show as
-      Latin-1 garbage (the editor reads CP949 as Latin-1 everywhere; showing Hangul
-      would need a CP949 conversion and a Korean font); Korean names in the terminal
-      log; `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
+- [x] Korean object and texture names showed as Latin-1 garbage, on Windows too. Since
+      0.2 they show as Korean, with a bundled Korean font, and the bytes written to maps
+      don't change ([ADR 0018](adr/0018-korean-text.md)). Checked by saving a map as a new
+      name unchanged: the `.gnd`, `.gat` and `.extra.json` came out identical, and the
+      `.rsw` too apart from its own file names and the quadtree.
+- [ ] The `.rsw` quadtree (bounding boxes, rebuilt on each save) can differ slightly
+      between two saves of the same map (by under 0.01): probably animated models'
+      boxes. Harmless for the game; worth a look.
+- Same as on Windows, not port bugs: Korean names in the terminal log (the bytes are
+      printed as they are); `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
       on Linux they're skipped, so maps open without their effect lists.
 - [x] Configuration window: the GRF list's Up and Down buttons were cut off in a narrow
