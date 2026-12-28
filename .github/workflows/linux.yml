@@ -20,8 +20,12 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev
 
+    # The runner also has GCC 14, whose standard library clang 18 picks by default and
+    # crashes on (MapView.cpp). Use GCC 13's, Ubuntu 24.04's default.
     - name: Configure
-      run: cmake -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+      run: >
+        cmake -B build -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+        -DCMAKE_CXX_FLAGS=--gcc-install-dir=/usr/lib/gcc/x86_64-linux-gnu/13
 
     - name: Build
       run: cmake --build build -j "$(nproc)"
