@@ -180,10 +180,17 @@ if(NOT WIN32)
 	target_link_libraries(browedit_settings INTERFACE browedit_platform)
 endif()
 
+# The editor's code, compiled once for the executable and the tests (they test loading
+# and saving maps with it): everything but main.cpp (docs/adr/0017-editor-library.md).
+# An object library, so every file is linked in, as in the executable before.
+list(REMOVE_ITEM editor_sources browedit/main.cpp)
+add_library(browedit_editor OBJECT ${editor_sources})
+target_link_libraries(browedit_editor PUBLIC browedit_settings)
+
 # The editor itself. The executable lands in the build folder; BrowEdit 3 still expects to
 # run from a folder that holds its data/ (docs/LinuxPort.md, Phase 4).
-add_executable(browedit3 ${editor_sources})
-target_link_libraries(browedit3 PRIVATE browedit_settings)
+add_executable(browedit3 browedit/main.cpp)
+target_link_libraries(browedit3 PRIVATE browedit_editor)
 
 # --- Tests ----------------------------------------------------------------------
 

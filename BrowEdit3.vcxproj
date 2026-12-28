@@ -38,6 +38,7 @@
     <ClCompile Include="browedit\actions\WaterHeightChangeAction.cpp" />
     <ClCompile Include="browedit\actions\WaterSplitChangeAction.cpp" />
     <ClCompile Include="browedit\BrowEdit.cpp" />
+    <ClCompile Include="browedit\main.cpp" />
     <ClCompile Include="browedit\BrowEdit.glfw.cpp" />
     <ClCompile Include="browedit\BrowEdit.imgui.cpp" />
     <ClCompile Include="browedit\BVH.cpp" />

@@ -184,6 +184,9 @@
     <ClCompile Include="browedit\BrowEdit.cpp">
       <Filter>browedit</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\main.cpp">
+      <Filter>browedit</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\BrowEdit.glfw.cpp">
       <Filter>browedit</Filter>
     </ClCompile>
