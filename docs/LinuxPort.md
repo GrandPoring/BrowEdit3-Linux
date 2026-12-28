@@ -252,9 +252,14 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 
 ### Phase 7: packaging and CI (`phase/7-ci`)
 
-- [ ] A Linux job in GitHub Actions: build with CMake on Ubuntu.
-- [ ] A release artifact: a tarball, and later an AppImage or Flatpak.
-- [ ] Short Linux build instructions in `docs/Readme.md`.
+- [x] `.github/workflows/linux.yml`: on `dev` and `phase/**`, builds with clang on
+      Ubuntu 24.04, runs the tests and uploads `browedit3-linux-x86_64.tar.gz` (the
+      executable and `data/`) as a build artifact. Checked in a clean `ubuntu:24.04`
+      container; not yet run on GitHub.
+- [x] Linux build instructions in `docs/Readme.md`.
+- [ ] Releases: attach the tarball to releases, later an AppImage or Flatpak. With a
+      system-wide install, `config.json` and `imgui.ini` need a home of their own
+      (`~/.config/browedit3/`); that's an ADR to write then (ADR 0014).
 
 ### Keeping up with upstream (ongoing)
 
