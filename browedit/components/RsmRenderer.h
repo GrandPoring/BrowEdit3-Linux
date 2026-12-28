@@ -58,11 +58,11 @@ public:
 
 	std::vector<RenderInfo> renderInfo; //TODO: not happy about this one
 
-	Rsm* rsm;
-	RswModel* rswModel;
-	RswObject* rswObject;
-	Gnd* gnd;
-	Rsw* rsw;
+	Rsm* rsm = nullptr;
+	RswModel* rswModel = nullptr;
+	RswObject* rswObject = nullptr;
+	Gnd* gnd = nullptr;
+	Rsw* rsw = nullptr;
 
 	float time = -1;
 	int phase = 0;

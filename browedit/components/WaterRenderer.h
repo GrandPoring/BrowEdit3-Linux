@@ -42,7 +42,7 @@ public:
 		}
 	};
 
-	Rsw* rsw;
+	Rsw* rsw = nullptr;
 	Gnd* gnd;
 	gl::VBO<VertexP3T2>* vbo = nullptr;
 	std::vector<VboIndex> vertIndices;

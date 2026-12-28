@@ -59,10 +59,10 @@ public:
 		virtual void postFrame(NodeRenderContext& context) override;
 	};
 
-	Str* str;
-	StrEffect* strEffect;
-	RswObject* rswObject;
-	Gnd* gnd;
+	Str* str = nullptr;
+	StrEffect* strEffect = nullptr;
+	RswObject* rswObject = nullptr;
+	Gnd* gnd = nullptr;
 
 	int phase = 0;
 	bool dirty = true;

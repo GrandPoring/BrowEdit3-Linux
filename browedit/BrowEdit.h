@@ -256,10 +256,10 @@ public:
 	bool heightDoodle = false;
 
 	struct {
-		ObjectPickerAll* objectPickerAll;
-		ObjectPickerStr* objectPickerStr;
-		ObjectPickerLub* objectPickerLub;
-		ObjectPickerRswEffect* objectPickerRswEffect;
+		ObjectPickerAll* objectPickerAll = nullptr;
+		ObjectPickerStr* objectPickerStr = nullptr;
+		ObjectPickerLub* objectPickerLub = nullptr;
+		ObjectPickerRswEffect* objectPickerRswEffect = nullptr;
 	} pickers;
 
 	std::map<std::string, std::vector<std::string>> tagList; // tag -> [ file ], utf8
@@ -278,7 +278,7 @@ public:
 		uint64_t gpuSharedFree;
 		uint64_t gpuSharedUsed;
 	} memoryLimits;
-	GLFWwindow* window;
+	GLFWwindow* window = nullptr;
 	GLFWcursor* dropperCursor;
 	GLFWcursor* cursor;
 	double scrollDelta = 0;

@@ -46,7 +46,7 @@ public:
 		Layer(Str* str, std::istream* strFile);
 		~Layer();
 
-		Str* str;
+		Str* str = nullptr;
 		std::vector<Frame> frames;
 		std::vector<std::string> textures;
 	};

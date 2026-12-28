@@ -75,7 +75,7 @@ public:
 private:
 	RswObject* rswObject;
 	RagEffects* ragEffects;
-	RswEffectShader* shader;
+	RswEffectShader* shader = nullptr;
 	std::vector<gl::TexturePoT*> textures;
 	std::vector<gl::TexturePoT*> textures_noMgr;
 	std::vector<RswEffect*> rswEffects;

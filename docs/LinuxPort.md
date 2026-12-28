@@ -261,6 +261,11 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       `while (!eof())` never ends on a failed stream. Now an unreadable GRF entry is
       logged and skipped (the next GRF's copy is used), and the loader stops on errors.
       Windows had the same hang. SpringRO maps need unencrypted files from its team.
+- [x] Crash drawing the ground: `GndRenderer`'s `gnd` and `rsw` pointers were never
+      initialized, and `render()` treats null as "not looked up yet". MSVC's heap
+      often starts zeroed; Linux's doesn't. 32 such null-tested pointer members now
+      default to `nullptr`. Builds default to `RelWithDebInfo`, so crash backtraces
+      resolve to lines with `addr2line -f -C -e build/browedit3 <offset>`.
 - [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
       on Linux they're skipped, so maps open without their effect lists.
 - [ ] Configuration window: the GRF list's Up and Down buttons do nothing.

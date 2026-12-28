@@ -38,7 +38,7 @@ public:
 		gl::VBO<VertexP3T2N3> vbo;
 		int x, y;
 		GatRenderer* renderer;
-		Gat* gat;
+		Gat* gat = nullptr;
 
 		Chunk(int x, int y, Gat* gnd, GatRenderer* renderer);
 		~Chunk();
@@ -50,7 +50,7 @@ public:
 	float opacity = 0.5f;
 	std::vector<std::vector<Chunk*> > chunks; //TODO: remove pointer?
 	bool allDirty = true;
-	Gat* gat;
+	Gat* gat = nullptr;
 
 	void setChunkDirty(int x, int y);
 	void setChunksDirty();

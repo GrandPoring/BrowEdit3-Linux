@@ -132,7 +132,7 @@ public:
 			data = nullptr;
 		}
 		unsigned char* data;
-		Gnd* gnd;
+		Gnd* gnd = nullptr;
 		void expandBorders();
 		const unsigned int hash() const;
 		bool operator == (const Lightmap& other) const;

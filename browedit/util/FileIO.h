@@ -26,7 +26,7 @@ namespace util
 		private:
 			std::string grfFile;
 			std::string grfFileName;
-			Grf* grf;
+			Grf* grf = nullptr;
 			std::map<std::string, int> lookup;
 		public:
 			GrfSource(const std::string& grfFile);

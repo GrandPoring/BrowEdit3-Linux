@@ -56,7 +56,7 @@ public:
 		std::vector<VboIndex> vertIndices;
 		int x, y;
 		GndRenderer* renderer;
-		Gnd* gnd;
+		Gnd* gnd = nullptr;
 
 		Chunk(int x, int y, Gnd* gnd, GndRenderer* renderer);
 		~Chunk();
@@ -68,8 +68,8 @@ public:
 	std::vector<gl::Texture*> textures;
 	std::vector<std::vector<Chunk*> > chunks; //TODO: remove pointer?
 	bool allDirty = true;
-	Gnd* gnd;
-	Rsw* rsw; //for lighting
+	Gnd* gnd = nullptr;
+	Rsw* rsw = nullptr; //for lighting
 
 	gl::Texture* gndShadow = nullptr;
 

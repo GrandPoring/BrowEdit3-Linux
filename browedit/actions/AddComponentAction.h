@@ -7,7 +7,7 @@ class Component;
 
 class AddComponentAction : public Action
 {
-	Node* node;
+	Node* node = nullptr;
 	Component* newComponent;
 public:
 	AddComponentAction(Node* node, Component* newComponent);

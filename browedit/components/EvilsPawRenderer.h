@@ -53,7 +53,7 @@ private:
 	float layerIndex = 0.0f;
 
 public:
-	Gnd* gnd;
+	Gnd* gnd = nullptr;
 	class EvilsPawRenderContext : public Renderer::RenderContext, public util::Singleton<EvilsPawRenderContext>
 	{
 	public:
