@@ -50,7 +50,10 @@ See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
 
 ## Building on Linux (so far)
 
-On Ubuntu 24.04:
+In a container, with only Docker on the host: see
+[.devcontainer/README.md](../.devcontainer/README.md) ([ADR 0015](adr/0015-dev-container.md)).
+
+On the host, on Ubuntu 24.04:
 
 ```sh
 sudo apt install build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev

@@ -1,0 +1,20 @@
+// BrowEdit3 dev container, rendering on the NVIDIA GPU (PRIME offload). Needs the
+// NVIDIA container toolkit on the host. See .devcontainer/README.md.
+{
+	"name": "BrowEdit3 (NVIDIA)",
+	"dockerComposeFile": [ "../compose.yaml", "../compose.nvidia.yaml" ],
+	"service": "browedit",
+	"workspaceFolder": "/workspaces/BrowEdit3-Linux",
+	"initializeCommand": ".devcontainer/setup-host.sh",
+	"remoteUser": "ubuntu",
+	"shutdownAction": "stopCompose",
+	"customizations": {
+		"vscode": {
+			"extensions": [ "ms-vscode.cpptools", "ms-vscode.cmake-tools" ],
+			"settings": {
+				"cmake.buildDirectory": "${workspaceFolder}/build-container",
+				"cmake.configureSettings": { "CMAKE_C_COMPILER": "clang", "CMAKE_CXX_COMPILER": "clang++" }
+			}
+		}
+	}
+}
