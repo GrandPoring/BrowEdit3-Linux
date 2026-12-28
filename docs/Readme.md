@@ -14,8 +14,8 @@ CC=clang CXX=clang++ cmake -B build
 cmake --build build -j
 ```
 
-Run `build/browedit3` from a folder that has BrowEdit's `data` folder in it (a copy or
-a link). Effect previews (RagEffects) are only available on Windows.
+Run `build/browedit3` from a folder that has BrowEdit's `data` and `docs` folders in it
+(copies or links; `docs` holds the help pages). Effect previews (RagEffects) are only available on Windows.
 
 ## General Controls
 Browedit3 is based on different panels that can be docked. When you drag the top part of a window, you'll get some little help icons on where to dock this window. It is also possible to drag windows out of the main window, so you can use multiple computer screens. A lot of boxes where you can enter numbers can be dragged to change the value with your mouse. On those textboxes, doubleclick or ctrl+click to manually type values

@@ -64,7 +64,7 @@ writes `config.json` and `imgui.ini` there, so rather than the repository root (
 `imgui.ini` is tracked) use a folder of its own:
 
 ```sh
-mkdir -p ~/browedit3 && ln -sfn "$PWD/data" ~/browedit3/data
+mkdir -p ~/browedit3 && ln -sfn "$PWD/data" ~/browedit3/data && ln -sfn "$PWD/docs" ~/browedit3/docs
 cd ~/browedit3 && /path/to/BrowEdit3-Linux/build/browedit3
 ```
 
@@ -287,7 +287,7 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
 
 - [x] `.github/workflows/linux.yml`: on `dev` and `phase/**`, builds with clang on
       Ubuntu 24.04, runs the tests and uploads `browedit3-linux-x86_64.tar.gz` (the
-      executable and `data/`) as a build artifact. Checked in a clean `ubuntu:24.04`
+      executable, `data/` and `docs/`) as a build artifact. Checked in a clean `ubuntu:24.04`
       container; not yet run on GitHub.
 - [x] Linux build instructions in `docs/Readme.md`.
 - [ ] Releases: attach the tarball to releases, later an AppImage or Flatpak. With a

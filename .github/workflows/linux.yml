@@ -33,7 +33,7 @@ jobs:
       run: |
         mkdir -p package/browedit3
         cp build/browedit3 package/browedit3/
-        cp -r data package/browedit3/
+        cp -r data docs package/browedit3/
         tar -C package -czf browedit3-linux-x86_64.tar.gz browedit3
 
     - uses: actions/upload-artifact@v4
