@@ -287,6 +287,10 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       error untouched for cached files. The error now starts as success.
 - [x] Saving: `test01.rsw/.gnd/.gat`, `.extra.json` and the effect `.lub` landed in the
       RO folder's existing `data/` folders.
+- [x] A light with a negative color channel (typed into the R/G/B fields, which ImGui
+      doesn't clamp) turned the lightmap pink: negative values wrapped around in the
+      color bytes. Both lightmappers now clamp to 0-255, and the color fields to 0-1.
+      Upstream bug.
 - [x] GPU lightmapper (NVIDIA) crashed gathering model triangles: a face with no
       valid texture has `texId = -1`, which was used as an index (`textures[-1]`).
       Now such faces, and textures that didn't load, keep -1 ("no texture"). An

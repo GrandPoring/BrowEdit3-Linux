@@ -35,3 +35,13 @@ TEST_CASE("util::parentPath and util::fileName split the editor's paths on every
 	CHECK(util::parentPath("") == "");
 	CHECK(util::fileName("") == "");
 }
+
+TEST_CASE("util::colorToByte keeps lightmap colors in 0-255")
+{
+	CHECK(util::colorToByte(0.0f) == 0);
+	CHECK(util::colorToByte(1.0f) == 255);
+	CHECK(util::colorToByte(0.5f) == 127);
+	CHECK(util::colorToByte(2.0f) == 255);
+	// A negative channel used to wrap around in the unsigned byte (a pink map).
+	CHECK(util::colorToByte(-5.0f) == 0);
+}

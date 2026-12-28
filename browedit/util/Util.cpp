@@ -1077,6 +1077,9 @@ namespace util
 		std::vector<const char*> formats;
 		bool differentValues = !std::all_of(data.begin(), data.end(), [&](T* o) { return (*getProp(o)) == (*getProp(data.front())); });
 		bool ret = ImGui::ColorEdit3(label,glm::value_ptr(*f));
+		// ImGui doesn't clamp a value typed into the R/G/B fields.
+		if (ret)
+			*f = glm::clamp(*f, 0.0f, 1.0f);
 		if (ImGui::IsItemActivated())
 		{
 			startValues.clear();

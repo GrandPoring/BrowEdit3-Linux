@@ -648,9 +648,9 @@ void LightmapperGpu::applyLightmapResult()
 				auto color = result.color / count;
 
 				data[xx + gnd->lightmapWidth * yy] = (unsigned char)(color.a * 255.0f);
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 0] = glm::min(255, (int)(color.r * 255));
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 1] = glm::min(255, (int)(color.g * 255));
-				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 2] = glm::min(255, (int)(color.b * 255));
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 0] = util::colorToByte(color.r);
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 1] = util::colorToByte(color.g);
+				data[stride + 3 * (xx + gnd->lightmapWidth * yy) + 2] = util::colorToByte(color.b);
 			}
 		}
 	});
