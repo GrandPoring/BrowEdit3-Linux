@@ -69,7 +69,7 @@ The editor itself doesn't build yet; that's Phases 2 and 3.
 - [x] The Linux setup the port targets ([ADR 0009](adr/0009-linux-toolchain.md)).
 - [ ] Add the `upstream` remote (before the first upstream sync).
 
-### Phase 1: a CMake build (`phase/1-cmake`)
+### Phase 1: a CMake build (`phase/1-cmake`, done)
 
 - [x] `CMakeLists.txt` at the root, reading its source list from `BrowEdit3.vcxproj`
       ([ADR 0006](adr/0006-cmake-reads-the-visual-studio-project.md)), with Windows-only
@@ -84,8 +84,10 @@ The editor itself doesn't build yet; that's Phases 2 and 3.
       rules set from CMake.
 - [x] Same defines as the Visual Studio project, minus the Windows ones.
 - [x] C++20; warnings on for our code, off for bundled libraries.
-- [x] The `.vcxproj` is untouched. **Still to check:** the GitHub Actions Windows build,
-      after a push.
+- [x] The `.vcxproj` is untouched, and the GitHub Actions Windows build passes (run #3).
+      The workflow needed three fixes to run on the fork: it now runs on `dev` and
+      `phase/**` (and by hand), its version step works with one-digit run numbers, and
+      only upstream's `master` publishes releases.
 - [x] Tests pass with clang 18 and GCC 13: zlib round trip, reading files from a tiny
       GRF (`tests/data/tiny.grf`), decoding a BMP from it, an LZMA stream, a Lua chunk,
       a glTF document, and an imgui frame without a window.
