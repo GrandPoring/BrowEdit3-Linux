@@ -2,9 +2,13 @@ name: BrowEdit3
 
 on:
   push:
-    branches: [ master ]
+    # The Linux port checks the Windows build on dev and the phase branches too
+    # (docs/adr/0002-independent-fork.md).
+    branches: [ master, dev, 'phase/**' ]
   pull_request:
     branches: [ master ]
+  # Run it by hand from the Actions tab.
+  workflow_dispatch:
 
 env:
   # Path to the solution file relative to the root of the project.
@@ -28,7 +32,8 @@ jobs:
     - name: Fix version
       shell: cmd
       run: |
-        echo #define VERSION ${{ github.run_number }}>Version.h
+        rem Parentheses keep a one-digit run number from being read as a redirect (1>).
+        (echo #define VERSION ${{ github.run_number }})>Version.h
         echo.>>Version.h
         type Version.h
 
@@ -67,6 +72,9 @@ jobs:
 
 
     - name: Release
+      # Only upstream's master publishes releases. The port's dev and phase branches
+      # just build and keep the artifact above.
+      if: github.repository == 'Borf/BrowEdit3' && github.ref == 'refs/heads/master'
       uses: ncipollo/release-action@v1
       with:
         artifacts: "BrowEdit3_${{ github.run_number }}.zip,BrowEdit3.pdb"

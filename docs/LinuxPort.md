@@ -48,6 +48,19 @@ See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
 - `phase/<n>-<name>`: one branch per phase below, from `dev`, merged into `dev` with
   `--no-ff` when its "done when" is met.
 
+## Building on Linux (so far)
+
+On Ubuntu 24.04:
+
+```sh
+sudo apt install build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev
+cmake -B build
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+The editor itself doesn't build yet; that's Phases 2 and 3.
+
 ## Phases
 
 ### Phase 0: preparation (done)
@@ -56,20 +69,30 @@ See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
 - [x] The Linux setup the port targets ([ADR 0009](adr/0009-linux-toolchain.md)).
 - [ ] Add the `upstream` remote (before the first upstream sync).
 
-### Phase 1: a CMake build (`phase/1-cmake`)
+### Phase 1: a CMake build (`phase/1-cmake`, done)
 
-- [ ] `CMakeLists.txt` at the root, reading its source list from `BrowEdit3.vcxproj`
+- [x] `CMakeLists.txt` at the root, reading its source list from `BrowEdit3.vcxproj`
       ([ADR 0006](adr/0006-cmake-reads-the-visual-studio-project.md)), with Windows-only
-      files excluded. `Patcher/` isn't part of it.
-- [ ] doctest bundled in `lib/doctest/`, a `browedit_tests` executable, and CTest.
-- [ ] Bundled libraries built as static targets (lua, zlib, lzma, grflib, imgui,
-      imGuIZMO, glad, tinygltf).
-- [ ] GLFW from the system (`find_package(glfw3)`) on Linux; FetchContent as a
-      fallback.
-- [ ] Same defines as the Visual Studio project, minus the Windows ones
-      (`GRF_STATIC`, `NOMINMAX` only on Windows).
-- [ ] C++20, warnings on, `-Werror` off for now.
-- [ ] Keep the `.vcxproj` working.
+      files excluded (`lib/glad/src/wgl.c`). `Patcher/` isn't part of it.
+- [x] doctest bundled in `lib/doctest/`, a `browedit_tests` executable, and CTest.
+- [x] Bundled libraries built as static targets (lua, lzma, grflib, imgui and its
+      backends, imGuIZMO, glad, stb, tinygltf).
+- [x] GLFW and zlib from the system on Linux
+      ([ADR 0010](adr/0010-system-zlib-on-linux.md): the bundled zlib calls Windows-only
+      functions).
+- [x] grflib built without edits: `__int64`, `_fseeki64`/`_ftelli64` and GNU89 inline
+      rules set from CMake.
+- [x] Same defines as the Visual Studio project, minus the Windows ones.
+- [x] C++20; warnings on for our code, off for bundled libraries.
+- [x] The `.vcxproj` is untouched, and the GitHub Actions Windows build passes (run #3).
+      The workflow needed three fixes to run on the fork: it now runs on `dev` and
+      `phase/**` (and by hand), its version step works with one-digit run numbers, and
+      only upstream's `master` publishes releases.
+- [x] Tests pass with clang 18 and GCC 13: zlib round trip, reading files from a tiny
+      GRF (`tests/data/tiny.grf`), decoding a BMP from it, an LZMA stream, a Lua chunk,
+      a glTF document, and an imgui frame without a window.
+- [x] The editor target (`cmake --build build -t browedit3`, not built by default yet)
+      reaches the Phase 2 compile errors.
 
 Done when: `cmake -B build && cmake --build build` builds every bundled library and the
 test executable on Linux, tests show each library works (one small use each, for
