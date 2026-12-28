@@ -1,0 +1,202 @@
+# Linux port plan
+
+Goal: build and run BrowEdit 3 natively on Linux (no Wine), while keeping the Windows
+build working. We assume the upstream maintainer
+([Borf/BrowEdit3](https://github.com/Borf/BrowEdit3)) can't be reached, so this is an
+independent fork ([ADR 0002](adr/0002-independent-fork.md)).
+
+Decisions are recorded in [`adr/`](adr/README.md).
+
+## Starting point
+
+Surveyed on 2026-12-27 at upstream commit `1c9f1ed`.
+
+- The core is already portable: GLFW, OpenGL (glad), ImGui, glm, Lua/sol2, zlib,
+  lzma, grflib, tinygltf, stb, json. All of them are bundled as source except GLFW,
+  which is bundled only as Windows `.lib`/`.dll` files.
+- About 115 source files and ~40,000 lines in `browedit/`. About 20 of the files
+  call Windows APIs; about 13 more include `Windows.h` without using it.
+- A clang syntax check on Linux fails in 100 of 116 files at first. With four
+  mechanical fixes, 83 still fail, with ~130 distinct errors, many of them knock-on
+  errors from a few missing headers.
+- `data/RagEffects.dll` (map effect previews) is a closed, prebuilt Windows DLL with
+  no source in the repo.
+- Three files in `browedit/` aren't in the Visual Studio project and don't compile
+  (`util/MapSkyDataParser.cpp`, `actions/WaterZoneSelectAction.cpp`,
+  `windows/ObjectSelectWindow.Objects.cpp`): dead code, not part of the port.
+
+## Principles
+
+1. **The Windows build must keep working** after every step
+   ([ADR 0002](adr/0002-independent-fork.md)). Check it in the GitHub Actions Windows
+   build (`.github/workflows/msbuild.yml`).
+2. **Test-driven, and only what a test asks for** ([ADR 0003](adr/0003-test-driven-development.md)):
+   red, green, refactor, then stop. Tests use doctest and CTest
+   ([ADR 0004](adr/0004-doctest-and-ctest.md)).
+3. **Small, isolated changes**, so upstream updates merge with few conflicts.
+4. **One platform layer, few `#ifdef`s** ([ADR 0007](adr/0007-platform-layer.md)).
+5. **Prefer small cross-platform libraries** to two hand-written versions (file
+   dialogs, audio), each choice with its own ADR.
+
+## Branches
+
+See [ADR 0005](adr/0005-phase-branches-merged-into-dev.md).
+
+- `master`: mirrors upstream. Add the remote once:
+  `git remote add upstream https://github.com/Borf/BrowEdit3.git`
+- `dev`: the port so far. Only finished phases and upstream syncs are merged into it.
+- `phase/<n>-<name>`: one branch per phase below, from `dev`, merged into `dev` with
+  `--no-ff` when its "done when" is met.
+
+## Phases
+
+### Phase 0: preparation (done)
+
+- [x] Decisions recorded as ADRs (`docs/adr/`).
+- [x] The Linux setup the port targets ([ADR 0009](adr/0009-linux-toolchain.md)).
+- [ ] Add the `upstream` remote (before the first upstream sync).
+
+### Phase 1: a CMake build (`phase/1-cmake`)
+
+- [ ] `CMakeLists.txt` at the root, reading its source list from `BrowEdit3.vcxproj`
+      ([ADR 0006](adr/0006-cmake-reads-the-visual-studio-project.md)), with Windows-only
+      files excluded. `Patcher/` isn't part of it.
+- [ ] doctest bundled in `lib/doctest/`, a `browedit_tests` executable, and CTest.
+- [ ] Bundled libraries built as static targets (lua, zlib, lzma, grflib, imgui,
+      imGuIZMO, glad, tinygltf).
+- [ ] GLFW from the system (`find_package(glfw3)`) on Linux; FetchContent as a
+      fallback.
+- [ ] Same defines as the Visual Studio project, minus the Windows ones
+      (`GRF_STATIC`, `NOMINMAX` only on Windows).
+- [ ] C++20, warnings on, `-Werror` off for now.
+- [ ] Keep the `.vcxproj` working.
+
+Done when: `cmake -B build && cmake --build build` builds every bundled library and the
+test executable on Linux, tests show each library works (one small use each, for
+example a zlib round trip and reading a tiny GRF), and the editor target reaches the
+compile errors of Phase 2.
+
+### Phase 2: standard C++ fixes (`phase/2-compile-fixes`)
+
+Changes that are correct on every compiler, with no `#ifdef`s:
+
+- [ ] `util/Util.h`: user-defined literals take `unsigned long long`, not `uint64_t`
+      (blocks 63 files on Linux).
+- [ ] Includes with forward slashes and the real case of the file
+      (`<browedit\math\AABB.h>`, `<glfw/glfw3.h>` → `<GLFW/glfw3.h>`,
+      `browedit/Components/...` → `browedit/components/...`).
+- [ ] Missing standard headers (`<list>`, `<thread>`, `<cstring>`, ...) that MSVC
+      includes indirectly.
+- [ ] `std::exception("text")` → `std::runtime_error("text")`.
+- [ ] Template specializations with `template<>`; other code clang rejects
+      (`Rsw.cpp`, `Util.cpp`'s `DataTypeGetInfo`, `WaterEditWindow.cpp`'s
+      `DragIntMulti`, `WaterHeightChangeAction.h`).
+- [ ] `sprintf_s`, `strcpy_s` → `snprintf`, `std::string`; `_stricmp` → a small
+      `util::iequals`.
+- [ ] `__int64` in `lib/grflib/grftypes.h` → `int64_t`.
+- [ ] The GL debug callback's signature (`const void*` user parameter).
+- [ ] Remove `#include <Windows.h>` where nothing from it is used (~13 files).
+
+Done when: every file not listed in Phase 3 compiles on Linux and still on Windows.
+
+### Phase 3: the platform layer (`phase/3-platform`)
+
+A `browedit/platform/` module with Windows and Linux implementations:
+
+| Feature | Today (file) | Linux |
+|---|---|---|
+| Open, save and folder dialogs | `GetOpenFileName`, `GetSaveFileName`, `SHBrowseForFolder` (`util/Util.cpp`) | A cross-platform library (nativefiledialog-extended or portable-file-dialogs) for both systems |
+| Run a program and read its output | `CreateProcess` with pipes (`windows/CinematicModeWindow.cpp`, `util/Util.cpp`) | `posix_spawn` with pipes |
+| Play a sound from memory | `PlaySound` (`components/Rsw.Sound.cpp`, `windows/ObjectPickerAll.h`, `windows/ObjectSelectWindow.Objects.cpp`) | miniaudio for both systems |
+| Open a file, folder or URL | `ShellExecute` (`Map.cpp`, `windows/HelpWindow.cpp`) | `xdg-open` |
+| Error message box | `MessageBox` (`Config.cpp`, `Map.cpp`) | The dialog library, or an ImGui popup |
+| Console colours and UTF-8 | `SetConsole*` (`util/Console.cpp`) | ANSI escape codes |
+| CPU and memory use | `GetProcessTimes`, `GetProcessMemoryInfo` (`windows/Toolbar.cpp`, `BrowEdit.glfw.cpp`) | `getrusage`, `/proc/self/statm` |
+| Window icon | `WM_SETICON` (`BrowEdit.glfw.cpp`) | `glfwSetWindowIcon` (works on both) |
+| Debugger check | `IsDebuggerPresent` (`util/Util.cpp`) | `/proc/self/status` `TracerPid` |
+| Sleep, working directory | `Sleep`, `_getcwd`, `_chdir` | `std::this_thread::sleep_for`, `std::filesystem` |
+| Crash reports | BugTrap (`BrowEdit.cpp`) | Windows only; on Linux a signal handler that writes a backtrace |
+| Fast-GPU hint | `NvOptimusEnablement` exports (`BrowEdit.cpp`) | Windows only; not needed on Linux |
+| Loading RagEffects | `LoadLibraryA`, `GetProcAddress` (`components/RagEffects.cpp`) | `dlopen`, `dlsym`, behind a small `platform::Library` |
+
+Done when: the whole project compiles and links on Linux, and Windows behaves as
+before.
+
+### Phase 4: files and paths (`phase/4-paths`)
+
+`util/FileIO.cpp` lowercases every path and uses backslashes. That's right for GRF
+lookups but not for loose files in the RO `data` folder on Linux.
+
+- [ ] Keep the internal form (lowercase, backslashes) for GRF lookups.
+- [ ] For files on disk: turn backslashes into `/` and find the real file name
+      ignoring case (cache each folder's listing so this stays fast).
+- [ ] Korean folder names: GRF paths are CP949 bytes; extracted folders on Linux
+      are usually UTF-8. Convert CP949 → UTF-8 when looking on disk.
+- [ ] `config.json`, `imgui.ini` and backups: keep the working directory on Windows;
+      use `~/.config/browedit3/` on Linux (or always next to the executable; decide in
+      an ADR).
+
+Done when: BrowEdit opens maps and textures from a GRF and from a loose `data`
+folder, including Korean-named folders.
+
+### Phase 5: RagEffects (`phase/5-rageffects`)
+
+See [ADR 0008](adr/0008-rageffects-optional.md).
+
+- [ ] Make it optional on every system: if the library doesn't load, effects show as
+      markers and the rest of the editor works. Check every function pointer before
+      use.
+- [ ] On Linux, look for `libRagEffects.so` next to the executable and in `data/`.
+- [ ] Until a Linux build exists, Linux has no effect previews.
+
+### Phase 6: run it and fix what breaks (`phase/6-testing`)
+
+- [ ] Start-up, configuration window, opening a map.
+- [ ] Every edit mode: object, texture, height, wall, gat, water, color, shadow,
+      cinematic.
+- [ ] Saving: compare saved `.gnd`, `.rsw` and `.gat` files byte by byte with the
+      Windows build's output for the same edits.
+- [ ] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
+- [ ] Model editor, sound preview, cinematic export.
+- [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
+      XWayland).
+
+### Phase 7: packaging and CI (`phase/7-ci`)
+
+- [ ] A Linux job in GitHub Actions: build with CMake on Ubuntu.
+- [ ] A release artifact: a tarball, and later an AppImage or Flatpak.
+- [ ] Short Linux build instructions in `docs/Readme.md`.
+
+### Keeping up with upstream (ongoing)
+
+Upstream can't be coordinated with, but its releases can still be merged in
+([ADR 0005](adr/0005-phase-branches-merged-into-dev.md)):
+
+- [ ] After each upstream release: update `master` from `upstream/master`, merge it into
+      a `sync/<date>` branch from `dev`, move any new Windows calls into the platform
+      layer, run the tests, merge into `dev`.
+
+## Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| RagEffects stays Windows-only | No effect previews on Linux | Make it optional (Phase 5) |
+| Upstream can't be reached | A fork we maintain alone | Keep changes small and isolated ([ADR 0002](adr/0002-independent-fork.md)) |
+| Upstream moves fast | Conflicts | Sync after each release; keep platform code in one place |
+| GPU driver differences | Rendering or lightmapper bugs | Test Mesa and NVIDIA early (Phase 6) |
+| File name case and encoding | Missing textures and models | Phase 4, tested with a real `data` folder |
+| The `.vcxproj` and CMake drift apart | A broken Windows build | Windows CI on every change |
+
+## Rough effort
+
+| Phase | Estimate |
+|---|---|
+| 1–2 (CMake, standard fixes) | 1–2 days |
+| 3 (platform layer) | 2–4 days |
+| 4–5 (paths, RagEffects optional) | 1–2 days |
+| 6 (testing and fixes) | 2–5 days, depending on what breaks |
+| 7 (CI, packaging) | 1 day |
+
+Test-first work adds a little time to each phase, and saves it in Phase 6.
+
+About 1–2 weeks to a usable native build.
