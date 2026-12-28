@@ -101,6 +101,11 @@ namespace util
 	void gameTextToOldForm(nlohmann::json& json);
 	void gameTextToNewForm(nlohmann::json& json);
 
+	// The editor's font from dataFolder (ending in a separator): segoeui.ttf, with Hangul
+	// merged in from fonts/NanumGothic-Regular.ttf when it's there. nullptr if the main
+	// font can't be loaded.
+	ImFont* addEditorFonts(ImFontAtlas* atlas, const std::string& dataFolder);
+
 	// Folder paths in the editor's form (docs/adr/0014-paths-on-linux.md) as text to show
 	// and store in the configuration, and back. On Windows, a byte per Latin-1 character as
 	// before; on Linux, the folder's name as it is on disk (UTF-8, or CP949 for Korean).

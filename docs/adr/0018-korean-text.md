@@ -38,7 +38,9 @@ The editor's font (`segoeui.ttf`) has no Hangul.
 - CP949 comes from the system: iconv on Linux, code page 949 on Windows, the one the
   game itself uses (`platform/Text.h`).
 - Folder paths (the RO folder, GRFs) aren't game names; they keep their own conversion.
-- The font gets Hangul glyphs merged in from a bundled Korean font.
+- The font gets Hangul glyphs merged in from **Nanum Gothic** (`data/fonts/`, SIL Open
+  Font License, bundled unchanged with its licence). ImGui's font loader reads TrueType
+  outlines only, which rules out the common Noto CJK fonts (CFF outlines).
 
 ## Consequences
 
@@ -48,3 +50,8 @@ The editor's font (`segoeui.ttf`) has no Hangul.
 - A name whose bytes happen to be valid CP949 but meant something else (Latin-1 text
   such as `é` followed by a letter) shows as Korean. Its bytes still don't change.
 - Names saved by older versions are read the old way, then shown as Korean.
+- Files older versions read too (`data/tags.json`, prefabs) are still written in the old
+  form, and read in either.
+- The font atlas holds all 11,172 Hangul syllables: 2048x4096 (32 MB as the RGBA texture
+  the OpenGL backend uploads, from about 1 MB), built in about 0.1 s at start-up. Hangul
+  is drawn without horizontal oversampling to keep it at that size.

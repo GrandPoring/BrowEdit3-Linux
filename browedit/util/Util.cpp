@@ -255,6 +255,30 @@ namespace util
 		convertJsonStrings(json, toNewForm);
 	}
 
+	ImFont* addEditorFonts(ImFontAtlas* atlas, const std::string& dataFolder)
+	{
+		const float size = 20.0f;
+		ImFont* font = atlas->AddFontFromFileTTF((dataFolder + "segoeui.ttf").c_str(), size);
+		if (font == nullptr)
+			return nullptr;
+		// Korean names (docs/adr/0018-korean-text.md). Nanum Gothic, SIL Open Font License
+		// (fonts/NanumGothic-OFL.txt).
+		const std::string korean = dataFolder + "fonts/NanumGothic-Regular.ttf";
+		if (std::ifstream(korean).good())
+		{
+			ImFontConfig merge;
+			merge.MergeMode = true;
+			// 11,172 syllables: drawn once each, not three times (the default, for smoother
+			// horizontal placement), the atlas is half the size (2048x4096).
+			merge.OversampleH = 1;
+			merge.PixelSnapH = true;
+			atlas->AddFontFromFileTTF(korean.c_str(), size, &merge, atlas->GetGlyphRangesKorean());
+		}
+		else
+			std::cerr << "No Korean font (" << korean << "): Korean names show as boxes" << std::endl;
+		return font;
+	}
+
 	std::string pathToUtf8(const std::string& path)
 	{
 #ifdef _WIN32

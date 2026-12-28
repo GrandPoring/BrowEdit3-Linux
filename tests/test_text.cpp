@@ -8,7 +8,9 @@
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
 
+#include <chrono>
 #include <cstdlib>
+#include <imgui.h>
 #include <random>
 #include <string>
 
@@ -170,4 +172,19 @@ TEST_CASE("JSON files keep game names in the old form, and are read in either")
 	CHECK(loaded == tags);
 	util::gameTextToNewForm(loaded);   // already new: unchanged
 	CHECK(loaded == tags);
+}
+
+TEST_CASE("the editor's font has Korean glyphs")
+{
+	ImGui::CreateContext();
+	auto start = std::chrono::steady_clock::now();
+	ImFont* font = util::addEditorFonts(ImGui::GetIO().Fonts, std::string(BROWEDIT_SOURCE_DIR) + "/data/");
+	REQUIRE(font != nullptr);
+	REQUIRE(ImGui::GetIO().Fonts->Build());
+	auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+	MESSAGE("font atlas " << ImGui::GetIO().Fonts->TexWidth << "x" << ImGui::GetIO().Fonts->TexHeight << ", built in " << ms << " ms");
+	CHECK(font->FindGlyphNoFallback('A') != nullptr);
+	CHECK(font->FindGlyphNoFallback(0xC720) != nullptr);   // 유, the first letter of 유저인터페이스
+	CHECK(font->FindGlyphNoFallback(0xD7A3) != nullptr);   // the last Hangul syllable
+	ImGui::DestroyContext();
 }
