@@ -1,6 +1,3 @@
-#ifdef _WIN32
-	#include <windows.h> // for warning
-#endif
 #include "Config.h"
 #include <filesystem>
 #include <fstream>
@@ -9,11 +6,9 @@
 #include <json.hpp>
 #include <browedit/BrowEdit.h>
 #include <browedit/util/FileIO.h>
-#define GLFW_EXPOSE_NATIVE_WIN32
-#include <glfw/glfw3.h>
-#include <glfw/glfw3native.h>
+#include <GLFW/glfw3.h>
 #include <glm/gtc/type_ptr.hpp>
-#include <ShlObj_core.h>
+#include <browedit/platform/Dialogs.h>
 #include <magic_enum.hpp>
 #include <browedit/HotkeyRegistry.h>
 
@@ -417,7 +412,7 @@ void Config::defaultHotkeys()
 	if (!in.is_open())
 	{
 		std::cout << "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing" << std::endl;
-		MessageBox(NULL, "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing", "Warning, improper use detected", MB_OK);
+		platform::showWarningMessage("Warning, improper use detected", "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing");
 		exit(0);
 	}
 	json j;

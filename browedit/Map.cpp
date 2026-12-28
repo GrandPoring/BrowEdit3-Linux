@@ -1,6 +1,6 @@
-#include <Windows.h>
-#include <shellapi.h>
 #include <browedit/Map.h>
+#include <browedit/platform/Dialogs.h>
+#include <browedit/platform/Process.h>
 #include <browedit/Node.h>
 #include <browedit/actions/Action.h>
 #include <browedit/actions/ObjectChangeAction.h>
@@ -821,13 +821,12 @@ void Map::exportMinimapWalkable(BrowEdit* browEdit)
 	if (ok)
 	{
 		std::cout << "Exported walkable minimap: " << outPath << std::endl;
-		std::string cmd = "/select,\"" + outPath + "\"";
-		ShellExecuteA(NULL, "open", "explorer.exe", cmd.c_str(), NULL, SW_SHOWNORMAL);
+		platform::showInFileManager(outPath);
 	}
 	else
 	{
 		std::cout << "ERROR: Failed to write " << outPath << std::endl;
-		MessageBoxA(NULL, ("Failed to write:\n" + outPath).c_str(), "Export Error", MB_OK | MB_ICONERROR);
+		platform::showErrorMessage("Export Error", "Failed to write:\n" + outPath);
 	}
 }
 

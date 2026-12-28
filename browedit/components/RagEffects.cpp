@@ -3,30 +3,33 @@
 #include <browedit/components/Gnd.h>
 #include <browedit/util/FileIO.h>
 
-#include <Windows.h>
 #include <iostream>
 #include <format>
 #include <json.hpp>
 
 RagEffects::RagEffects() {
-	_libModule = LoadLibraryA("RagEffects.dll");
+#ifdef _WIN32
+	const char* places[] = { "RagEffects.dll", "data\\RagEffects.dll" };
+#else
+	// dlopen only looks in the current folder when the name has a slash (docs/adr/0008).
+	const char* places[] = { "./libRagEffects.so", "data/libRagEffects.so" };
+#endif
+	for (const char* place : places)
+		if (_library.open(place))
+			break;
 
-	if (_libModule == nullptr) {
-		_libModule = LoadLibraryA("data\\RagEffects.dll");
-	}
-
-	if (_libModule == nullptr) {
-		std::cerr << "Failed to load RagEffects.dll. Error: " << GetLastError() << std::endl;
+	if (!_library.isOpen()) {
+		std::cerr << "Failed to load " << places[0] << ". Error: " << _library.error() << std::endl;
 		return;
 	}
 
-	GetObjectCount = reinterpret_cast<GetObjectCount_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetObjectCount"));
-	GetDefaultLifetime = reinterpret_cast<GetDefaultLifetime_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetDefaultLifetime"));
-	LaunchEffect = reinterpret_cast<LaunchEffect_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "LaunchEffect"));
-	SendCommand = reinterpret_cast<SendCommand_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "SendCommand"));
-	RegisterEngineCallbacks = reinterpret_cast<RegisterEngineCallbacks_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "RegisterEngineCallbacks"));
-	RegisterGameModeCallbacks = reinterpret_cast<RegisterGameModeCallbacks_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "RegisterGameModeCallbacks"));
-	GetResourceNames = reinterpret_cast<GetResourceNames_t>(GetProcAddress(static_cast<HMODULE>(_libModule), "GetResourceNames"));
+	GetObjectCount = reinterpret_cast<GetObjectCount_t>(_library.symbol("GetObjectCount"));
+	GetDefaultLifetime = reinterpret_cast<GetDefaultLifetime_t>(_library.symbol("GetDefaultLifetime"));
+	LaunchEffect = reinterpret_cast<LaunchEffect_t>(_library.symbol("LaunchEffect"));
+	SendCommand = reinterpret_cast<SendCommand_t>(_library.symbol("SendCommand"));
+	RegisterEngineCallbacks = reinterpret_cast<RegisterEngineCallbacks_t>(_library.symbol("RegisterEngineCallbacks"));
+	RegisterGameModeCallbacks = reinterpret_cast<RegisterGameModeCallbacks_t>(_library.symbol("RegisterGameModeCallbacks"));
+	GetResourceNames = reinterpret_cast<GetResourceNames_t>(_library.symbol("GetResourceNames"));
 
 	SendCommand(RagEffectsCommands::C_INIT, 0);
 
@@ -44,9 +47,7 @@ RagEffects::RagEffects() {
 }
 
 RagEffects::~RagEffects() {
-	if (_libModule) {
-		FreeLibrary(static_cast<HMODULE>(_libModule));
-	}
+	_library.close();
 }
 
 void RagEffects::OnFreeData(uint8_t* data) {

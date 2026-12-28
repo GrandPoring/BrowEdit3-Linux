@@ -6,6 +6,7 @@
 #include <unordered_set>
 
 #include "Component.h"
+#include <browedit/platform/Library.h>
 class Gat;
 class Gnd;
 
@@ -120,7 +121,7 @@ public:
 	RagEffects& operator=(const RagEffects&) = delete;
 
 	bool IsLoaded() const {
-		return _libModule != nullptr;
+		return _library.isOpen();
 	}
 
 	GetObjectCount_t GetObjectCount = nullptr;
@@ -150,6 +151,6 @@ private:
 	static inline std::unordered_map<int, EffectInfo> effectInfos;
 	static inline std::unordered_set<std::string> missingResources;
 
-	void* _libModule = nullptr;   // an HMODULE on Windows
+	platform::Library _library;
 	EngineCallbacks _engineCallbacks;
 };

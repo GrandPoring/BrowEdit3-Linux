@@ -11,6 +11,10 @@
 #include <imgui_internal.h>
 #include <misc/cpp/imgui_stdlib.h>
 #include <stb/stb_image_write.h>
+#include <browedit/platform/Process.h>
+#include <chrono>
+#include <iostream>
+#include <thread>
 
 float scale = 100;
 float rowHeight = 25;
@@ -110,56 +114,13 @@ void BrowEdit::showCinematicModeWindow()
 				path += videoFile;
 
 
-				HANDLE hPipeReadStdIn, hPipeWriteStdIn;
-				HANDLE hPipeReadStdOut, hPipeWriteStdOut;
-
-				SECURITY_ATTRIBUTES saAttr = { sizeof(SECURITY_ATTRIBUTES) };
-				saAttr.bInheritHandle = TRUE; // Pipe handles are inherited by child process.
-				saAttr.lpSecurityDescriptor = NULL;
-
-				if (!CreatePipe(&hPipeReadStdOut, &hPipeWriteStdOut, &saAttr, 0))
-				{
-					std::cout << "Error creating pipe" << std::endl;
-					break;
-				}
-
-				if (!CreatePipe(&hPipeReadStdIn, &hPipeWriteStdIn, &saAttr, 0))
-				{
-					std::cout << "Error creating pipe" << std::endl;
-					break;
-				}
-				SetHandleInformation(hPipeWriteStdIn, HANDLE_FLAG_INHERIT, 0);
-
-				STARTUPINFO si = { sizeof(STARTUPINFO) };
-				si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
-				si.hStdOutput = hPipeWriteStdOut;
-				si.hStdError = hPipeWriteStdOut;
-				si.hStdInput = hPipeReadStdIn;
-
-				PROCESS_INFORMATION pi = { 0 };
-
-				BOOL fSuccess = CreateProcess(NULL, (LPSTR)path.c_str(), NULL, NULL, TRUE, CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi);
-				if (!fSuccess)
+				platform::PipedProcess ffmpeg;
+				if (!ffmpeg.start(path, [](const char* data, size_t size) { std::cout << std::string(data, size); }))
 				{
 					std::cout << "Could not start ffmpeg" << std::endl;
-					CloseHandle(hPipeWriteStdIn);
-					CloseHandle(hPipeReadStdIn);
 					break;
 				}
-
-				std::thread t([&]()
-				{
-						while (true)
-						{
-							char buf[1024];
-							DWORD read;
-							auto success = ::ReadFile(hPipeReadStdOut, buf, 1024, &read, nullptr);
-							if (!success)
-								break;
-							std::cout << std::string(buf, read);
-						}
-				});
-				Sleep(100);
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
 				int totalFrames = (int)(fps * rsw->cinematicLength);
 
@@ -181,17 +142,10 @@ void BrowEdit::showCinematicModeWindow()
 					//char* frameData = mv.fbo->saveToMemoryPng(len);
 					char* frameData = mv.fbo->saveToMemoryRaw();
 					std::cout << len << " bytes" << std::endl;
-					DWORD dwWritten;
-					::WriteFile(hPipeWriteStdIn, frameData, len, &dwWritten, NULL);
+					ffmpeg.write(frameData, len);
 					delete[] frameData;
 				}
-				CloseHandle(hPipeWriteStdOut);
-				CloseHandle(hPipeReadStdOut);
-				CloseHandle(hPipeWriteStdIn);
-				CloseHandle(hPipeReadStdIn);
-				CloseHandle(pi.hProcess);
-				CloseHandle(pi.hThread);
-				t.join();
+				ffmpeg.finish();
 				break;
 			}
 			ImGui::CloseCurrentPopup();

@@ -180,32 +180,9 @@ if(NOT WIN32)
 	target_link_libraries(browedit_settings INTERFACE browedit_platform)
 endif()
 
-# Files that call Windows APIs. They move to the platform layer in Phase 3
-# (docs/LinuxPort.md, docs/adr/0007-platform-layer.md); remove each one from this list
-# as it's ported.
-set(PHASE3_PENDING
-	browedit/BrowEdit.cpp
-	browedit/BrowEdit.glfw.cpp
-	browedit/Config.cpp
-	browedit/Map.cpp
-	browedit/components/RagEffects.cpp
-	browedit/components/Rsw.Sound.cpp
-	browedit/util/Console.cpp
-	browedit/util/Util.cpp
-	browedit/windows/CinematicModeWindow.cpp
-	browedit/windows/HelpWindow.cpp
-	browedit/windows/Toolbar.cpp
-)
-set(core_sources ${editor_sources})
-list(REMOVE_ITEM core_sources ${PHASE3_PENDING})
-
-# Every editor file that isn't waiting for Phase 3 must compile: part of the default build.
-add_library(browedit_core OBJECT ${core_sources})
-target_link_libraries(browedit_core PRIVATE browedit_settings)
-
-# The editor itself. Not built by default until all of it compiles (Phase 3).
-# Build it on purpose with: cmake --build build -t browedit3
-add_executable(browedit3 EXCLUDE_FROM_ALL ${editor_sources})
+# The editor itself. The executable lands in the build folder; BrowEdit 3 still expects to
+# run from a folder that holds its data/ (docs/LinuxPort.md, Phase 4).
+add_executable(browedit3 ${editor_sources})
 target_link_libraries(browedit3 PRIVATE browedit_settings)
 
 # --- Tests ----------------------------------------------------------------------

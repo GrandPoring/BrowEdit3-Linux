@@ -1,8 +1,5 @@
-#ifdef _WIN32
-	#include <windows.h>
-	#include <mmsystem.h>
-#endif
 #include "Rsw.h"
+#include <browedit/platform/Sound.h>
 #include <browedit/BrowEdit.h>
 #include <browedit/Node.h>
 #include <browedit/util/FileIO.h>
@@ -119,7 +116,7 @@ void RswSound::play()
 		is->read(buffer, len);
 		delete is;
 
-		PlaySound(buffer, NULL, SND_MEMORY | SND_ASYNC);
+		platform::playSound(buffer, len);
 		delete[] buffer;
 	}
 	else

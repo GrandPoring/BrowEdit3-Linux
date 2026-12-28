@@ -1,4 +1,3 @@
-#include <Windows.h>
 #include <glad/gl.h>
 #include <browedit/Icons.h>
 #include <browedit/BrowEdit.h>
@@ -158,9 +157,9 @@ void BrowEdit::toolbar()
 
 	static char images[100];
 	if (util::ResourceManager<Image>::count() > 0)
-		sprintf_s(images, 100, "Images(%zu), ", util::ResourceManager<Image>::count());
+		snprintf(images, 100, "Images(%zu), ", util::ResourceManager<Image>::count());
 	else
-		sprintf_s(images, 100, "");
+		images[0] = '\0';
 
 	std::string stats = std::format("Load: Tex({}), Models({}), {}Mem({:.3g} {} / {:.3g} {}), GPU({:.3g} {} / {:.3g} {})",
 		util::ResourceManager<gl::Texture>::count(), util::ResourceManager<Rsm>::count(), images,
