@@ -287,6 +287,10 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       error untouched for cached files. The error now starts as success.
 - [x] Saving: `test01.rsw/.gnd/.gat`, `.extra.json` and the effect `.lub` landed in the
       RO folder's existing `data/` folders.
+- [x] GPU lightmapper (NVIDIA) crashed gathering model triangles: a face with no
+      valid texture has `texId = -1`, which was used as an index (`textures[-1]`).
+      Now such faces, and textures that didn't load, keep -1 ("no texture"). An
+      upstream bug; Windows reads out of bounds too.
 - [x] Panels torn off the main window (ImGui multi-viewport) couldn't be moved,
       resized or docked back: GLFW 3.3 on Linux leaves them to the window manager.
       Multi-viewport is now off on Linux; panels stay inside the main window.
