@@ -33,3 +33,27 @@ TEST_CASE("no line ends with a backslash followed by spaces")
 		MESSAGE(where);
 	CHECK(found.empty());
 }
+
+#include <regex>
+
+// grflib's grfsupport.h turns snprintf into _snprintf on Windows, which MSVC's /sdl
+// rejects as deprecated. Editor code formats with std::format instead.
+TEST_CASE("editor code doesn't call snprintf")
+{
+	const std::regex call(R"(\bsnprintf\s*\()");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(source_dir / "browedit"))
+	{
+		const auto ext = entry.path().extension();
+		if (ext != ".cpp" && ext != ".h")
+			continue;
+		std::ifstream file(entry.path(), std::ios::binary);
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+			if (std::regex_search(line.substr(0, line.find("//")), call))
+				found.push_back(std::filesystem::relative(entry.path(), source_dir).string() + ":" + std::to_string(number));
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}
