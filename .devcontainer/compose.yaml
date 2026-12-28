@@ -36,10 +36,8 @@ services:
       XAUTHORITY: /tmp/.Xauthority
       PULSE_SERVER: unix:/run/pulse/native
 
-    # No extra privileges: the user can't become root, and root's capabilities are
-    # dropped. ptrace (gdb) on the container's own processes still works.
-    cap_drop: [ ALL ]
-    security_opt: [ "no-new-privileges:true" ]
+    # Docker's default capabilities, so the user's passwordless sudo works. Root inside
+    # the container is still unprivileged on the host and sees only the mounts above.
 
 volumes:
   # config.json and imgui.ini of the BrowEdit started by `.devcontainer/browedit.sh run`.

@@ -13,19 +13,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libglfw3-dev zlib1g-dev libgl-dev \
         libgl1-mesa-dri libglx-mesa0 mesa-utils \
         zenity libpulse0 ffmpeg \
-        gdb less \
+        gdb less sudo \
     && rm -rf /var/lib/apt/lists/*
 
 ENV CC=clang CXX=clang++ LANG=C.UTF-8
 
 # The image's "ubuntu" user, given the host user's ids so files written to the
-# checkout and the RO folder belong to them.
+# checkout and the RO folder belong to them, with sudo and no password (to install
+# packages while working; it's root inside the container only).
 ARG USER_UID=1000
 ARG USER_GID=1000
 RUN if [ "$USER_GID" != "$(id -g ubuntu)" ]; then groupmod -g "$USER_GID" ubuntu; fi \
     && if [ "$USER_UID" != "$(id -u ubuntu)" ]; then usermod -u "$USER_UID" -g "$USER_GID" ubuntu; fi \
     && mkdir -p /home/ubuntu/browedit3 /ro \
-    && chown -R ubuntu:ubuntu /home/ubuntu /ro
+    && chown -R ubuntu:ubuntu /home/ubuntu /ro \
+    && echo "ubuntu ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/ubuntu \
+    && chmod 0440 /etc/sudoers.d/ubuntu
 
 USER ubuntu
 WORKDIR /home/ubuntu

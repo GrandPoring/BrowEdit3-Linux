@@ -28,7 +28,8 @@ maps into that folder.
   node's group, the sound socket, the user's ids and the RO folder.
 - The container sees the checkout, one RO folder (`/ro`), a volume for BrowEdit's
   config, `/dev/dri`, the X11 socket and the sound socket. It runs as the host user's
-  id, with all capabilities dropped and `no-new-privileges`.
+  id, with passwordless `sudo` inside the container (as in the user's other dev
+  containers), so packages can be added without rebuilding the image.
 - The NVIDIA GPU is an **opt-in** second Compose file and dev container configuration,
   since it needs the NVIDIA container toolkit on the host.
 - It builds into `build-container/`, apart from a host build in `build/`, since CMake
@@ -38,6 +39,9 @@ maps into that folder.
 
 - One `docker compose` or "Reopen in Container" gives a working build and editor;
   the host needs only Docker.
+- With sudo, anything running in the container can become root there. That root has
+  Docker's default capabilities and the same mounts, so it can change the checkout and
+  the RO folder, but nothing else of the host.
 - The container is a wall around files, not around the desktop: X11 lets any client
   read other windows' input. Wayland-only isolation would need GLFW's Wayland backend
   (not tested yet).

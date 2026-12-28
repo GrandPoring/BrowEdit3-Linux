@@ -12,8 +12,10 @@ reach: [ADR 0015](../docs/adr/0015-dev-container.md).
 - the GPU (`/dev/dri`, and the NVIDIA GPU in the NVIDIA configuration);
 - the X11 display and the PulseAudio/PipeWire sound socket.
 
-It runs as your user id, with no root capabilities and no way to gain them. It does
-have network access (VS Code installs its server through it).
+It runs as your user id, as `ubuntu`, who has `sudo` without a password (for
+`sudo apt install` while working). Root there is an ordinary container root: it can't
+reach more of the host than the list above. It does have network access (VS Code
+installs its server through it).
 
 X11 is no strong wall: a program on the display can read other windows' input. The
 container keeps BrowEdit away from your files, not from your desktop session.
