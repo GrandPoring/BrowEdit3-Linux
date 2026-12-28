@@ -146,7 +146,7 @@ Changes that are correct on every compiler, with no `#ifdef`s. The check is the
       debug callback's signature (`BrowEdit.glfw.cpp`), `<glfw/glfw3native.h>`
       (`Config.cpp`).
 - `__int64` in grflib: done in Phase 1, from CMake.
-- [ ] The Windows build in CI (needs a push).
+- [x] The Windows build in CI.
 
 Done when: every file not listed in Phase 3 compiles on Linux and still on Windows.
 
@@ -179,9 +179,8 @@ Done:
       call (it reads it while playing). `platform::playSound` keeps a copy.
 - [x] The whole editor compiles and links on Linux with clang; `browedit3` is in the
       default build.
-- [ ] The Windows build in CI. **The `*_win32.cpp` files were written on Linux and
-      haven't been compiled yet**: they're the Win32 code moved out of the editor,
-      with as few changes as possible.
+- [x] The Windows build in CI. The `*_win32.cpp` files, written on Linux, compiled on
+      the first try once `snprintf` was replaced (grflib redefines it).
 - Left as they were: the window icon (`WM_SETICON`, Windows only; Linux has no
       icon yet, Phase 6), the fast-GPU exports, memory use on Linux (upstream's
       `getrusage` code, which shows the peak, not the current use), the CPU counter in
@@ -191,18 +190,17 @@ Done:
 
 Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 
-- [ ] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
-      (zenity: RO folder, GRFs and Save as work)
-      (zenity) and KDE (kdialog). The second filter is selected, as on Windows.
+- [x] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
+      (zenity). KDE (kdialog): not tested.
 - [ ] The "data folder not found" warning shows a box.
 - [x] Sound preview on a sound object. (The object picker's Play: not yet.)
-- [ ] Help window links open the browser; "export walkable minimap" opens the folder.
+- [x] Help window links open the browser; "export walkable minimap" opens the folder.
 - [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
       camera tracks records 0 frames, as on Windows). A real recording: not yet.
 - [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
-- [ ] Phase 4: open a map from a GRF; from a loose `data` folder copied from
-      Windows (mixed case); from one extracted on Linux with Korean folder names; save
-      it and check the files land next to the originals, not in new folders.
+- [x] Phase 4: open a map from a GRF; from the client's loose `data` folder; save it
+      and check the files land next to the originals, not in new folders. (A folder
+      extracted on Linux with Korean names: not tested.)
 
 ### Phase 4: files and paths (`phase/4-paths`)
 
