@@ -14,7 +14,7 @@ void main()
 		fragColor = selectionColor;
 	}
 	else {
-		vec4 outColor = texture2D(s_texture, texCoord);
+		vec4 outColor = texture(s_texture, texCoord);
 		
 		if (outColor.r == 0 && outColor.g == 0 && outColor.b == 0) {
 			discard;

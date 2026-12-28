@@ -14,21 +14,21 @@ out vec4 fragColor;
 
 void main()
 {
-	vec4 output = fullScreenTexture ? vec4(1, 1, 1, 1) : texture2D(s_texture, texCoord);
+	vec4 result = fullScreenTexture ? vec4(1, 1, 1, 1) : texture(s_texture, texCoord);
 	
-	if (discardBlack == 1 && output.r == 0 && output.g == 0 && output.b == 0) {
+	if (discardBlack == 1 && result.r == 0 && result.g == 0 && result.b == 0) {
 		discard;
 	}
 	
-	output *= color;
+	result *= color;
 	
-	if (comparisonFunc == 0 && output.a < discardValue) {
+	if (comparisonFunc == 0 && result.a < discardValue) {
         discard;
     }
 	
-	if (comparisonFunc == 1 && output.a >= discardValue) {
+	if (comparisonFunc == 1 && result.a >= discardValue) {
         discard;
     }
 	
-	fragColor = output;
+	fragColor = result;
 }

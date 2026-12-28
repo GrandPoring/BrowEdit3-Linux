@@ -14,7 +14,7 @@ uniform float alpha = 0.564;
 
 void main()
 {
-    vec4 color = texture2D(s_texture, texCoord);
+    vec4 color = texture(s_texture, texCoord);
     color.a = alpha;
 
     if(fogEnabled)

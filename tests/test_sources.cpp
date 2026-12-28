@@ -33,3 +33,30 @@ TEST_CASE("no line ends with a backslash followed by spaces")
 		MESSAGE(where);
 	CHECK(found.empty());
 }
+
+#include <regex>
+
+// Shaders say "#version 420" (or 330) without "compatibility", which means the core
+// profile. Windows drivers forgive old names in it; Mesa on Linux doesn't.
+TEST_CASE("shaders use nothing the GLSL core profile removed or reserves")
+{
+	// texture2D() and friends became texture(); a variable called "texture" would hide it.
+	const std::regex removed(R"(\b(texture[123]D(Lod|Proj)?|textureCube|shadow[12]D|gl_FragColor|gl_FragData)\b|^\s*(varying|attribute)\b|\bvec[234]\s+texture\b)");
+	// Names GLSL reserves for later use.
+	const std::regex reserved(R"(\b(input|output|sample|filter|common|partition|active)\b)");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::directory_iterator(source_dir / "data" / "shaders"))
+	{
+		std::ifstream file(entry.path());
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+		{
+			auto code = line.substr(0, line.find("//"));
+			if (std::regex_search(code, removed) || std::regex_search(code, reserved))
+				found.push_back(entry.path().filename().string() + ":" + std::to_string(number) + ": " + code);
+		}
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}
