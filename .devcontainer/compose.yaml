@@ -12,6 +12,7 @@ services:
       args:
         USER_UID: ${HOST_UID:-1000}
         USER_GID: ${HOST_GID:-1000}
+        RENDER_GID: ${RENDER_GID:-}
     image: browedit3-dev
     command: sleep infinity
     # A real init as PID 1, so ended child processes (zenity, compilers) are reaped.

@@ -23,12 +23,23 @@ ENV CC=clang CXX=clang++ LANG=C.UTF-8
 # packages while working; it's root inside the container only).
 ARG USER_UID=1000
 ARG USER_GID=1000
+# The host's GPU render group (setup-host.sh finds it), named "render" here too, so
+# the user has it and tools like `groups` can name it.
+ARG RENDER_GID=
 RUN if [ "$USER_GID" != "$(id -g ubuntu)" ]; then groupmod -g "$USER_GID" ubuntu; fi \
     && if [ "$USER_UID" != "$(id -u ubuntu)" ]; then usermod -u "$USER_UID" -g "$USER_GID" ubuntu; fi \
     && mkdir -p /home/ubuntu/browedit3 /ro \
     && chown -R ubuntu:ubuntu /home/ubuntu /ro \
     && echo "ubuntu ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/ubuntu \
-    && chmod 0440 /etc/sudoers.d/ubuntu
+    && chmod 0440 /etc/sudoers.d/ubuntu \
+    # bash's "To run a command as administrator" hint shows until this file exists.
+    && touch /home/ubuntu/.sudo_as_admin_successful \
+    && chown ubuntu:ubuntu /home/ubuntu/.sudo_as_admin_successful \
+    && if [ -n "$RENDER_GID" ] && ! getent group "$RENDER_GID" > /dev/null; then \
+           if getent group render > /dev/null; then groupmod -g "$RENDER_GID" render; \
+           else groupadd -g "$RENDER_GID" render; fi; \
+       fi \
+    && if [ -n "$RENDER_GID" ]; then usermod -aG "$(getent group "$RENDER_GID" | cut -d: -f1)" ubuntu; fi
 
 USER ubuntu
 WORKDIR /home/ubuntu
