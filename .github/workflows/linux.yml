@@ -1,4 +1,4 @@
-name: BrowEdit3 Linux
+name: Linux build
 
 # The Linux build and its tests (docs/LinuxPort.md, Phase 7).
 # A linux-v* tag also publishes a GitHub release with the tarball, using the notes in

@@ -1,4 +1,4 @@
-name: BrowEdit3
+name: Windows build
 
 on:
   push:
