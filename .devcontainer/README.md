@@ -76,3 +76,7 @@ BrowEdit.
 - `llvmpipe` as the renderer: the container can't use the GPU. Check that
   `/dev/dri` exists on the host.
 - No sound: `setup-host.sh` found no sound socket under `$XDG_RUNTIME_DIR/pulse/`.
+- A file dialog that stays blank (shows what was behind it): GTK's GPU renderer.
+  `compose.yaml` sets `GSK_RENDERER=cairo` for this; check it's in the container's
+  environment (`env | grep GSK`). The dialogs are dark through
+  `ADW_DEBUG_COLOR_SCHEME=prefer-dark`; set it to `prefer-light` for light ones.
