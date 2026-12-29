@@ -398,6 +398,7 @@ namespace remote
 					if (view.map->name == file && view.opened)
 					{
 						browEdit->activeMapView = &view;
+						view.focusWanted = 30; // or the focused window takes it back next frame
 						return mapInfo(view.map);
 					}
 				if (!util::FileIO::exists(file))

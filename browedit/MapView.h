@@ -84,6 +84,7 @@ public:
 	gl::Texture* whiteTexture = nullptr;
 
 	bool opened = true;
+	int focusWanted = 0; // frames left for the window to take the focus (the focused map window is the active one)
 	gl::FBO* fbo = nullptr;
 	gl::FBO* outlineFbo = nullptr;
 	
