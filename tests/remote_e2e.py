@@ -173,6 +173,78 @@ def edit_objects(editor, ro):
     editor.call("map.close")
 
 
+def ground_and_light(editor, ro, grfs):
+    """Heights, textures, walkability, water and light on a new map, saved and loaded back."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_ground", width=8, height=8)
+    hill = editor.call("ground.heights", operation="raise", circle={"x": 8, "y": 8, "radius": 6, "falloff": 1}, amount=20)
+    check(hill["ok"] and near(hill["result"]["highest"], 20, 1), "ground.heights raises a hill")
+    top = editor.call("ground.at", x=8, y=8)["result"]
+    check(top["ground_height"] > 15, "ground.at: the hill's top is high")
+    flat = editor.call("ground.heights", operation="flatten", area={"x1": 0, "y1": 8, "x2": 15, "y2": 15}, height=5)
+    check(flat["ok"] and near(editor.call("ground.at", x=4, y=12)["result"]["ground_height"], 5), "ground.heights flattens to a height")
+    refused = editor.call("ground.heights", operation="raise", all=True)
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "ground.heights raise needs an amount")
+    two = editor.call("ground.heights", operation="smooth", all=True, area={"x1": 0, "y1": 0, "x2": 1, "y2": 1})
+    check(not two["ok"] and two["error"]["layer"] == "arguments", "ground.heights takes one region")
+
+    walk = editor.call("walk.from_ground")
+    check(walk["ok"] and walk["result"]["cells"] == 256, "walk.from_ground over the whole map")
+    cell = editor.call("ground.at", x=4, y=12)["result"]
+    check(cell["walk"] == "walkable" and near(cell["walk_height"], 5), "walkability follows the flat ground")
+    side = editor.call("ground.at", x=8, y=4)["result"]
+    check(near(side["walk_height"], side["ground_height"], 0.5), "walkability heights follow a slope")
+    blocked = editor.call("walk.set", type="blocked", area={"x1": 0, "y1": 0, "x2": 1, "y2": 1})
+    check(blocked["ok"] and blocked["result"]["cells"] == 4 and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked",
+          "walk.set blocks cells")
+
+    water = editor.call("water.set", level=2, type=1)
+    check(water["ok"] and near(water["result"]["zones"][0]["level"], 2), "water.set: the level")
+    light = editor.call("light.set", longitude=120, latitude=60, diffuse={"r": 1, "g": 0.9, "b": 0.8})
+    check(light["ok"] and light["result"]["longitude"] == 120 and near(light["result"]["diffuse"]["b"], 0.8), "light.set")
+    undone = editor.call("edit.undo")
+    check(editor.call("light.get")["result"]["longitude"] == 45, "edit.undo puts the light back")
+    editor.call("edit.redo")
+
+    if grfs:
+        textures = editor.call("textures.find", map="prontera", limit=5)["result"]["textures"]
+        check(len(textures) > 0, "textures.find by map")
+        painted = editor.call("ground.paint", texture=textures[0], all=True, scale=4)
+        check(painted["ok"] and painted["result"]["tiles"] == 64, "ground.paint the whole map")
+        used = editor.call("ground.textures")["result"]["textures"]
+        check(any(t["texture"] == textures[0] and t["tiles"] == 64 for t in used), "ground.textures counts the painted tiles")
+    missing = editor.call("ground.paint", texture="no\\such.bmp", all=True)
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "ground.paint of a missing texture: an editor error")
+
+    baked = editor.call("light.bake", quality=1)
+    check(baked["ok"], "light.bake starts")
+    status = {}
+    for _ in range(300):
+        status = editor.call("light.status")["result"]
+        if not status["running"]:
+            break
+        time.sleep(0.5)
+    check(not status.get("running", True), "light.bake finishes")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0] == "Changed Lightmap", "the bake is one undo step")
+
+    editor.call("map.save", **{"as": "e2e_ground"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_ground")
+    again = editor.call("ground.at", x=4, y=12)["result"]
+    check(near(again["ground_height"], 5) and near(again["walk_height"], 5), "heights and walkability are kept")
+    check(editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked", "a blocked cell is kept")
+    check(near(editor.call("water.get")["result"]["zones"][0]["level"], 2), "the water level is kept")
+    check(editor.call("light.get")["result"]["longitude"] == 120, "the light is kept")
+    if grfs:
+        check(editor.call("ground.at", x=4, y=4)["result"]["texture"] == textures[0], "the texture is kept")
+    shot = editor.call("view.look_at", x=8, y=8, distance=120, pitch=45)
+    shot = editor.call("view.screenshot", width=480, height=320)
+    check(shot["ok"], "a picture of the shaped ground")
+    image(shot, "ground.jpg")
+    editor.call("map.close")
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -317,6 +389,7 @@ def main():
             check(editor.call("map.new", name="e2e_test", width=40, height=30)["ok"], "the closed map's name can be used again")
 
             edit_objects(editor, ro)
+            ground_and_light(editor, ro, grfs)
 
             # Several clients at once, each answered.
             answers = []
