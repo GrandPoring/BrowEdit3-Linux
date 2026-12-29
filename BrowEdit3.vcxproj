@@ -107,6 +107,7 @@
     <ClCompile Include="browedit\platform\LocalSocket_win32.cpp" />
     <ClCompile Include="browedit\remote\Commands.cpp" />
     <ClCompile Include="browedit\remote\EditorCommands.cpp" />
+    <ClCompile Include="browedit\remote\EditCommands.cpp" />
     <ClCompile Include="browedit\remote\ObjectCommands.cpp" />
     <ClCompile Include="browedit\remote\ResourceCommands.cpp" />
     <ClCompile Include="browedit\remote\ViewCommands.cpp" />

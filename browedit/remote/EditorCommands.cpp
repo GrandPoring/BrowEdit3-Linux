@@ -195,6 +195,7 @@ namespace remote
 		addObjectCommands(*this);
 		addResourceCommands(*this);
 		addViewCommands(*this);
+		addEditCommands(*this);
 
 		add("editor.quit", "Closes the editor. Refuses if a map has unsaved changes, unless discard_changes is true.",
 			{ { "type", "object" },

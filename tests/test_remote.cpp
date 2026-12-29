@@ -60,6 +60,19 @@ TEST_CASE("errors say which layer they come from")
 	CHECK(answer(commands, R"({"id": "x", "command": "no.such"})")["id"] == "x");
 }
 
+TEST_CASE("a free-form object argument takes any keys; the command checks them")
+{
+	remote::Commands commands;
+	commands.add("test.set", "Sets things.",
+		{ { "type", "object" }, { "properties", { { "values", { { "type", "object" }, { "additionalProperties", true } } } } } },
+		[](BrowEdit*, const json& args) { return json{ { "count", args["values"].size() } }; });
+	json a = answer(commands, R"({"id": 1, "command": "test.set", "args": {"values": {"range": 80, "color": {"r": 1}}}})");
+	CHECK(a["ok"] == true);
+	CHECK(a["result"]["count"] == 2);
+	// Unknown keys are still refused outside it.
+	CHECK(answer(commands, R"({"id": 1, "command": "test.set", "args": {"values": {}, "other": 1}})")["error"]["layer"] == "arguments");
+}
+
 TEST_CASE("arguments may be left out when a command needs none")
 {
 	auto commands = testCommands();

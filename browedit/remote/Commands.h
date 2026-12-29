@@ -52,7 +52,8 @@ namespace remote
 
 	// Checks a value against the subset of JSON Schema commands use: type (object, string,
 	// integer, number, boolean, array), properties, required, enum, minimum, maximum,
-	// items. Unknown properties are refused, to catch misspelt arguments. Throws Error
+	// items, additionalProperties. Unknown properties are refused unless additionalProperties
+	// is true, to catch misspelt arguments. Throws Error
 	// with layer "arguments".
 	void validate(const nlohmann::json& value, const nlohmann::json& schema, const std::string& where = "args");
 }

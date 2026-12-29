@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 and M1 done (2026-12-28); M2 next.
+Status: M0 to M2 done (2026-12-28); M3 next.
 
 ## Goal
 
@@ -76,10 +76,21 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.open` | opens a map (or makes an open one active) |
 | `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
 | `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
+| `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
 | `objects.get` | one or more objects: rotation, scale, ground height, the type's properties |
+| `objects.add_model` | a model at a cell, on the ground unless `height`; `rotation`, `scale` |
+| `objects.add_light` | a light, 15 above the ground by default; `color`, `range`, `intensity` |
+| `objects.add_sound` | a sound (`.wav` under `data\wav\`); `vol`, `range`, `cycle` |
+| `objects.add_effect` | an effect by id; `loop` |
+| `objects.move` | `to` a cell (one object; keeps its height above ground) or `by` an offset |
+| `objects.rotate`, `objects.scale` | models only (lights, sounds and effects keep no rotation or scale in the file) |
+| `objects.set` | type properties (light colour, range...; model animation...; name) |
+| `objects.delete` | as the Delete key |
+| `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
 | `textures.find` | the same for ground textures |
+| `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets |
