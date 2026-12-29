@@ -250,6 +250,9 @@
     <ClCompile Include="browedit\remote\GroundCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\remote\PreviewCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\remote\ObjectCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>

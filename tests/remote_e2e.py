@@ -274,6 +274,27 @@ def ground_and_light(editor, ro, grfs):
     editor.call("map.close")
 
 
+def previews(editor, grfs):
+    """textures.preview and models.preview: one picture for a list of names."""
+    missing = editor.call("textures.preview", textures=["no\\such.bmp", "nor\\this.bmp"], size=64)
+    check(missing["ok"] and [i["missing"] for i in missing["result"]["items"]] == ["not found", "not found"]
+          and missing["result"]["width"] == 2 * 64 + 3 * 4, "textures.preview lists missing names and leaves them blank")
+    many = editor.call("textures.preview", textures=["x.bmp"] * 65)
+    check(not many["ok"] and many["error"]["layer"] == "arguments", "textures.preview takes at most 64")
+    if not grfs:
+        return
+    textures = editor.call("textures.find", map="prontera", limit=10)["result"]["textures"]
+    sheet = editor.call("textures.preview", textures=textures, size=96, columns=5)
+    check(sheet["ok"] and sheet["result"]["items"][6]["row"] == 1 and sheet["result"]["items"][6]["column"] == 1
+          and all("pixels" in i for i in sheet["result"]["items"]), "textures.preview: a grid in the order given")
+    data = image(sheet, "textures_preview.jpg")
+    check(data[:3] == b"\xff\xd8\xff" and sheet["result"]["width"] == 5 * 96 + 6 * 4, "textures.preview: a JPEG sheet")
+    models = editor.call("models.preview", models=["프론테라\\분수대.rsm", "no\\such.rsm"], size=128, format="png")
+    items = models["result"]["items"] if models["ok"] else []
+    check(models["ok"] and items[0]["width"] > 2 and items[1]["missing"] == "not found", "models.preview: sizes, and missing names")
+    check(len(image(models, "models_preview.png")) > 5000, "models.preview: a picture with something drawn")
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -459,6 +480,7 @@ def main():
 
             edit_objects(editor, ro)
             ground_and_light(editor, ro, grfs)
+            previews(editor, grfs)
 
             # Several clients at once, each answered.
             answers = []

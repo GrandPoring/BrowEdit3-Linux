@@ -1,0 +1,264 @@
+// Remote commands that show what textures and models look like, as one picture for a
+// list of names: a grid read left to right, top to bottom, in the order given.
+// Textures come straight from their image files; models are drawn as the object
+// picker draws its thumbnails.
+#include "EditorAccess.h"
+
+#include <browedit/BrowEdit.h>
+#include <browedit/Node.h>
+#include <browedit/NodeRenderer.h>
+#include <browedit/components/Rsm.h>
+#include <browedit/components/RsmRenderer.h>
+#include <browedit/gl/FBO.h>
+#include <browedit/util/FileIO.h>
+#include <browedit/util/ResourceManager.h>
+#include <browedit/util/Util.h>
+
+#include <glad/gl.h>
+#include <glm/gtc/matrix_transform.hpp>
+#include <stb/stb_image.h>
+#include <stb/stb_image_write.h>
+
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+using nlohmann::json;
+
+namespace remote
+{
+	namespace
+	{
+		// One cell of the sheet: RGB, cell x cell pixels.
+		using Cell = std::vector<unsigned char>;
+
+		const unsigned char background[3] = { 32, 32, 40 };
+
+		Cell emptyCell(int size)
+		{
+			Cell cell(size * size * 3);
+			for (int i = 0; i < size * size; i++)
+				std::copy(background, background + 3, cell.begin() + i * 3);
+			return cell;
+		}
+
+		// An RGBA image, scaled to fit the cell (box filter when shrinking), centred.
+		Cell fitImage(const unsigned char* rgba, int width, int height, int size)
+		{
+			Cell cell = emptyCell(size);
+			float scale = std::min(size / (float)width, size / (float)height);
+			int w = std::max(1, (int)(width * scale)), h = std::max(1, (int)(height * scale));
+			int ox = (size - w) / 2, oy = (size - h) / 2;
+			for (int y = 0; y < h; y++)
+				for (int x = 0; x < w; x++)
+				{
+					int sx1 = (int)(x / scale), sx2 = std::max(sx1 + 1, std::min(width, (int)((x + 1) / scale)));
+					int sy1 = (int)(y / scale), sy2 = std::max(sy1 + 1, std::min(height, (int)((y + 1) / scale)));
+					float sum[3] = { 0, 0, 0 };
+					int n = 0;
+					for (int yy = sy1; yy < sy2 && yy < height; yy++)
+						for (int xx = sx1; xx < sx2 && xx < width; xx++, n++)
+							for (int c = 0; c < 3; c++)
+								sum[c] += rgba[(xx + yy * width) * 4 + c];
+					for (int c = 0; c < 3; c++)
+						cell[((ox + x) + (oy + y) * size) * 3 + c] = (unsigned char)(n ? sum[c] / n : 0);
+				}
+			return cell;
+		}
+
+		// The cells in a grid, gap pixels apart, as JPEG or PNG.
+		std::string sheet(const std::vector<Cell>& cells, int size, int columns, bool png, int& width, int& height)
+		{
+			const int gap = 4;
+			int rows = ((int)cells.size() + columns - 1) / columns;
+			width = columns * size + (columns + 1) * gap;
+			height = rows * size + (rows + 1) * gap;
+			std::vector<unsigned char> image(width * height * 3, 12);
+			for (size_t i = 0; i < cells.size(); i++)
+			{
+				int cx = gap + (int)(i % columns) * (size + gap), cy = gap + (int)(i / columns) * (size + gap);
+				for (int y = 0; y < size; y++)
+					std::copy(cells[i].begin() + y * size * 3, cells[i].begin() + (y + 1) * size * 3, image.begin() + ((cy + y) * width + cx) * 3);
+			}
+			std::string out;
+			auto write = [](void* context, void* data, int length) { ((std::string*)context)->append((const char*)data, length); };
+			if (png)
+				stbi_write_png_to_func(write, &out, width, height, 3, image.data(), width * 3);
+			else
+				stbi_write_jpg_to_func(write, &out, width, height, 3, image.data(), 90);
+			return out;
+		}
+
+		json previewArgs(const std::string& what, const std::string& example, int defaultSize)
+		{
+			return { { "type", "object" },
+				{ "properties", {
+					{ what, { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Names as " + what + "_find gives them, at most 64, e.g. " + example } } },
+					{ "size", integerArg("Pixels a picture (default " + std::to_string(defaultSize) + ")", 32, 512) },
+					{ "columns", integerArg("Pictures a row (default: up to 8)", 1, 16) },
+					{ "format", { { "type", "string" }, { "enum", { "jpeg", "png" } }, { "description", "jpeg (default) or png" } } } } },
+				{ "required", { what } } };
+		}
+
+		json answer(const std::vector<Cell>& cells, const json& order, const json& args, int size)
+		{
+			int columns = args.value("columns", std::min(8, (int)cells.size()));
+			bool png = args.value("format", std::string("jpeg")) == "png";
+			int width = 0, height = 0;
+			std::string data = sheet(cells, size, columns, png, width, height);
+			json items = json::array();
+			for (size_t i = 0; i < order.size(); i++)
+			{
+				json item = order[i];
+				item["row"] = (int)i / columns;
+				item["column"] = (int)i % columns;
+				items.push_back(item);
+			}
+			return { { "format", png ? "png" : "jpeg" }, { "width", width }, { "height", height }, { "columns", columns },
+				{ "items", items }, { "data", base64((const unsigned char*)data.data(), (int)data.size()) } };
+		}
+
+		std::vector<std::string> names(const json& args, const std::string& what)
+		{
+			std::vector<std::string> list = args[what];
+			if (list.empty() || list.size() > 64)
+				throw Error("arguments", "args." + what + ": 1 to 64 names");
+			return list;
+		}
+	}
+
+	void addPreviewCommands(Commands& commands)
+	{
+		commands.add("textures.preview", "One picture of several textures side by side, to see what they are: a grid read left to right, top to bottom, in the order given (items gives each name's row and column, counted from 0 at the top left). Ground textures are square; edge and corner pieces show which side is which. Missing or unreadable names are listed and left blank.",
+			previewArgs("textures", "필드바닥\\휘겔필드05.bmp", 128),
+			[](BrowEdit*, const json& args)
+			{
+				int size = args.value("size", 128);
+				std::vector<Cell> cells;
+				json order = json::array();
+				for (const auto& name : names(args, "textures"))
+				{
+					std::string file = util::utf8ToGame(name);
+					std::replace(file.begin(), file.end(), '/', '\\');
+					json item = { { "texture", name } };
+					Cell cell = emptyCell(size);
+					if (std::istream* is = util::FileIO::open("data\\texture\\" + file))
+					{
+						std::string bytes((std::istreambuf_iterator<char>(*is)), std::istreambuf_iterator<char>());
+						delete is;
+						int w = 0, h = 0, comp = 0;
+						unsigned char* rgba = stbi_load_from_memory((const stbi_uc*)bytes.data(), (int)bytes.size(), &w, &h, &comp, 4);
+						if (rgba)
+						{
+							cell = fitImage(rgba, w, h, size);
+							item["pixels"] = { w, h };
+							stbi_image_free(rgba);
+						}
+						else
+							item["missing"] = "unreadable";
+					}
+					else
+						item["missing"] = "not found";
+					cells.push_back(cell);
+					order.push_back(item);
+				}
+				return answer(cells, order, args, size);
+			});
+
+		commands.add("models.preview", "One picture of several models side by side, each drawn from above at an angle, as the object picker shows them: a grid read left to right, top to bottom, in the order given (items gives each name's row and column from the top left, and its size in cells). Each model is scaled to fill its picture, so compare sizes from items, not the picture.",
+			previewArgs("models", "나무잡초꽃\\나무03.rsm", 160),
+			[](BrowEdit* browEdit, const json& args)
+			{
+				int size = args.value("size", 160);
+				std::vector<Cell> cells;
+				json order = json::array();
+				gl::FBO fbo(size, size, true);
+				for (const auto& name : names(args, "models"))
+				{
+					std::string file = util::utf8ToGame(name);
+					std::replace(file.begin(), file.end(), '/', '\\');
+					json item = { { "model", name } };
+					if (!util::FileIO::exists("data\\model\\" + file))
+					{
+						item["missing"] = "not found";
+						cells.push_back(emptyCell(size));
+						order.push_back(item);
+						continue;
+					}
+					Node node;
+					auto rsm = util::ResourceManager<Rsm>::load("data\\model\\" + file);
+					node.addComponent(rsm);
+					auto renderer = new RsmRenderer();
+					node.addComponent(renderer);
+					if (!rsm->loaded)
+					{
+						item["missing"] = "unreadable";
+						cells.push_back(emptyCell(size));
+						order.push_back(item);
+						continue;
+					}
+					glm::vec3 extent = rsm->realbbmax - rsm->realbbmin;
+					item["width"] = std::round(std::abs(extent.x) / 5 * 10) / 10;
+					item["depth"] = std::round(std::abs(extent.z) / 5 * 10) / 10;
+					item["height"] = std::round(std::abs(extent.y) * 10) / 10;
+
+					// The object picker's camera, at a fixed turn: from the south-west, above.
+					NodeRenderContext context;
+					// The picker's distance, from the larger of the model's two boxes (some
+					// models' drawn box is much smaller than the model).
+					float reach = glm::max(rsm->drawnbbrange.x, glm::max(rsm->drawnbbrange.y, rsm->drawnbbrange.z));
+					reach = glm::max(reach, 0.5f * glm::max(std::abs(extent.x), glm::max(std::abs(extent.y), std::abs(extent.z))));
+					float distance = 2.5f * reach;
+					float turn = glm::radians(210.0f);
+					context.projectionMatrix = glm::perspective(glm::radians(45.0f), 1.0f, 0.1f, 5000.0f);
+					context.viewMatrix = glm::lookAt(glm::vec3(-distance * glm::sin(turn), -distance, -distance * glm::cos(turn)), glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+					glm::mat4 mat(1.0f);
+					if (rsm->version >= 0x202)
+					{
+						mat = glm::scale(mat, glm::vec3(1, -1, 1));
+						renderer->reverseCullFace = true;
+					}
+					mat = glm::translate(mat, glm::vec3(-rsm->realbbrange.x, rsm->realbbrange.y, -rsm->realbbrange.z));
+					renderer->matrixCache = mat;
+					renderer->matrixCached = true;
+					context.fbo = &fbo;
+
+					fbo.bind();
+					glViewport(0, 0, size, size);
+					glClearColor(background[0] / 255.0f, background[1] / 255.0f, background[2] / 255.0f, 1.0f);
+					glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+					glDisable(GL_CULL_FACE);
+					glEnable(GL_DEPTH_TEST);
+					glEnable(GL_BLEND);
+					glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+					// The model shader's switches are shared with the map views, which set them
+					// each frame: set them here (no fog: without a map it would cover all) and
+					// put them back.
+					auto shared = RsmRenderer::RsmRenderContext::getInstance();
+					bool lighting = shared->viewLighting, textures = shared->viewTextures, fog = shared->viewFog, culling = shared->enableFaceCulling;
+					shared->viewLighting = false;
+					shared->viewTextures = true;
+					shared->viewFog = false;
+					shared->enableFaceCulling = false; // both sides: a bench's slats are single faces
+					NodeRenderer::render(&node, context);
+					shared->viewLighting = lighting;
+					shared->viewTextures = textures;
+					shared->viewFog = fog;
+					shared->enableFaceCulling = culling;
+					fbo.unbind();
+
+					// The picker's camera draws upside down (the GUI shows its thumbnails with
+					// flipped texture coordinates), and saveToMemoryRaw turns rows top first:
+					// turn them back.
+					char* rgb = fbo.saveToMemoryRaw();
+					Cell cell(size * size * 3);
+					for (int y = 0; y < size; y++)
+						std::copy(rgb + (size - 1 - y) * size * 3, rgb + (size - y) * size * 3, cell.begin() + y * size * 3);
+					delete[] rgb;
+					cells.push_back(cell);
+					order.push_back(item);
+				}
+				return answer(cells, order, args, size);
+			});
+	}
+}
