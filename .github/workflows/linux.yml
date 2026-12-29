@@ -39,6 +39,9 @@ jobs:
     - name: Test
       run: ctest --test-dir build --output-on-failure
 
+    - name: Test tools/rathena-add-map
+      run: python3 tests/test_rathena_add_map.py
+
     # The real editor, driven over its remote command socket on a virtual display with
     # Mesa's software OpenGL (docs/RemoteCommands.md).
     - name: End-to-end test

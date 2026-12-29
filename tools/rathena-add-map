@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Adds a map saved by BrowEdit to an rAthena server, and packs it for the client.
+
+The server needs three things for a new map, all in its import files (which rAthena
+reads after its own):
+
+  db/import/map_index.txt   the map's name and a number that never changes
+  conf/import/map_conf.txt  "map: <name>", so the map server loads it
+  db/import/map_cache.dat   the map's walkability, as rAthena's mapcache tool writes it
+
+This script does the three, from the .gat and .rsw that BrowEdit saved into the RO
+folder's data\\ (or another folder: --data). Running it again for the same map only
+refreshes the cache. With --grf it also packs the .rsw, .gnd and .gat into a GRF for the
+client; list that GRF first in the client's DATA.ini.
+
+    tools/rathena-add-map ~/rathena chapel --data ~/RO/data --grf ~/RO/chapel.grf
+
+Restart the map server afterwards; then @warp <name> <x> <y>.
+Only the map's files are read; nothing outside the rAthena folder and the --grf file is
+written. --dry-run shows what would change.
+"""
+import argparse
+import os
+import re
+import struct
+import sys
+import zlib
+
+NAME_LENGTH = 11          # rAthena's MAP_NAME_LENGTH, less the terminating zero
+RSW_NO_WATER = 1000000    # grfio.hpp
+
+
+def fail(message):
+    print("rathena-add-map: " + message, file=sys.stderr)
+    sys.exit(1)
+
+
+# --- The map's files ---------------------------------------------------------------
+
+def read_gat(path):
+    """Width, height and the cells' (height of the first corner, type)."""
+    data = open(path, "rb").read()
+    if data[:4] != b"GRAT":
+        fail(path + " isn't a .gat file")
+    width, height = struct.unpack_from("<ii", data, 6)
+    cells = []
+    for i in range(width * height):
+        corner, = struct.unpack_from("<f", data, 14 + 20 * i)
+        kind, = struct.unpack_from("<I", data, 14 + 20 * i + 16)
+        cells.append((corner, kind))
+    return width, height, cells
+
+
+def rsw_water_level(path):
+    """The water level as rAthena reads it (grfio_read_rsw_water_level): down positive."""
+    if not os.path.exists(path):
+        return RSW_NO_WATER
+    data = open(path, "rb").read()
+    if data[:4] != b"GRSW":
+        return RSW_NO_WATER
+    version = (data[4] << 8) | data[5]
+    if version < 0x104 or version > 0x205:
+        return RSW_NO_WATER
+    offset = 171 if version >= 0x205 else 167 if version >= 0x202 else 166
+    return int(struct.unpack_from("<f", data, offset)[0])
+
+
+def cache_cells(width, height, cells, water):
+    """One byte a cell, as mapcache: walkable cells under the water become type 3."""
+    out = bytearray(width * height)
+    for i, (corner, kind) in enumerate(cells):
+        if kind == 0 and water != RSW_NO_WATER and corner > water:
+            kind = 3
+        out[i] = kind & 0xff
+    return bytes(out)
+
+
+# --- Server files ------------------------------------------------------------------
+
+def index_entries(path):
+    """(name, number) for each map in a map_index.txt, numbered as rAthena does."""
+    entries, last = [], -1
+    if not os.path.exists(path):
+        return entries, last
+    for line in open(path, encoding="latin-1"):
+        if line.startswith("//"):
+            continue
+        parts = line.split()
+        if not parts:
+            continue
+        number = int(parts[1]) if len(parts) > 1 and parts[1].lstrip("-").isdigit() else last + 1
+        entries.append((parts[0][:NAME_LENGTH], number))
+        last = number
+    return entries, last
+
+
+def read_cache(path):
+    """The maps in a map_cache.dat: name -> (width, height, compressed cells)."""
+    maps = {}
+    if not os.path.exists(path) or os.path.getsize(path) < 8:
+        return maps
+    data = open(path, "rb").read()
+    size, count = struct.unpack_from("<IH", data, 0)
+    offset = 8
+    for _ in range(count):
+        name, width, height, length = struct.unpack_from("<12shhi", data, offset)
+        offset += 20
+        maps[name.split(b"\0")[0].decode("latin-1")] = (width, height, data[offset:offset + length])
+        offset += length
+    return maps
+
+
+def write_cache(path, maps):
+    body = b""
+    for name, (width, height, packed) in maps.items():
+        body += struct.pack("<12shhi", name.encode("latin-1"), width, height, len(packed)) + packed
+    header = struct.pack("<IHxx", 8 + len(body), len(maps))
+    with open(path, "wb") as f:
+        f.write(header + body)
+
+
+def append_line(path, line):
+    text = open(path, encoding="latin-1").read() if os.path.exists(path) else ""
+    if text and not text.endswith("\n"):
+        text += "\n"
+    with open(path, "w", encoding="latin-1", newline="") as f:
+        f.write(text + line + "\n")
+
+
+# --- Client GRF --------------------------------------------------------------------
+
+def write_grf(path, files):
+    """A GRF 0x200 with the files compressed: what the client reads."""
+    body, table = b"", b""
+    for name, data in files:
+        packed = zlib.compress(data, 9)
+        padded = packed + b"\0" * (-len(packed) % 8)
+        table += name + b"\0" + struct.pack("<IIIBI", len(packed), len(padded), len(data), 1, len(body))
+        body += padded
+    packed_table = zlib.compress(table, 9)
+    head = b"Master of Magic\0" + bytes(range(1, 15))
+    with open(path, "wb") as f:
+        f.write(head + struct.pack("<IIII", len(body), 0, len(files) + 7, 0x200) + body
+                + struct.pack("<II", len(packed_table), len(table)) + packed_table)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("rathena", help="the rAthena folder (with db/ and conf/)")
+    parser.add_argument("map", help="the map's name, as saved (at most 11 characters)")
+    parser.add_argument("--data", help="the folder with <map>.gat and <map>.rsw (default: the current folder's data/)")
+    parser.add_argument("--id", type=int, help="the map's number in the index (default: the next free one)")
+    parser.add_argument("--grf", help="also pack the map's .rsw, .gnd and .gat into this GRF for the client")
+    parser.add_argument("--dry-run", action="store_true", help="say what would change, change nothing")
+    args = parser.parse_args()
+
+    name = args.map.lower()
+    if not re.fullmatch(r"[a-z0-9_@\-]+", name) or len(name) > NAME_LENGTH:
+        fail("a map name is up to 11 letters, digits, _ or -: " + args.map)
+    db = os.path.join(args.rathena, "db")
+    conf = os.path.join(args.rathena, "conf")
+    if not os.path.exists(os.path.join(db, "map_index.txt")) or not os.path.isdir(conf):
+        fail(args.rathena + " doesn't look like an rAthena folder (no db/map_index.txt)")
+    data = args.data or os.path.join(os.getcwd(), "data")
+    gat = os.path.join(data, name + ".gat")
+    if not os.path.exists(gat):
+        fail("no " + gat + " (save the map in BrowEdit first)")
+
+    changes = []
+
+    # The map index: the main file, then the import one, numbered in that order.
+    main_entries, last = index_entries(os.path.join(db, "map_index.txt"))
+    import_index = os.path.join(db, "import", "map_index.txt")
+    import_entries, import_last = index_entries(import_index)
+    known = dict(main_entries + import_entries)
+    if name in known:
+        if args.id is not None and args.id != known[name]:
+            fail("%s is already number %d in the map index; numbers never change" % (name, known[name]))
+        number = known[name]
+    else:
+        taken = set(known.values())
+        number = args.id if args.id is not None else max(last, import_last) + 1
+        if number in taken:
+            fail("number %d is taken in the map index" % number)
+        changes.append((import_index, lambda: append_line(import_index, "%s\t%d" % (name, number)),
+                        "db/import/map_index.txt: %s %d" % (name, number)))
+
+    # The map list.
+    map_conf = os.path.join(conf, "import", "map_conf.txt")
+    listed = os.path.exists(map_conf) and any(
+        re.fullmatch(r"\s*map:\s*" + re.escape(name) + r"\s*", line.rstrip("\r\n"))
+        for line in open(map_conf, encoding="latin-1"))
+    if not listed:
+        changes.append((map_conf, lambda: append_line(map_conf, "map: " + name), "conf/import/map_conf.txt: map: " + name))
+
+    # The map cache, always refreshed from the .gat.
+    width, height, cells = read_gat(gat)
+    water = rsw_water_level(os.path.join(data, name + ".rsw"))
+    packed = zlib.compress(cache_cells(width, height, cells, water))
+    cache = os.path.join(db, "import", "map_cache.dat")
+    maps = read_cache(cache)
+    verb = "refreshed" if name in maps else "added"
+    maps[name] = (width, height, packed)
+    changes.append((cache, lambda: write_cache(cache, maps),
+                    "db/import/map_cache.dat: %s %s (%d x %d cells)" % (name, verb, width, height)))
+
+    if args.grf:
+        files = []
+        for ext in ("rsw", "gnd", "gat"):
+            path = os.path.join(data, name + "." + ext)
+            if not os.path.exists(path):
+                fail("no " + path)
+            files.append((("data\\%s.%s" % (name, ext)).encode("latin-1"), open(path, "rb").read()))
+        changes.append((args.grf, lambda: write_grf(args.grf, files), "%s: data\\%s.rsw, .gnd, .gat" % (args.grf, name)))
+
+    for path, apply, what in changes:
+        print(("would change " if args.dry_run else "") + what)
+        if not args.dry_run:
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            apply()
+    if not args.dry_run:
+        print("Restart the map server; then @warp %s %d %d" % (name, width // 2, height // 2))
+        if args.grf:
+            print("Client: list %s first in DATA.ini" % os.path.basename(args.grf))
+
+
+if __name__ == "__main__":
+    main()

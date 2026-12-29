@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 to M4 done (2026-12-28); M5 next.
+Status: M0 to M5 done (2026-12-28).
 
 ## Goal
 
@@ -171,9 +171,19 @@ Each is usable on its own and ends with something real made with it.
   undo helpers.
 
 ### M5: new maps, into the game
-- `map.new` (size, base texture), `map.save_as`.
-- A script for the server side (map list, map index, map cache), as done by hand for
-  the `test02` check in 0.2.
+- `map.new` (size in tiles) and `map.save` with `as` (from M0 and M2); a base texture is
+  `ground.paint` with `all` (M3).
+- `tools/rathena-add-map <rathena> <map> --data <RO>/data --grf <RO>/<map>.grf`: what was
+  done by hand for the `test02` check in 0.2. It adds the map to rAthena's import files
+  (`db/import/map_index.txt` with the next free number, `conf/import/map_conf.txt`) and
+  writes its walkability into `db/import/map_cache.dat` as rAthena's `mapcache` tool does
+  (walkable cells under the `.rsw`'s water become type 3), without building that tool.
+  Running it again refreshes the cache only. `--grf` packs the `.rsw`, `.gnd` and `.gat`
+  into a GRF for the client, to list first in `DATA.ini`. Restart the map server, then
+  `@warp <map>`.
+- Checked against a server's real `map_cache.dat`: the cells match byte for byte for the
+  maps whose data is the same version (comodo, hugel, jawaii, moc_fild01).
+  `tests/test_rathena_add_map.py` runs it on a made-up rAthena folder, in CI.
 
 ## Tests
 
