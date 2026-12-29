@@ -46,3 +46,6 @@
   Blender writes them) wrongly, and crashed on a part without a material, texture
   coordinates or an index list (upstream bugs).
 - Without its `data` folder, the editor exited with code 0 after its warning; now 1.
+- `map.open` of a map that was already open made it active only until the next frame,
+  when the focused map window took over again: a script could copy objects into the
+  reference map. Its window now takes the focus.

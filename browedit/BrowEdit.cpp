@@ -543,6 +543,10 @@ void BrowEdit::showMapWindow(MapView& mapView, float deltaTime)
 	int flags = 0;
 	if (mapView.map->changed)
 		flags |= ImGuiWindowFlags_UnsavedDocument;
+	// map.open of a map that's open (often a hidden tab, where Begin returns false): its
+	// window takes the focus, asked for until it has it, as the focused map window is the active one
+	if (mapView.focusWanted > 0)
+		ImGui::SetWindowFocus(mapView.viewName.c_str());
 	if (ImGui::Begin(mapView.viewName.c_str(), &mapView.opened, flags))
 	{
 		mapView.toolbar(this);
@@ -596,7 +600,11 @@ void BrowEdit::showMapWindow(MapView& mapView, float deltaTime)
 		}
 
 	}
-	if (ImGui::IsWindowFocused() || (ImGui::IsWindowHovered() && (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1) || ImGui::IsMouseClicked(2))))
+	if (mapView.focusWanted > 0)
+		mapView.focusWanted = ImGui::IsWindowFocused() ? 0 : mapView.focusWanted - 1;
+	// while another view is taking the focus, it is the active one
+	bool otherWanted = std::any_of(mapViews.begin(), mapViews.end(), [&](const MapView& v) { return v.focusWanted > 0 && &v != &mapView; });
+	if (!otherWanted && (ImGui::IsWindowFocused() || (ImGui::IsWindowHovered() && (ImGui::IsMouseClicked(0) || ImGui::IsMouseClicked(1) || ImGui::IsMouseClicked(2)))))
 	{
 		if (activeMapView != &mapView)
 			std::cout << "Switching map to " << mapView.viewName<<std::endl;
