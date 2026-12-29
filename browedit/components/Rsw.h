@@ -125,9 +125,7 @@ public:
 	{
 	public:
 		std::string name;
-		std::vector<KeyFrame*> frames;
-		KeyFrame* getBeforeFrame(float time);
-		KeyFrame* getAfterFrame(float time);
+		std::vector<KeyFrame*> frames;   // in time order (cinematic::segmentAt finds a time's keyframes)
 	};
 
 	class CameraTarget
