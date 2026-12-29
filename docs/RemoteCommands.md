@@ -106,7 +106,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `ground.copy` | heights, textures, walls and walkability of an area of another open map, to a place on the active one; `raise` |
 | `objects.copy` | the objects standing in an area of another open map, to a place on the active one, keeping their height above the ground |
 | `ground.textures` | the textures the ground uses, with tile counts |
-| `ground.at` | one cell: ground height, texture, walkability and its height |
+| `ground.at` | one cell: ground height, texture (with its turn, scale and corners on the image), walkability and its height |
 | `walk.get` | walkability as text, one character a cell, north first |
 | `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
 | `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
