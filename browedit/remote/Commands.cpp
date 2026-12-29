@@ -108,9 +108,10 @@ namespace remote
 					fail("\"" + required.get<std::string>() + "\" is required");
 			for (const auto& [key, item] : value.items())
 			{
-				if (!properties.contains(key))
+				if (properties.contains(key))
+					validate(item, properties[key], where + "." + key);
+				else if (!schema.value("additionalProperties", false))
 					fail("unknown argument \"" + key + "\"");
-				validate(item, properties[key], where + "." + key);
 			}
 		}
 		if (value.is_array() && schema.contains("items"))

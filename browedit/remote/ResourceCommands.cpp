@@ -61,7 +61,7 @@ namespace remote
 			for (const auto& [lower, name] : found)
 				if ((int)list.size() < limit)
 					list.push_back(name);
-			return json{ { folder == "model" ? "models" : "textures", list }, { "total", found.size() } };
+			return json{ { folder == "model" ? "models" : folder == "wav" ? "sounds" : "textures", list }, { "total", found.size() } };
 		}
 
 		json findArgs(const std::string& example, const std::string& folderExample)
@@ -84,5 +84,9 @@ namespace remote
 		commands.add("textures.find", "Finds ground textures (.bmp, .tga, .jpg, .png). Names are relative to data\\texture\\, as the ground refers to them. Filter by part of the name, by folder, or by a game map that uses them.",
 			findArgs("grass", "prontera"),
 			[](BrowEdit* browEdit, const json& args) { return find(browEdit, args, "texture", { ".bmp", ".tga", ".jpg", ".png" }); });
+
+		commands.add("sounds.find", "Finds sounds (.wav) to place. Names are relative to data\\wav\\, as objects_add_sound takes them. Filter by part of the name, by folder, or by a game map that uses them.",
+			findArgs("water", "effect"),
+			[](BrowEdit* browEdit, const json& args) { return find(browEdit, args, "wav", { ".wav" }); });
 	}
 }
