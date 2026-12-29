@@ -98,8 +98,10 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
-| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all` |
-| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list |
+| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
+| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces |
+| `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
+| `ground.walls` | textures the walls where neighbouring tiles differ in height (cliffs), as Wall Edit mode; `width`, `offset`, `top`, `bottom`, `flip`; `remove` |
 | `ground.textures` | the textures the ground uses, with tile counts |
 | `ground.at` | one cell: ground height, texture, walkability and its height |
 | `walk.get` | walkability as text, one character a cell, north first |
@@ -223,7 +225,7 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
   back. The picker's camera draws upside down (the GUI flips the thumbnails when showing
   them); previews turn the picture upright.
 
-### M8: ground detail
+### M8: ground detail (done)
 - `ground.paint` turns and flips: `rotate` (0, 90, 180, 270) and `flip` (horizontal,
   vertical), as the texture brush's flips do, so edge and corner pieces (a path's side,
   a curve) can face any way. With `scale: 1` each tile shows the whole texture, as edge
@@ -233,6 +235,11 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
 - `ground.walls {area, texture, ...}`: textures on the sides between tiles of different
   height (cliffs, terraces, a well's edge), as Wall Edit mode adds them: width, offset,
   top and bottom from the heights or given; `remove` and flips too.
+- Walls need a drop: `ground.heights` keeps corners shared between neighbouring tiles
+  together, which makes slopes. `edge: "cliff"` moves whole tiles instead.
+- Found on the way: Wall Edit mode lost one wall of a corner tile (its east and north
+  walls share a cube, and one change per wall put the other's id back), fixed on
+  `feature/fix-wall-corners`.
 
 ### M9: copying from a reference map
 - `objects.copy {from, area, to}` and `ground.copy {from, area, to}`: objects, or ground

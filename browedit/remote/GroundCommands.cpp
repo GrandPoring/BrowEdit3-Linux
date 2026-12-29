@@ -189,6 +189,73 @@ namespace remote
 			return -h;
 		}
 
+		// A texture's turn on the ground: turn in quarter turns clockwise, seen from above
+		// with north up, after flipping east-west if flipped. Works on a point of one copy
+		// of the texture (0 to 1 each way), so neighbouring tiles still join.
+		struct Orientation
+		{
+			int turn = 0; // 0 to 3
+			bool flipped = false;
+			int code() const { return turn + (flipped ? 4 : 0); }
+		};
+
+		glm::vec2 orient(glm::vec2 p, const Orientation& o)
+		{
+			if (o.flipped)
+				p.x = 1 - p.x;
+			for (int i = 0; i < o.turn; i++)
+				p = glm::vec2(1 - p.y, p.x);
+			return p;
+		}
+
+		Orientation orientationFrom(const json& args)
+		{
+			Orientation o;
+			int rotate = args.value("rotate", 0);
+			if (rotate % 90 != 0)
+				throw Error("arguments", "args.rotate: 0, 90, 180 or 270");
+			o.turn = ((rotate / 90) % 4 + 4) % 4;
+			std::string flip = args.value("flip", std::string("none"));
+			if (flip == "horizontal")
+				o.flipped = true;
+			else if (flip == "vertical") // a north-south flip is an east-west flip turned half way
+			{
+				o.flipped = true;
+				o.turn = (o.turn + 2) % 4;
+			}
+			return o;
+		}
+
+		// A tile's texture coordinates, corner by corner (v1 to v4), for tile x, y in a copy
+		// repeating every scale tiles. The ground's texture coordinates run upside down
+		// (as the texture brush's), hence 1 - y.
+		void tileCoordinates(Gnd::Tile* tile, int x, int y, int scale, const Orientation& o)
+		{
+			glm::vec2* corners[4] = { &tile->v1, &tile->v2, &tile->v3, &tile->v4 };
+			for (int k = 0; k < 4; k++)
+			{
+				glm::vec2 p(((x % scale) + k % 2) / (float)scale, ((y % scale) + k / 2) / (float)scale);
+				p = orient(p, o);
+				*corners[k] = glm::vec2(p.x, 1 - p.y);
+			}
+		}
+
+		// Which turn a tile shows, from the directions its texture runs along its sides.
+		int orientationOf(const Gnd::Tile* tile)
+		{
+			glm::vec2 du = tile->v2 - tile->v1, dv = tile->v3 - tile->v1;
+			auto sign = [](glm::vec2 v) { return glm::ivec2(std::abs(v.x) >= std::abs(v.y) ? (v.x > 0 ? 1 : -1) : 0, std::abs(v.y) > std::abs(v.x) ? (v.y > 0 ? 1 : -1) : 0); };
+			for (int code = 0; code < 8; code++)
+			{
+				Orientation o{ code % 4, code >= 4 };
+				Gnd::Tile probe;
+				tileCoordinates(&probe, 0, 0, 1, o);
+				if (sign(probe.v2 - probe.v1) == sign(du) && sign(probe.v3 - probe.v1) == sign(dv))
+					return code;
+			}
+			return 0;
+		}
+
 		const std::map<std::string, int> walkTypes = { { "walkable", 0 }, { "blocked", 1 }, { "water", 3 }, { "cliff", 5 } };
 
 		std::string walkName(int type)
@@ -338,7 +405,7 @@ namespace remote
 
 		// --- Heights -------------------------------------------------------------------
 
-		commands.add("ground.heights", "Shapes the ground over a region (area, circle with falloff, or all): raise (by amount, negative lowers), set (to height), flatten (to height, or the region's average), smooth (iterations), noise (hills: amplitude, scale in cells, seed). Heights are world units, up positive; a cell is 5 wide. Walkability doesn't follow by itself: run walk_from_ground after shaping. One undo step.",
+		commands.add("ground.heights", "Shapes the ground over a region (area, circle with falloff, or all): raise (by amount, negative lowers), set (to height), flatten (to height, or the region's average), smooth (iterations), noise (hills: amplitude, scale in cells, seed). Heights are world units, up positive; a cell is 5 wide. edge: cliff moves whole tiles, leaving a vertical drop (for ground_walls). Walkability doesn't follow by itself: run walk_from_ground after shaping. One undo step.",
 			{ { "type", "object" },
 			  { "properties", regionProperties({
 				{ "operation", { { "type", "string" }, { "enum", { "raise", "set", "flatten", "smooth", "noise" } } } },
@@ -347,7 +414,8 @@ namespace remote
 				{ "iterations", integerArg("smooth: passes (default 2)", 1, 50) },
 				{ "amplitude", numberArg("noise: the hills' height, world units (default 10)") },
 				{ "scale", numberArg("noise: the hills' size in cells (default 16)") },
-				{ "seed", integerArg("noise: a different number, different hills (default 1)", 0, 1000000) } }) },
+				{ "seed", integerArg("noise: a different number, different hills (default 1)", 0, 1000000) },
+				{ "edge", { { "type", "string" }, { "enum", { "slope", "cliff" } }, { "description", "slope (default): corners shared with neighbouring tiles move together, so the ground stays joined. cliff: whole tiles move (those whose middle is in the region), leaving a drop to their neighbours that ground_walls can texture" } } } }) },
 			  { "required", { "operation" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
@@ -355,6 +423,9 @@ namespace remote
 				Gnd* gnd = groundOf(map);
 				Region region = regionFrom(args);
 				std::string op = args["operation"];
+				bool cliff = args.value("edge", std::string("slope")) == "cliff";
+				if (cliff && op == "smooth")
+					throw Error("arguments", "args.edge: smooth joins cliffs up; it takes no edge");
 				if (op == "raise" && !args.contains("amount"))
 					throw Error("arguments", "args.amount: needed to raise");
 				if (op == "set" && !args.contains("height"))
@@ -374,6 +445,14 @@ namespace remote
 							glm::vec2 c = vertexCell(v.x, v.y);
 							w[k] = region.weight(c.x, c.y);
 							any = any || w[k] > 0;
+						}
+						if (cliff)
+						{
+							// Whole tiles, by their middle: their corners part from the neighbours'.
+							glm::vec2 c = tileCentre(x, y);
+							float t = region.weight(c.x, c.y) >= 0.5f ? 1.0f : 0.0f;
+							w = { t, t, t, t };
+							any = t > 0;
 						}
 						if (any)
 						{
@@ -495,7 +574,9 @@ namespace remote
 			{ { "type", "object" },
 			  { "properties", regionProperties({
 				{ "texture", stringArg("e.g. 유저인터페이스\\grass.bmp") },
-				{ "scale", integerArg("Tiles per copy of the texture (default 4)", 1, 64) } }) },
+				{ "scale", integerArg("Tiles per copy of the texture (default 4; 1 puts the whole texture on each tile, as edge and corner pieces are drawn)", 1, 64) },
+				{ "rotate", integerArg("Degrees clockwise seen from above, north up: 0, 90, 180 or 270", 0, 270) },
+				{ "flip", { { "type", "string" }, { "enum", { "none", "horizontal", "vertical" } }, { "description", "Mirror east-west (horizontal) or north-south (vertical), before turning" } } } }) },
 			  { "required", { "texture" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
@@ -507,6 +588,7 @@ namespace remote
 				if (!util::FileIO::exists("data\\texture\\" + texture))
 					throw Error("editor", "no texture " + args["texture"].get<std::string>() + " under data\\texture\\ (textures_find finds them)");
 				int scale = args.value("scale", 4);
+				Orientation orientation = orientationFrom(args);
 
 				auto group = new GroupAction("remote: paint " + args["texture"].get<std::string>());
 				int textureIndex = -1;
@@ -531,14 +613,7 @@ namespace remote
 							continue;
 						auto cube = gnd->cubes[x][y];
 						auto tile = new Gnd::Tile();
-						float step = 1.0f / scale;
-						glm::vec2 start((x % scale) * step, (y % scale) * step);
-						tile->v1 = start;
-						tile->v2 = start + glm::vec2(step, 0);
-						tile->v3 = start + glm::vec2(0, step);
-						tile->v4 = start + glm::vec2(step, step);
-						for (int i = 0; i < 4; i++)
-							tile->texCoords[i].y = 1 - tile->texCoords[i].y;
+						tileCoordinates(tile, x, y, scale, orientation);
 						tile->textureIndex = (short)textureIndex;
 						tile->lightmapIndex = 0;
 						tile->color = glm::ivec4(255, 255, 255, 255);
@@ -561,6 +636,194 @@ namespace remote
 				}
 				map->doAction(group, browEdit);
 				return json{ { "tiles", painted }, { "texture", args["texture"] } };
+			});
+
+		commands.add("ground.tiles", "The ground's textures over an area as text, two characters a tile (a tile is 2 x 2 cells): a letter for the texture (legend gives them) and a digit for its turn: 0 to 3 quarter turns clockwise seen from above, 4 to 7 the same after an east-west flip, as ground_paint's rotate and flip make them. '..' is a tile with no texture. North first; at most 10000 tiles a call.",
+			{ { "type", "object" },
+			  { "properties", { { "area", { { "type", "object" }, { "description", "A rectangle of cells, inclusive (default the whole map)" },
+				{ "properties", { { "x1", integerArg("", 0, 100000) }, { "y1", integerArg("", 0, 100000) }, { "x2", integerArg("", 0, 100000) }, { "y2", integerArg("", 0, 100000) } } },
+				{ "required", { "x1", "y1", "x2", "y2" } } } } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Gnd* gnd = groundOf(activeMap(browEdit));
+				int x1 = 0, y1 = 0, x2 = gnd->width - 1, y2 = gnd->height - 1; // tiles
+				if (args.contains("area"))
+				{
+					const json& a = args["area"];
+					x1 = std::max(0, std::min(a["x1"].get<int>(), a["x2"].get<int>()) / 2);
+					x2 = std::min(gnd->width - 1, std::max(a["x1"].get<int>(), a["x2"].get<int>()) / 2);
+					y1 = std::max(0, std::min(a["y1"].get<int>(), a["y2"].get<int>()) / 2);
+					y2 = std::min(gnd->height - 1, std::max(a["y1"].get<int>(), a["y2"].get<int>()) / 2);
+				}
+				if (x1 > x2 || y1 > y2)
+					throw Error("editor", "the area is off the map");
+				if ((x2 - x1 + 1) * (y2 - y1 + 1) > 10000)
+					throw Error("arguments", "args.area: at most 10000 tiles a call");
+				const std::string letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+				std::map<int, char> letterOf;
+				json legend = json::object();
+				json rows = json::array();
+				for (int y = y2; y >= y1; y--)
+				{
+					std::string row;
+					for (int x = x1; x <= x2; x++)
+					{
+						int t = gnd->cubes[x][y]->tileUp;
+						if (t < 0 || t >= (int)gnd->tiles.size() || gnd->tiles[t]->textureIndex < 0 || gnd->tiles[t]->textureIndex >= (int)gnd->textures.size())
+						{
+							row += "..";
+							continue;
+						}
+						int texture = gnd->tiles[t]->textureIndex;
+						if (!letterOf.count(texture))
+						{
+							char letter = letterOf.size() < letters.size() ? letters[letterOf.size()] : '?';
+							letterOf[texture] = letter;
+							legend[std::string(1, letter)] = util::gameToUtf8(gnd->textures[texture]->file);
+						}
+						row += letterOf[texture];
+						row += (char)('0' + orientationOf(gnd->tiles[t]));
+					}
+					rows.push_back(row);
+				}
+				return json{ { "tiles", { { "x1", x1 }, { "y1", y1 }, { "x2", x2 }, { "y2", y2 } } }, { "cells", { { "x1", 2 * x1 }, { "y1", 2 * y1 }, { "x2", 2 * x2 + 1 }, { "y2", 2 * y2 + 1 } } },
+					{ "rows", rows }, { "legend", legend } };
+			});
+
+		commands.add("ground.walls", "Textures the walls between neighbouring tiles of different height (cliffs, terraces, steps), as Wall Edit mode: over a region's tiles, wherever the ground drops at least min_height (default 1). width: tiles one copy of the texture spans along the wall (default 4); offset shifts it; top and bottom fix the texture's edges to heights (default: the wall's own, straight across when straight is true). flip mirrors the texture. remove: true takes the walls away instead. One undo step.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "texture", stringArg("e.g. 필드바닥\\휘겔필드18.bmp") },
+				{ "width", integerArg("Tiles a copy of the texture spans (default 4)", 1, 64) },
+				{ "offset", integerArg("Tiles to shift the texture along the wall (default 0)", -64, 64) },
+				{ "top", numberArg("Height of the texture's top edge (default: each wall's own top)") },
+				{ "bottom", numberArg("Height of the texture's bottom edge (default: each wall's own bottom)") },
+				{ "straight", booleanArg("One top and bottom for a whole run of wall (default true)") },
+				{ "flip", { { "type", "string" }, { "enum", { "none", "horizontal", "vertical" } } } },
+				{ "min_height", numberArg("Smallest drop that gets a wall (default 1)") },
+				{ "remove", booleanArg("Take the walls away (default false)") } }) } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				MapView* view = activeView(browEdit);
+				Map* map = view->map;
+				Gnd* gnd = groundOf(map);
+				json regionArgs = args;
+				if (!args.contains("area") && !args.contains("circle"))
+					regionArgs["all"] = true;
+				Region region = regionFrom(regionArgs);
+				bool remove = args.value("remove", false);
+				if (!remove && !args.contains("texture"))
+					throw Error("arguments", "args.texture: needed unless remove");
+				float minHeight = args.value("min_height", 1.0f);
+
+				// Wall Edit mode's walls: (x, y, 1) is the east side of tile x, y; (x, y, 2) its north side.
+				std::vector<glm::ivec3> walls;
+				for (int x = 0; x < gnd->width; x++)
+					for (int y = 0; y < gnd->height; y++)
+					{
+						glm::vec2 c = tileCentre(x, y);
+						if (region.weight(c.x, c.y) < 0.5f)
+							continue;
+						auto cube = gnd->cubes[x][y];
+						if (x + 1 < gnd->width)
+						{
+							auto n = gnd->cubes[x + 1][y];
+							float drop = std::max(std::abs(cube->h2 - n->h1), std::abs(cube->h4 - n->h3));
+							if (remove ? cube->tileSide != -1 : drop >= minHeight)
+								walls.push_back(glm::ivec3(x, y, 1));
+						}
+						if (y + 1 < gnd->height)
+						{
+							auto n = gnd->cubes[x][y + 1];
+							float drop = std::max(std::abs(cube->h3 - n->h1), std::abs(cube->h4 - n->h2));
+							if (remove ? cube->tileFront != -1 : drop >= minHeight)
+								walls.push_back(glm::ivec3(x, y, 2));
+						}
+					}
+				if (walls.empty())
+					return json{ { "walls", 0 } };
+
+				std::string label = remove ? "remote: remove walls" : "remote: walls " + args["texture"].get<std::string>();
+				return asOneStep(browEdit, map, label, [&]()
+				{
+					int textureIndex = -1;
+					if (!remove)
+					{
+						std::string texture = util::utf8ToGame(args["texture"].get<std::string>());
+						std::replace(texture.begin(), texture.end(), '/', '\\');
+						if (!util::FileIO::exists("data\\texture\\" + texture))
+							throw Error("editor", "no texture " + args["texture"].get<std::string>() + " under data\\texture\\ (textures_find finds them)");
+						for (size_t i = 0; i < gnd->textures.size(); i++)
+							if (util::iequals(gnd->textures[i]->file, texture))
+								textureIndex = (int)i;
+						if (textureIndex < 0)
+						{
+							map->doAction(new GndTextureAddAction(texture), browEdit);
+							textureIndex = (int)gnd->textures.size() - 1;
+						}
+					}
+
+					// Wall Edit mode reads its settings from the active view and works on the
+					// map's wall selection: set them for this call, then put them back.
+					struct
+					{
+						int textureSelected, wallWidth, wallOffset;
+						glm::vec2 textureEditUv1, textureEditUv2;
+						bool textureBrushFlipD, textureBrushFlipH, textureBrushFlipV, wallTopAuto, wallBottomAuto, wallAutoStraight;
+						float wallTop, wallBottom;
+					} saved = { view->textureSelected, view->wallWidth, view->wallOffset, view->textureEditUv1, view->textureEditUv2,
+						view->textureBrushFlipD, view->textureBrushFlipH, view->textureBrushFlipV, view->wallTopAuto, view->wallBottomAuto,
+						view->wallAutoStraight, view->wallTop, view->wallBottom };
+					std::vector<glm::ivec3> savedSelection = map->wallSelection;
+					MapView* savedActive = browEdit->activeMapView;
+					browEdit->activeMapView = view;
+					view->textureSelected = textureIndex;
+					view->textureEditUv1 = glm::vec2(0, 0);
+					view->textureEditUv2 = glm::vec2(1, 1);
+					view->textureBrushFlipD = false;
+					view->textureBrushFlipH = args.value("flip", std::string()) == "horizontal";
+					view->textureBrushFlipV = args.value("flip", std::string()) == "vertical";
+					view->wallWidth = args.value("width", 4);
+					view->wallOffset = args.value("offset", 0);
+					view->wallTopAuto = !args.contains("top");
+					view->wallTop = args.contains("top") ? -args["top"].get<float>() : 0.0f;
+					view->wallBottomAuto = !args.contains("bottom");
+					view->wallBottom = args.contains("bottom") ? -args["bottom"].get<float>() : 0.0f;
+					view->wallAutoStraight = args.value("straight", true);
+					map->wallSelection = walls;
+					auto restore = [&]()
+					{
+						view->textureSelected = saved.textureSelected;
+						view->textureEditUv1 = saved.textureEditUv1;
+						view->textureEditUv2 = saved.textureEditUv2;
+						view->textureBrushFlipD = saved.textureBrushFlipD;
+						view->textureBrushFlipH = saved.textureBrushFlipH;
+						view->textureBrushFlipV = saved.textureBrushFlipV;
+						view->wallWidth = saved.wallWidth;
+						view->wallOffset = saved.wallOffset;
+						view->wallTopAuto = saved.wallTopAuto;
+						view->wallTop = saved.wallTop;
+						view->wallBottomAuto = saved.wallBottomAuto;
+						view->wallBottom = saved.wallBottom;
+						view->wallAutoStraight = saved.wallAutoStraight;
+						map->wallSelection = savedSelection;
+						browEdit->activeMapView = savedActive;
+					};
+					try
+					{
+						if (remove)
+							map->wallRemoveSelected(browEdit);
+						else
+							map->wallReApplySelected(browEdit);
+					}
+					catch (...)
+					{
+						restore();
+						throw;
+					}
+					restore();
+					return json{ { "walls", walls.size() } };
+				});
 			});
 
 		commands.add("ground.textures", "The textures the active map's ground uses, with how many tiles show each.",
