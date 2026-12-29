@@ -102,6 +102,8 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
 | `ground.walls` | textures the walls where neighbouring tiles differ in height (cliffs), as Wall Edit mode; `width`, `offset`, `top`, `bottom`, `flip`; `remove` |
+| `ground.copy` | heights, textures, walls and walkability of an area of another open map, to a place on the active one; `raise` |
+| `objects.copy` | the objects standing in an area of another open map, to a place on the active one, keeping their height above the ground |
 | `ground.textures` | the textures the ground uses, with tile counts |
 | `ground.at` | one cell: ground height, texture, walkability and its height |
 | `walk.get` | walkability as text, one character a cell, north first |
@@ -241,11 +243,15 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
   walls share a cube, and one change per wall put the other's id back), fixed on
   `feature/fix-wall-corners`.
 
-### M9: copying from a reference map
+### M9: copying from a reference map (done)
 - `objects.copy {from, area, to}` and `ground.copy {from, area, to}`: objects, or ground
   (heights, textures, walls, walkability), from an area of another open map to a place on
   the active one, as copy and paste between maps do in the GUI. For borrowing a whole
   corner of a game map: Prontera's fountain square, a Payon stair.
+- `to` is where the area's south-west corner goes. The ground goes tile by tile, so
+  areas and places round to even cells. Baked shadows aren't copied: bake again.
+- Objects keep their group, rotation, scale and properties; their height is kept above
+  the ground, so they sit on whatever ground is under them on the new map.
 
 ### M10: smaller
 - Water zones one at a time (`water.set {zone}`), fog (`fog.get`, `fog.set`).

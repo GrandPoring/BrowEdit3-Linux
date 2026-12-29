@@ -95,15 +95,16 @@ namespace remote
 		return "object";
 	}
 
+	std::string groupOf(Node* node)
+	{
+		std::string group;
+		for (Node* p = node->parent; p && p->parent; p = p->parent)
+			group = p->name + (group.empty() ? "" : "\\" + group);
+		return group;
+	}
+
 	namespace
 	{
-		std::string groupOf(Node* node)
-		{
-			std::string group;
-			for (Node* p = node->parent; p && p->parent; p = p->parent)
-				group = p->name + (group.empty() ? "" : "\\" + group);
-			return group;
-		}
 
 		json position(Map* map, RswObject* object)
 		{
@@ -232,6 +233,7 @@ namespace remote
 		addEditCommands(*this);
 		addGroundCommands(*this);
 		addPreviewCommands(*this);
+		addCopyCommands(*this);
 
 		add("batch", "Runs several commands in order as one undo step, all or nothing: if one fails, the ones before it are taken back and the error says which (commands[i]). For many small changes in one call. Not for map_*, editor_*, edit_*, light_bake or batch itself. Commands in a batch see models added earlier in it, but walk_from_ground needs them drawn first: run it after the batch.",
 			{ { "type", "object" },
@@ -312,6 +314,17 @@ namespace remote
 				throw Error("arguments", "args.name: a map name, like prontera");
 			return "data\\" + file + ".rsw";
 		}
+	}
+
+	Map* openMap(BrowEdit* browEdit, const std::string& name)
+	{
+		std::string file = mapFile(name);
+		for (auto map : browEdit->maps)
+			if (util::iequals(map->name, file))
+				for (auto& view : browEdit->mapViews)
+					if (view.map == map && view.opened)
+						return map;
+		throw Error("editor", "the map " + name + " isn't open (map_open it first; keep it open as a reference)");
 	}
 
 	void addMapCommands(Commands& commands)

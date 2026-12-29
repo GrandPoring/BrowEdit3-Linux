@@ -311,6 +311,40 @@ def ground_detail(editor, grfs):
     editor.call("map.close", discard_changes=True)
 
 
+def copy_between_maps(editor):
+    """objects.copy and ground.copy from a reference map."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_source", width=8, height=8)
+    editor.call("ground.heights", operation="set", area={"x1": 2, "y1": 2, "x2": 5, "y2": 5}, height=10, edge="cliff")
+    editor.call("walk.set", type="blocked", area={"x1": 2, "y1": 2, "x2": 3, "y2": 3})
+    editor.call("objects.add_light", x=4, y=4, range=33)
+    editor.call("map.new", name="e2e_target", width=8, height=8)
+    missing = editor.call("ground.copy", **{"from": "nowhere", "area": {"x1": 0, "y1": 0, "x2": 7, "y2": 7}, "to": {"x": 0, "y": 0}})
+    check(not missing["ok"] and "isn't open" in missing["error"]["message"], "ground.copy from a map that isn't open")
+    ground = editor.call("ground.copy", **{"from": "e2e_source", "area": {"x1": 2, "y1": 2, "x2": 5, "y2": 5}, "to": {"x": 8, "y": 8}})
+    check(ground["ok"] and ground["result"]["tiles"] == 4 and ground["result"]["cells"] == 16, "ground.copy: 4 tiles, 16 cells")
+    at = editor.call("ground.at", x=9, y=9)["result"]
+    check(near(at["ground_height"], 10) and near(editor.call("ground.at", x=7, y=9)["result"]["ground_height"], 0),
+          "ground.copy moves the heights to the new place")
+    check(at["walk"] == "blocked" and editor.call("ground.at", x=10, y=10)["result"]["walk"] == "walkable",
+          "ground.copy brings walkability")
+    objects = editor.call("objects.copy", **{"from": "e2e_source", "area": {"x1": 0, "y1": 0, "x2": 7, "y2": 7}, "to": {"x": 6, "y": 6}})
+    check(objects["ok"] and objects["result"]["copied"] == 1, "objects.copy: the light")
+    light = editor.call("objects.list", type="light")["result"]["objects"]
+    check(len(light) == 1 and near(light[0]["position"]["x"], 10) and near(light[0]["position"]["y"], 10)
+          and near(editor.call("objects.get", id=light[0]["id"])["result"]["properties"]["range"], 33),
+          "the copy keeps its place in the area, its height above ground and its properties")
+    history = editor.call("edit.history", limit=2)["result"]["undo"]
+    check(history[0].startswith("remote: copy objects") and history[1].startswith("remote: copy ground"), "each copy is one undo step")
+    editor.call("edit.undo")
+    editor.call("edit.undo")
+    check(editor.call("objects.list")["result"]["total"] == 0 and near(editor.call("ground.at", x=9, y=9)["result"]["ground_height"], 0),
+          "undo takes the copies back")
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+
+
 def previews(editor, grfs):
     """textures.preview and models.preview: one picture for a list of names."""
     missing = editor.call("textures.preview", textures=["no\\such.bmp", "nor\\this.bmp"], size=64)
@@ -519,6 +553,7 @@ def main():
             ground_and_light(editor, ro, grfs)
             previews(editor, grfs)
             ground_detail(editor, grfs)
+            copy_between_maps(editor)
 
             # Several clients at once, each answered.
             answers = []
