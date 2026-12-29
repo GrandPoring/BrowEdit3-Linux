@@ -71,14 +71,22 @@ Pictures that scripts, tests and assistants take to see whether a map looks righ
 - [x] `view.stats`: models in view and their triangles (the heaviest ten), lights,
       effects and sounds in view.
 
-### M14: map.resize
+### M14: map.resize (done)
 The 0.4 notes list it as a known limit: the GUI's crop has no undo, keeps objects outside
 the new edges and leaks the tiles it cuts.
-- [ ] `map.resize {left, right, top, bottom}` in tiles, growing (new tiles flat, with a
-      texture given) or shrinking each side. Objects move with the ground; those left
-      outside are removed and listed in the answer. Water zones, walkability and the
-      lightmap follow. One undo step.
-- [ ] The GUI's crop on the same code, so it gains undo and the fixes.
+- [x] `map.resize {left, right, top, bottom}` in tiles, growing (new ground flat at a
+      `height`, walkable, painted with a `texture` if given) or cutting each side. Objects
+      move with the ground; those left off the map are deleted and listed. Water zones
+      and walkability follow. One undo step. The bookkeeping is in `browedit/MapResize.h`
+      (unit tests), the change in `MapResizeAction`.
+- [x] The GUI's crop on the same code: undo, objects off the map removed, the cut tiles
+      freed with the undo step.
+- Upstream bugs fixed on the way: walkability wasn't drawn on added ground (its renderer
+  kept the first size's chunks); the crop clamped the water split's width by the map's
+  height and the other way round; the crop window returned between ImGui's Begin and
+  End when a map had no ground.
+- Lightmaps aren't redone: bake again after a resize. Tiles of cut ground stay in the
+  ground file's list until Optimize tiles (the undo step needs them).
 
 ### M15: leftovers
 - [ ] The "data folder not found" warning box: it shows only when BrowEdit's own `data/`

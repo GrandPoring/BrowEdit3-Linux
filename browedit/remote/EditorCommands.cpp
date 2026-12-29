@@ -8,6 +8,10 @@
 #include <browedit/Map.h>
 #include <browedit/MapView.h>
 #include <browedit/Node.h>
+#include <browedit/MapResize.h>
+#include <browedit/actions/DeleteObjectAction.h>
+#include <browedit/actions/GroupAction.h>
+#include <browedit/actions/MapResizeAction.h>
 #include <browedit/components/Gat.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Rsw.h>
@@ -467,6 +471,63 @@ namespace remote
 				browEdit->mapViews.push_back(MapView(map, file + "#0"));
 				browEdit->activeMapView = &browEdit->mapViews.back();
 				return mapInfo(map);
+			});
+
+		commands.add("map.resize", "Grows or shrinks the active map at its edges, in ground tiles (a tile is 2 x 2 cells): left (west), right (east), top (north), bottom (south); positive adds, negative cuts. New ground is flat at height (default 0) and walkable; texture paints it (as ground.paint, scale default 4), else it's left untextured as map.new's. Objects move with the ground; those left off the map are deleted and listed. Cells move by (2 x left, 2 x bottom). Water zones and walkability follow; bake the light again after. One undo step.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "left", integerArg("Tiles to add on the west (negative cuts)", -1024, 1024) },
+				{ "right", integerArg("On the east", -1024, 1024) },
+				{ "top", integerArg("On the north", -1024, 1024) },
+				{ "bottom", integerArg("On the south", -1024, 1024) },
+				{ "height", numberArg("Height of new ground, up positive (default 0)") },
+				{ "texture", stringArg("Paint new ground with this texture (textures_find), e.g. 유저인터페이스\\grass.bmp") },
+				{ "scale", integerArg("The texture's scale, as ground.paint's (default 4)", 1, 64) } } } },
+			[&commands](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				auto gnd = map->rootNode->getComponent<Gnd>();
+				auto gat = map->rootNode->getComponent<Gat>();
+				if (!gnd || !gat || !map->rootNode->getComponent<Rsw>())
+					throw Error("editor", "the map has no ground or walkability");
+				mapresize::Margins m{ args.value("left", 0), args.value("right", 0), args.value("top", 0), args.value("bottom", 0) };
+				if (m.left == 0 && m.right == 0 && m.top == 0 && m.bottom == 0)
+					throw Error("arguments", "args: nothing to change");
+				mapresize::Plan plan;
+				if (!mapresize::plan(gnd->width, gnd->height, m, plan))
+					throw Error("arguments", "args: the map would be less than a tile wide");
+				if (plan.width > 1024 || plan.height > 1024)
+					throw Error("arguments", "args: at most 1024 tiles each way");
+				return asOneStep(browEdit, map, "remote: resize to " + std::to_string(plan.width) + " x " + std::to_string(plan.height), [&]()
+				{
+					auto group = new GroupAction("remote: resize");
+					json removed = json::array();
+					for (const auto& ref : listObjects(map))
+						if (!mapresize::keeps(plan, glm::vec2(ref.object->position.x, ref.object->position.z)))
+						{
+							removed.push_back(objectSummary(map, ref));
+							group->addAction(new DeleteObjectAction(ref.node));
+						}
+					group->addAction(new MapResizeAction(plan, args.value("height", 0.0f)));
+					map->doAction(group, browEdit);
+
+					if (args.contains("texture"))
+					{
+						int w = plan.width * 2, h = plan.height * 2;
+						int east = 2 * (m.left + plan.oldWidth), north = 2 * (m.bottom + plan.oldHeight);
+						std::vector<json> areas;
+						if (m.left > 0) areas.push_back({ { "x1", 0 }, { "y1", 0 }, { "x2", 2 * m.left - 1 }, { "y2", h - 1 } });
+						if (m.right > 0) areas.push_back({ { "x1", east }, { "y1", 0 }, { "x2", w - 1 }, { "y2", h - 1 } });
+						if (m.bottom > 0) areas.push_back({ { "x1", 0 }, { "y1", 0 }, { "x2", w - 1 }, { "y2", 2 * m.bottom - 1 } });
+						if (m.top > 0) areas.push_back({ { "x1", 0 }, { "y1", north }, { "x2", w - 1 }, { "y2", h - 1 } });
+						for (const auto& area : areas)
+							commands.run(browEdit, "ground.paint", { { "texture", args["texture"] }, { "area", area }, { "scale", args.value("scale", 4) } });
+					}
+					json info = mapInfo(map);
+					info["removed"] = removed;
+					info["cells_moved_by"] = { { "x", 2 * m.left }, { "y", 2 * m.bottom } };
+					return info;
+				});
 			});
 	}
 }

@@ -540,6 +540,57 @@ def checking_pictures(editor):
     editor.call("map.close", discard_changes=True)
 
 
+def resize(editor):
+    """map.resize both ways: objects move with the ground or go, walkability and water
+    follow, undo and redo, kept through a save."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_resize", width=20, height=20)
+    near_light = editor.call("objects.add_light", x=10, y=10)["result"]["id"]
+    corner_light = editor.call("objects.add_light", x=2, y=2)["result"]["id"]
+    editor.call("ground.heights", operation="set", area={"x1": 10, "y1": 10, "x2": 11, "y2": 11}, height=7)
+
+    def lights():
+        return sorted((o["position"]["x"], o["position"]["y"]) for o in editor.call("objects.list", type="light")["result"]["objects"])
+
+    grown = editor.call("map.resize", left=3, bottom=2, right=-1, height=4)
+    check(grown["ok"] and grown["result"]["ground"] == {"width": 22, "height": 22} and grown["result"]["removed"] == []
+          and grown["result"]["cells_moved_by"] == {"x": 6, "y": 4}, "map.resize: 3 tiles on the west, 2 on the south, 1 cut on the east")
+    check(lights() == [(8, 6), (16, 14)], "objects move with the ground")
+    check(near(editor.call("ground.at", x=16, y=14)["result"]["ground_height"], 7), "the ground moves with them")
+    new_ground = editor.call("ground.at", x=1, y=1)["result"]
+    check(near(new_ground["ground_height"], 4) and new_ground["walk"] == "walkable", "new ground: flat at the height, walkable")
+    check(len(editor.call("walk.get")["result"]["rows"]) == 44, "walkability is 44 cells tall")
+    check(editor.call("view.screenshot", width=200, height=150, walk=True)["ok"], "a picture with walkability after growing")
+
+    cut = editor.call("map.resize", left=-5)
+    check(cut["ok"] and len(cut["result"]["removed"]) == 1 and cut["result"]["removed"][0]["type"] == "light",
+          "map.resize: a light left off the map is deleted and listed")
+    check(lights() == [(6, 14)], "the other light moves west")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: resize"), "map.resize is one undo step")
+    editor.call("edit.undo")
+    check(lights() == [(8, 6), (16, 14)] and editor.call("map.info")["result"]["ground"]["width"] == 22, "edit.undo brings the cut back")
+    editor.call("edit.undo")
+    check(lights() == [(2, 2), (10, 10)] and editor.call("map.info")["result"]["ground"] == {"width": 20, "height": 20},
+          "and the first resize")
+    editor.call("edit.redo")
+    check(lights() == [(8, 6), (16, 14)], "edit.redo")
+
+    check(not editor.call("map.resize", left=-30)["ok"], "map.resize: at least a tile left")
+    failed = editor.call("map.resize", top=2, texture="no\\such.bmp")
+    check(not failed["ok"] and editor.call("map.info")["result"]["ground"]["height"] == 22, "a resize that fails is taken back")
+
+    editor.call("water.set", split={"width": 4, "height": 4}, upgrade=True)
+    editor.call("map.resize", right=-19)
+    check(editor.call("water.get")["result"]["split"]["width"] == 3, "water zones: at most one a tile")
+    editor.call("map.save", **{"as": "e2e_resize"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_resize")
+    info = editor.call("map.info")["result"]
+    check(info["ground"] == {"width": 3, "height": 22} and lights() == [], "the resized map is kept through a save")
+    editor.call("map.close", discard_changes=True)
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -617,7 +668,14 @@ def place_model(editor, ro):
     shot = editor.call("view.look_at", object=models[0]["id"], distance=200, pitch=40)
     shot = editor.call("view.screenshot", width=640, height=400)
     check(shot["ok"] and len(image(shot, "placed_model.jpg")) > 5000, "a picture of the placed model")
-    editor.call("map.close")
+    texture = editor.call("textures.find", map="prontera", limit=1)["result"]["textures"][0]
+    grown = editor.call("map.resize", top=3, left=2, texture=texture)
+    check(grown["ok"] and grown["result"]["ground"] == {"width": 42, "height": 43}, "map.resize with a texture")
+    tile = editor.call("ground.at", x=1, y=84)["result"]
+    check(tile.get("texture") == texture, "the new ground is painted")
+    model_at = editor.call("objects.get", id=mid)["result"]["position"]
+    check(near(model_at["x"], 44) and near(model_at["y"], 40), "the fountain moves with the ground")
+    editor.call("map.close", discard_changes=True)
 
 
 def real_map(editor):
@@ -702,7 +760,7 @@ def main():
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
                    "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
                    "cinematic.record", "cinematic.status", "cinematic.cancel", "view.look_from", "view.screenshots",
-                   "view.select", "view.stats"} <= set(names),
+                   "view.select", "view.stats", "map.resize"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -745,6 +803,7 @@ def main():
             water_and_fog(editor)
             cinematic(editor, work)
             checking_pictures(editor)
+            resize(editor)
 
             # Several clients at once, each answered.
             answers = []

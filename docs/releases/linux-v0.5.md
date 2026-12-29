@@ -20,6 +20,10 @@
   lights and effects in view, to find a map's heavy spots). `view.screenshot` leaves out
   the selection's outline (`selection: true` to draw it) and can draw the map's fog
   (`fog: true`).
+- **`map.resize`**: grows or cuts the map at each edge; objects move with the ground,
+  those left off it are deleted and listed; new ground is flat, walkable, and painted if a
+  texture is given. One undo step. The GUI's crop (Height Edit, "Crop or grow map") uses
+  the same code, so it can be undone now.
 
 ## Fixed
 
@@ -35,3 +39,6 @@
 - `editor.ping` gave the editor's version as 0.3 in 0.4.
 - New keyframes from a double-click started at the map's corner; the first keyframe of a
   new shot too (upstream bugs).
+- The GUI's crop had no undo, kept objects that ended up off the map, leaked the tiles it
+  cut, drew no walkability on ground it added, and swapped the water split's width and
+  height limits (upstream bugs).

@@ -81,6 +81,8 @@
     <ClCompile Include="browedit\actions\CinematicChangeAction.cpp" />
     <ClCompile Include="browedit\remote\CinematicCommands.cpp" />
     <ClCompile Include="browedit\Cinematic.cpp" />
+    <ClCompile Include="browedit\MapResize.cpp" />
+    <ClCompile Include="browedit\actions\MapResizeAction.cpp" />
     <ClCompile Include="browedit\LightmapperGpu.cpp" />
     <ClCompile Include="browedit\Map.cpp" />
     <ClCompile Include="browedit\MapView.Cinematicmode.cpp" />
@@ -287,6 +289,8 @@
     <ClInclude Include="browedit\CinematicRecorder.h" />
     <ClInclude Include="browedit\actions\CinematicChangeAction.h" />
     <ClInclude Include="browedit\Cinematic.h" />
+    <ClInclude Include="browedit\MapResize.h" />
+    <ClInclude Include="browedit\actions\MapResizeAction.h" />
     <ClInclude Include="browedit\MapView.h" />
     <ClInclude Include="browedit\math\AABB.h" />
     <ClInclude Include="browedit\math\HermiteCurve.h" />
