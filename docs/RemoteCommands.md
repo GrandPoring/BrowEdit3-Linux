@@ -99,7 +99,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `ground.textures` | the textures the ground uses, with tile counts |
 | `ground.at` | one cell: ground height, texture, walkability and its height |
 | `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
-| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block, raise or ignore; `water`; `max_step` |
+| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
 | `water.get`, `water.set` | level (up positive), type, waves, in every zone |
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |

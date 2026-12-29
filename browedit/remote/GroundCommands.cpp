@@ -502,12 +502,13 @@ namespace remote
 				return json{ { "cells", count } };
 			});
 
-		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; cells under a model with gatCollision are blocked), raise (AutoGat's way: heights follow the model's top), ignore. Set gatCollision false (objects_set) on models people walk under, like arches. Over the whole map unless a region is given. One undo step.",
+		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; a model with gatCollision blocks the cells where it comes lower than clearance above the ground, so trunks and walls block and canopies, roofs and arches don't), raise (AutoGat's way: heights follow the model's top), ignore. A model's gatType (0 or more; objects_set) sets the type of every cell it covers, at any height: gatType 1 on a building keeps its inside blocked. Set gatCollision false on models that shouldn't count at all. Over the whole map unless a region is given. One undo step.",
 			{ { "type", "object" },
 			  { "properties", regionProperties({
 				{ "models", { { "type", "string" }, { "enum", { "block", "raise", "ignore" } } } },
 				{ "water", { { "type", "string" }, { "enum", { "block", "walkable", "ignore" } } } },
-				{ "max_step", numberArg("Height difference to a neighbour that blocks, world units (default 5)") } }) } },
+				{ "max_step", numberArg("Height difference to a neighbour that blocks, world units (default 5)") },
+				{ "clearance", numberArg("models block: geometry higher than this above the ground doesn't block, world units (default 10, about a character's height)") } }) } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
@@ -521,6 +522,7 @@ namespace remote
 				std::string models = args.value("models", std::string("block"));
 				std::string water = args.value("water", std::string("block"));
 				float maxStep = args.value("max_step", 5.0f);
+				float clearance = args.value("clearance", 10.0f);
 
 				std::vector<glm::ivec2> cells;
 				for (int x = 0; x < gat->width; x++)
@@ -537,9 +539,10 @@ namespace remote
 					{
 						auto model = n->getComponent<RswModel>();
 						auto collider = n->getComponent<RswModelCollider>();
-						if (model && collider && model->gatCollision)
+						if (model && collider && (model->gatCollision || model->gatType > -1))
 							colliders.push_back({ model, collider });
 					});
+				std::map<std::pair<int, int>, int> modelType; // cells a model with a gatType covers
 
 				auto heights = new CubeHeightChangeAction<Gat, Gat::Cube>(gat, cells);
 				std::map<std::pair<int, int>, bool> underModel;
@@ -558,12 +561,17 @@ namespace remote
 						for (const auto& m : colliders)
 						{
 							auto collisions = m.collider->getCollisions(ray);
+							if (m.model->gatType > -1 && !collisions.empty())
+								modelType[{ c.x, c.y }] = m.model->gatType;
+							if (!m.model->gatCollision)
+								continue;
 							for (const auto& p : collisions)
 								if (p.y > hit.y + 0.5f)
 								{
-									covered = true;
 									if (models == "raise")
 										top = std::max(top, p.y);
+									else if (p.y < hit.y + clearance)
+										covered = true;
 								}
 						}
 						gat->cubes[c.x][c.y]->heights[i] = -top;
@@ -577,9 +585,10 @@ namespace remote
 						math::Ray ray(mid, glm::vec3(0, -1, 0));
 						float ground = -(gat->cubes[c.x][c.y]->h1 + gat->cubes[c.x][c.y]->h4) / 2;
 						for (const auto& m : colliders)
-							for (const auto& p : m.collider->getCollisions(ray))
-								if (p.y > ground + 0.5f)
-									covered = true;
+							if (m.model->gatCollision)
+								for (const auto& p : m.collider->getCollisions(ray))
+									if (p.y > ground + 0.5f && p.y < ground + clearance)
+										covered = true;
 					}
 					underModel[{ c.x, c.y }] = covered;
 				}
@@ -613,6 +622,9 @@ namespace remote
 						if (under)
 							type = water == "walkable" && type == 0 ? 3 : 1;
 					}
+					auto fromModel = modelType.find({ c.x, c.y });
+					if (fromModel != modelType.end())
+						type = fromModel->second;
 					types.push_back({ c, type });
 				}
 

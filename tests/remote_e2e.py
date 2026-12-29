@@ -267,6 +267,18 @@ def place_model(editor, ro):
     check(len(models) == 1 and models[0]["model"] == model and near(models[0]["position"]["x"], 40), "the model is there after saving and loading")
     details = editor.call("objects.get", id=models[0]["id"])["result"] if models else {"rotation": {}, "scale": {}}
     check(near(details["rotation"].get("y", 0), 90) and near(details["scale"].get("x", 0), 1.5), "it kept its rotation and scale")
+    mid = models[0]["id"] if models else 0
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a fountain blocks its cells")
+    check(editor.call("ground.at", x=10, y=10)["result"]["walk"] == "walkable", "walk.from_ground: open ground stays walkable")
+    editor.call("walk.from_ground", clearance=0.6)
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "walkable", "walk.from_ground: what's above the clearance doesn't block")
+    editor.call("objects.set", id=mid, properties={"gatCollision": False})
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "walkable", "walk.from_ground: a model without gatCollision doesn't block")
+    editor.call("objects.set", id=mid, properties={"gatType": 1})
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a model's gatType sets its cells")
     shot = editor.call("view.look_at", object=models[0]["id"], distance=200, pitch=40)
     shot = editor.call("view.screenshot", width=640, height=400)
     check(shot["ok"] and len(image(shot, "placed_model.jpg")) > 5000, "a picture of the placed model")

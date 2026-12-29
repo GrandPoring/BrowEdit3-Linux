@@ -211,6 +211,8 @@ namespace remote
 				else if (model && key == "blockType") change(group, node, &model->blockType, integer(), "remote: set blockType");
 				else if (model && key == "shadowStrength") change(group, node, &model->shadowStrength, number(), "remote: set shadowStrength");
 				else if (model && key == "gatCollision") change(group, node, &model->gatCollision, boolean(), "remote: set gatCollision");
+				else if (model && key == "gatType") change(group, node, &model->gatType, integer(), "remote: set gatType");
+				else if (model && key == "gatStraightType") change(group, node, &model->gatStraightType, integer(), "remote: set gatStraightType");
 				else if (light && key == "color")
 				{
 					if (!value.is_object())
@@ -236,7 +238,7 @@ namespace remote
 					change(group, node, &effect->params[key[5] - '1'], number(), "remote: set " + key);
 				else
 					throw Error("arguments", "properties." + key + ": not a property objects_set can change on a " + objectType(node) +
-						" (models: animSpeed, animType, blockType, shadowStrength, gatCollision; lights: color, range, intensity, cutOff, enabled, givesShadow, affectLightmap; sounds: fileName, vol, range, cycle; effects: loop, param1-4; all: name)");
+						" (models: animSpeed, animType, blockType, shadowStrength, gatCollision, gatType, gatStraightType; lights: color, range, intensity, cutOff, enabled, givesShadow, affectLightmap; sounds: fileName, vol, range, cycle; effects: loop, param1-4; all: name)");
 			}
 		}
 	}
@@ -464,7 +466,7 @@ namespace remote
 				return json{ { "objects", result } };
 			});
 
-		commands.add("objects.set", "Changes properties of objects (objects_get shows them). Models: animSpeed, animType, blockType, shadowStrength, gatCollision. Lights: color {r, g, b}, range, intensity, cutOff, enabled, givesShadow, affectLightmap. Sounds: fileName, vol, range, cycle. Effects: loop, param1 to param4. All: name. One undo step.",
+		commands.add("objects.set", "Changes properties of objects (objects_get shows them). Models: animSpeed, animType, blockType, shadowStrength, gatCollision, gatType (the walkability walk_from_ground gives the cells it covers; -1 none), gatStraightType. Lights: color {r, g, b}, range, intensity, cutOff, enabled, givesShadow, affectLightmap. Sounds: fileName, vol, range, cycle. Effects: loop, param1 to param4. All: name. One undo step.",
 			{ { "type", "object" },
 			  { "properties", idsProperties({ { "properties", { { "type", "object" }, { "additionalProperties", true }, { "description", "Property names and new values" } } } }) },
 			  { "required", { "properties" } } },
