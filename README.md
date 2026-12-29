@@ -57,4 +57,5 @@ window: configuration, object editing, lightmapping, and the map file formats.
 - [docs/LinuxPort.md](docs/LinuxPort.md): the plan, phase by phase, with what was
   tested and what broke on Linux.
 - [docs/adr/](docs/adr/README.md): the decisions and why they were made.
+- [docs/Roadmap.md](docs/Roadmap.md): what's next (0.5) and later.
 - Tests: `tests/` (doctest, run with `ctest`). CI builds Windows and Linux on every push.

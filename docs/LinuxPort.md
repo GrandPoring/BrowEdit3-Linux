@@ -196,7 +196,8 @@ Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 - [x] Sound preview on a sound object. (The object picker's Play: not yet.)
 - [x] Help window links open the browser; "export walkable minimap" opens the folder.
 - [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
-      camera tracks records 0 frames, as on Windows). A real recording: not yet.
+      camera tracks records 0 frames, as on Windows). A real recording: a 55-second
+      1080p shot of a test map (2026-12-29).
 - [x] A crash (e.g. `kill -SEGV`) prints a backtrace.
 - [x] Phase 4: open a map from a GRF; from the client's loose `data` folder; save it
       and check the files land next to the originals, not in new folders. (A folder
@@ -265,7 +266,8 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
       needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks. On NVIDIA (PRIME offload) it
       works: shadows in about 0.3 s on Prontera.
-- [ ] Model editor, sound preview, cinematic export.
+- [x] Sound preview (Phase 5's check) and cinematic export (a real recording, 2026-12-29).
+- [ ] Model editor: planned for 0.5 ([Roadmap.md](Roadmap.md), M15).
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
 

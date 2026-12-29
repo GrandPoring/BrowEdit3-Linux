@@ -1,6 +1,7 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: 0.3 released (M0 to M6, 2026-12-29); 0.4 (M7 to M10) in progress.
+Status: 0.3 released (M0 to M6) and 0.4 released (M7 to M10), both 2026-12-29. Next:
+[Roadmap.md](Roadmap.md).
 
 ## Goal
 
