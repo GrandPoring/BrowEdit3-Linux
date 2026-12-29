@@ -1,3 +1,4 @@
+#include <cmath>
 #include "Ray.h"
 #include "Plane.h"
 
@@ -52,13 +53,13 @@ namespace math
 		glm::vec3 s = origin - vertices[0];
 		float u = inv_det * glm::dot(s, ray_cross_e2);
 
-		if ((u < 0 && abs(u) > epsilon) || (u > 1 && abs(u - 1) > epsilon))
+		if ((u < 0 && std::abs(u) > epsilon) || (u > 1 && std::abs(u - 1) > epsilon))
 			return false;
 
 		glm::vec3 s_cross_e1 = glm::cross(s, edge1);
 		float v = inv_det * glm::dot(dir, s_cross_e1);
 
-		if ((v < 0 && abs(v) > epsilon) || (u + v > 1 && abs(u + v - 1) > epsilon))
+		if ((v < 0 && std::abs(v) > epsilon) || (u + v > 1 && std::abs(u + v - 1) > epsilon))
 			return false;
 
 		float tt = inv_det * glm::dot(edge2, s_cross_e1);
