@@ -241,6 +241,9 @@
     <ClCompile Include="browedit\remote\Commands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\remote\CopyCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\remote\EditorCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
@@ -248,6 +251,9 @@
       <Filter>browedit\remote</Filter>
     </ClCompile>
     <ClCompile Include="browedit\remote\GroundCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\remote\PreviewCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
     <ClCompile Include="browedit\remote\ObjectCommands.cpp">

@@ -439,7 +439,13 @@ namespace gl
 
 		char* data = new char[w * h * 3];
 		use();
+		// Rows of 3-byte pixels: unless told otherwise, GL pads each row to 4 bytes, which
+		// writes past the buffer when the width times 3 isn't a multiple of 4.
+		GLint alignment = 4;
+		glGetIntegerv(GL_PACK_ALIGNMENT, &alignment);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
 		glGetTexImage(GL_TEXTURE_2D, 0, GL_RGB, GL_UNSIGNED_BYTE, data);
+		glPixelStorei(GL_PACK_ALIGNMENT, alignment);
 		const int rowSize = w * 3;
 		char* row = new char[rowSize];
 		for (int y = 0; y < h / 2; y++)

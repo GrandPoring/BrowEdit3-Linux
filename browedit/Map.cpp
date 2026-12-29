@@ -1080,6 +1080,36 @@ void WallCalculation::prepare(BrowEdit* browEdit)
 	uvStart = uv1 + browEdit->activeMapView->textureEditUv1.x * (uv2 - uv1) + browEdit->activeMapView->textureEditUv1.y * (uv3 - uv1);
 }
 
+#include <map>
+
+namespace
+{
+	// A tile's east wall (z 1) and north wall (z 2) live in the same cube. A change per wall
+	// would record the cube as it was before any of them, so the second change put the
+	// first wall's tile id back: one change per cube, with its final ids.
+	class WallTileChanges
+	{
+		std::map<Gnd::Cube*, std::pair<glm::ivec2, glm::ivec3>> pending; // cube -> (position, up/front/side)
+	public:
+		void set(Gnd* gnd, const glm::ivec3& wall, int tileId)
+		{
+			auto cube = gnd->cubes[wall.x][wall.y];
+			auto it = pending.find(cube);
+			if (it == pending.end())
+				it = pending.emplace(cube, std::make_pair(glm::ivec2(wall.x, wall.y), glm::ivec3(cube->tileUp, cube->tileFront, cube->tileSide))).first;
+			if (wall.z == 1)
+				it->second.second.z = tileId;
+			if (wall.z == 2)
+				it->second.second.y = tileId;
+		}
+		void addTo(GroupAction* group)
+		{
+			for (const auto& [cube, change] : pending)
+				group->addAction(new CubeTileChangeAction(change.first, cube, change.second.x, change.second.y, change.second.z));
+		}
+	};
+}
+
 void Map::wallAddSelected(BrowEdit* browEdit)
 {
 	auto gnd = rootNode->getComponent<Gnd>();
@@ -1089,6 +1119,7 @@ void Map::wallAddSelected(BrowEdit* browEdit)
 	calculation.prepare(browEdit);
 
 	auto ga = new GroupAction();
+	WallTileChanges changes;
 	int id = (int)gnd->tiles.size();
 
 	for (const auto& w : wallSelection)
@@ -1107,13 +1138,12 @@ void Map::wallAddSelected(BrowEdit* browEdit)
 		t->v3 = calculation.g_uv3;
 		t->v4 = calculation.g_uv4;
 
-		if (w.z == 1 && cube->tileSide == -1)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, cube->tileFront, id));
-		if (w.z == 2 && cube->tileFront == -1)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, id, cube->tileSide));
+		if ((w.z == 1 && cube->tileSide == -1) || (w.z == 2 && cube->tileFront == -1))
+			changes.set(gnd, w, id);
 		ga->addAction(new TileNewAction(t));
 		id++;
 	}
+	changes.addTo(ga);
 	doAction(ga, browEdit);
 	gndRenderer->gndShadowDirty = true;
 }
@@ -1128,6 +1158,7 @@ void Map::wallReApplySelected(BrowEdit* browEdit)
 	calculation.prepare(browEdit);
 
 	auto ga = new GroupAction();
+	WallTileChanges changes;
 	int id = (int)gnd->tiles.size();
 
 	for (const auto& w : wallSelection)
@@ -1146,13 +1177,11 @@ void Map::wallReApplySelected(BrowEdit* browEdit)
 		t->v3 = calculation.g_uv3;
 		t->v4 = calculation.g_uv4;
 
-		if (w.z == 1)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, cube->tileFront, id));
-		if (w.z == 2)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, id, cube->tileSide));
+		changes.set(gnd, w, id);
 		ga->addAction(new TileNewAction(t));
 		id++;
 	}
+	changes.addTo(ga);
 	doAction(ga, browEdit);
 	gndRenderer->gndShadowDirty = true;
 }
@@ -1164,15 +1193,14 @@ void Map::wallRemoveSelected(BrowEdit* browEdit)
 	auto gnd = rootNode->getComponent<Gnd>();
 	auto gndRenderer = rootNode->getComponent<GndRenderer>();
 	auto ga = new GroupAction();
+	WallTileChanges changes;
 	for (const auto& w : wallSelection)
 	{
 		auto cube = gnd->cubes[w.x][w.y];
-		if (w.z == 1 && cube->tileSide != -1)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, cube->tileFront, -1));
-		if (w.z == 2 && cube->tileFront != -1)
-			ga->addAction(new CubeTileChangeAction(w, cube, cube->tileUp, -1, cube->tileSide));
-
+		if ((w.z == 1 && cube->tileSide != -1) || (w.z == 2 && cube->tileFront != -1))
+			changes.set(gnd, w, -1);
 	}
+	changes.addTo(ga);
 	doAction(ga, browEdit);
 }
 

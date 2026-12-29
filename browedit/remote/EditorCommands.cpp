@@ -95,15 +95,16 @@ namespace remote
 		return "object";
 	}
 
+	std::string groupOf(Node* node)
+	{
+		std::string group;
+		for (Node* p = node->parent; p && p->parent; p = p->parent)
+			group = p->name + (group.empty() ? "" : "\\" + group);
+		return group;
+	}
+
 	namespace
 	{
-		std::string groupOf(Node* node)
-		{
-			std::string group;
-			for (Node* p = node->parent; p && p->parent; p = p->parent)
-				group = p->name + (group.empty() ? "" : "\\" + group);
-			return group;
-		}
 
 		json position(Map* map, RswObject* object)
 		{
@@ -189,12 +190,22 @@ namespace remote
 
 	float groundHeight(Map* map, float cellX, float cellY)
 	{
-		auto gat = map->rootNode->getComponent<Gat>();
-		int x = (int)std::round(cellX), y = (int)std::round(cellY);
-		if (!gat || !gat->inMap(glm::ivec2(x, y)))
+		// The ground itself, not walkability: walkability's heights only follow the ground
+		// when worked out again (walk.from_ground), so after ground.heights they're stale.
+		auto gnd = map->rootNode->getComponent<Gnd>();
+		if (!gnd)
 			return 0;
-		auto cube = gat->cubes[x][y];
-		return std::round(-(cube->h1 + cube->h2 + cube->h3 + cube->h4) / 4 * 100) / 100;
+		// A tile is 2 x 2 cells; a cell's centre is a whole number, so tile t spans cells
+		// 2t - 0.5 to 2t + 1.5. Bilinear over the tile's corners (h1 south-west, h2
+		// south-east, h3 north-west, h4 north-east; down positive).
+		float fx = (cellX + 0.5f) / 2, fy = (cellY + 0.5f) / 2;
+		int tx = (int)std::floor(fx), ty = (int)std::floor(fy);
+		if (!gnd->inMap(glm::ivec2(tx, ty)))
+			return 0;
+		float u = fx - tx, v = fy - ty;
+		auto cube = gnd->cubes[tx][ty];
+		float h = glm::mix(glm::mix(cube->h1, cube->h2, u), glm::mix(cube->h3, cube->h4, u), v);
+		return std::round(-h * 100) / 100;
 	}
 
 	json integerArg(const std::string& description, int minimum, int maximum)
@@ -231,6 +242,8 @@ namespace remote
 		addViewCommands(*this);
 		addEditCommands(*this);
 		addGroundCommands(*this);
+		addPreviewCommands(*this);
+		addCopyCommands(*this);
 
 		add("batch", "Runs several commands in order as one undo step, all or nothing: if one fails, the ones before it are taken back and the error says which (commands[i]). For many small changes in one call. Not for map_*, editor_*, edit_*, light_bake or batch itself. Commands in a batch see models added earlier in it, but walk_from_ground needs them drawn first: run it after the batch.",
 			{ { "type", "object" },
@@ -311,6 +324,17 @@ namespace remote
 				throw Error("arguments", "args.name: a map name, like prontera");
 			return "data\\" + file + ".rsw";
 		}
+	}
+
+	Map* openMap(BrowEdit* browEdit, const std::string& name)
+	{
+		std::string file = mapFile(name);
+		for (auto map : browEdit->maps)
+			if (util::iequals(map->name, file))
+				for (auto& view : browEdit->mapViews)
+					if (view.map == map && view.opened)
+						return map;
+		throw Error("editor", "the map " + name + " isn't open (map_open it first; keep it open as a reference)");
 	}
 
 	void addMapCommands(Commands& commands)

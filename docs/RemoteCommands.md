@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 to M6 done (2026-12-29); 0.4 next.
+Status: 0.3 released (M0 to M6, 2026-12-29); 0.4 (M7 to M10) in progress.
 
 ## Goal
 
@@ -92,19 +92,25 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
 | `models.info` | a model's own size: width and depth in cells, height |
+| `models.preview`, `textures.preview` | one picture of up to 64 models or textures in a grid, read left to right, top to bottom in the order given; the answer gives each one's row and column (and a model's size) |
 | `textures.find` | the same for ground textures |
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
-| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all` |
-| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list |
+| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
+| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
+| `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
+| `ground.walls` | textures the walls where neighbouring tiles differ in height (cliffs), as Wall Edit mode; `width`, `offset`, `top`, `bottom`, `flip`; `remove` |
+| `fog.get`, `fog.set` | the fog as the editor shows it, with its entry for `fogParameterTable.txt` |
+| `ground.copy` | heights, textures, walls and walkability of an area of another open map, to a place on the active one; `raise` |
+| `objects.copy` | the objects standing in an area of another open map, to a place on the active one, keeping their height above the ground |
 | `ground.textures` | the textures the ground uses, with tile counts |
-| `ground.at` | one cell: ground height, texture, walkability and its height |
+| `ground.at` | one cell: ground height, texture (with its turn, scale and corners on the image), walkability and its height |
 | `walk.get` | walkability as text, one character a cell, north first |
 | `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
 | `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
-| `water.get`, `water.set` | level (up positive), type, waves, in every zone |
+| `water.get`, `water.set` | level (up positive), type, waves; in every zone or one (`zone`, `at`); `split` into zones |
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
 | `light.status` | whether a bake runs, and its progress |
@@ -203,14 +209,66 @@ Building a whole map through the commands (the chapel, 2026-12-28) showed these 
   earlier in the same batch has no meshes for the rays yet, so `walk.from_ground` refuses
   to run then rather than miss it.
 
-### Next (0.4)
-- Previews: `textures.preview`, `models.preview` (a sheet of small pictures for a list
-  of names), so a set of models or textures can be learned without a scratch map.
-- Ground detail: textures on the walls between tiles of different height (cliffs), and
-  turning or flipping a tile's texture, for edge and corner pieces.
-- Copying objects (and ground) from a reference map into the active one.
-- Smaller: map resize, fog and sky, water zones one at a time, the top-down view at
-  short distances.
+## 0.4: maps that look finished
+
+0.3 made whole maps, but textures meet with hard seams (a road against grass), cliffs
+have no walls, and learning a set of models or textures took a scratch map and a
+picture. The editor's GUI already does most of what's missing; these commands reach it.
+Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
+
+### M7: previews (done)
+- `textures.preview {textures: [...]}`: one picture with the textures side by side, in a
+  grid read left to right, top to bottom, in the order given (the answer lists it), so
+  there's no question which is which. Made from the image files, without OpenGL.
+- `models.preview {models: [...]}`: the same for models, each drawn small from the
+  object picker's thumbnail camera, with its size in cells.
+- Found on the way: the model shader's switches (fog, lighting, textures, culling) are
+  shared and set by each map view's frame. Fog is on until a map view turns it off, and
+  with no map it covers everything: previews set the switches themselves and put them
+  back. The picker's camera draws upside down (the GUI flips the thumbnails when showing
+  them); previews turn the picture upright.
+
+### M8: ground detail (done)
+- `ground.paint` turns and flips: `rotate` (0, 90, 180, 270) and `flip` (horizontal,
+  vertical), as the texture brush's flips do, so edge and corner pieces (a path's side,
+  a curve) can face any way. With `scale: 1` each tile shows the whole texture, as edge
+  pieces are drawn.
+- `ground.tiles {area}`: the textures of an area as text, one entry a tile, with each
+  tile's turn, to check a border before looking.
+- `ground.walls {area, texture, ...}`: textures on the sides between tiles of different
+  height (cliffs, terraces, a well's edge), as Wall Edit mode adds them: width, offset,
+  top and bottom from the heights or given; `remove` and flips too.
+- Walls need a drop: `ground.heights` keeps corners shared between neighbouring tiles
+  together, which makes slopes. `edge: "cliff"` moves whole tiles instead.
+- Found on the way: Wall Edit mode lost one wall of a corner tile (its east and north
+  walls share a cube, and one change per wall put the other's id back), fixed on
+  `feature/fix-wall-corners`.
+
+### M9: copying from a reference map (done)
+- `objects.copy {from, area, to}` and `ground.copy {from, area, to}`: objects, or ground
+  (heights, textures, walls, walkability), from an area of another open map to a place on
+  the active one, as copy and paste between maps do in the GUI. For borrowing a whole
+  corner of a game map: Prontera's fountain square, a Payon stair.
+- `to` is where the area's south-west corner goes. The ground goes tile by tile, so
+  areas and places round to even cells. Baked shadows aren't copied: bake again.
+- Objects keep their group, rotation, scale and properties; their height is kept above
+  the ground, so they sit on whatever ground is under them on the new map.
+
+### M10: smaller (done)
+- Water zones: `water.get` lists each zone with the cells it covers; `water.set` takes
+  `split {width, height}`, and `zone {x, y}` or `at {x, y}` (a cell) to change one zone.
+  Zones need a ground file of 0x108 or later (types and waves per zone: 0x109); a new
+  map's is 0x107, so `upgrade: true` raises it to 0x109, as one undo step with the
+  change. The game server reads one water level (the map file's), so walkability on the
+  server follows the first zone; `walk.from_ground` follows each zone's.
+- Fog: `fog.get`, `fog.set` (near, far, factor, color). The editor reads fog from
+  `data\fogParameterTable.txt` and doesn't save it: the answer's `table_entry` is the
+  map's entry for that file.
+- The top-down view at short distances: not reproduced. The orthographic camera clips at
+  ±5000, and since `view.look_at` centres on the ground's height every model shows at 60.
+- Map resize: left out. The GUI's crop has no undo, keeps objects outside the new edges
+  and leaks the tiles it cuts. The same is done safely, one undo step at a time, with
+  `map.new` at the new size, then `ground.copy` and `objects.copy` from the old map.
 
 ## Tests
 

@@ -274,6 +274,147 @@ def ground_and_light(editor, ro, grfs):
     editor.call("map.close")
 
 
+def ground_detail(editor, grfs):
+    """Turned textures, ground.tiles, cliffs and walls."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_detail", width=8, height=8)
+    blank = editor.call("ground.tiles", area={"x1": 0, "y1": 0, "x2": 3, "y2": 3})["result"]
+    check(blank["rows"] == ["....", "...."] and blank["legend"] == {}, "ground.tiles: a new map's tiles have no texture")
+    cliff = editor.call("ground.heights", operation="set", area={"x1": 4, "y1": 4, "x2": 11, "y2": 11}, height=15, edge="cliff")
+    check(cliff["ok"] and cliff["result"]["tiles"] == 16, "ground.heights edge cliff moves whole tiles")
+    inside, outside = editor.call("ground.at", x=4, y=4)["result"], editor.call("ground.at", x=3, y=4)["result"]
+    check(near(inside["ground_height"], 15) and near(outside["ground_height"], 0), "a cliff: a drop between neighbouring cells")
+    # Before walkability is worked out again: things go on the ground, not on stale walkability.
+    lamp = editor.call("objects.add_light", x=6, y=6)["result"]["id"]
+    where = editor.call("objects.get", id=lamp)["result"]["position"]
+    check(near(where["ground_height"], 15) and near(where["height"], 30), "a light added on raised ground sits above the ground, not the old walkability")
+    editor.call("objects.delete", id=lamp)
+    refused = editor.call("ground.heights", operation="smooth", all=True, edge="cliff")
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "smooth takes no edge")
+    nothing = editor.call("ground.walls", remove=True, all=True)
+    check(nothing["ok"] and nothing["result"]["walls"] == 0, "ground.walls remove with no walls: none")
+    if not grfs:
+        editor.call("map.close", discard_changes=True)
+        return
+    texture = editor.call("textures.find", map="prontera", limit=1)["result"]["textures"][0]
+    editor.call("ground.paint", texture=texture, all=True)
+    turns = [(90, "none", "1"), (180, "none", "2"), (270, "none", "3"), (0, "horizontal", "4"), (90, "vertical", "7")]
+    for i, (rotate, flip, _) in enumerate(turns):
+        editor.call("ground.paint", texture=texture, area={"x1": 2 * i, "y1": 14, "x2": 2 * i + 1, "y2": 15}, scale=1, rotate=rotate, flip=flip)
+    top = editor.call("ground.tiles", area={"x1": 0, "y1": 14, "x2": 15, "y2": 15})["result"]
+    check(top["rows"] == ["a1a2a3a4a7a0a0a0"] and list(top["legend"].values()) == [texture],
+          "ground.tiles reads back each tile's turn and flip")
+    corner = editor.call("ground.at", x=0, y=14)["result"]
+    check(corner["turn"] == 1 and corner["scale"] == 1 and corner["uv"][0] == [1.0, 1.0], "ground.at: the tile's turn, scale and corners")
+    editor.call("ground.paint", texture=texture, area={"x1": 2, "y1": 0, "x2": 9, "y2": 7}, scale=4, align="area")
+    sw, ne = editor.call("ground.at", x=2, y=0)["result"], editor.call("ground.at", x=9, y=7)["result"]
+    check(sw["uv"][0] == [0.0, 1.0] and ne["uv"][3] == [1.0, 0.0], "ground.paint align area: one whole copy over the area")
+    refused = editor.call("ground.paint", texture=texture, all=True, align="area")
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "align area needs an area")
+    walls = editor.call("ground.walls", texture=texture, all=True, width=2)
+    check(walls["ok"] and walls["result"]["walls"] == 16, "ground.walls: the cliff's 16 wall faces")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: walls"), "ground.walls is one undo step")
+    removed = editor.call("ground.walls", remove=True, area={"x1": 0, "y1": 0, "x2": 15, "y2": 15})
+    check(removed["ok"] and removed["result"]["walls"] == 16, "ground.walls remove takes them away")
+    editor.call("edit.undo")
+    shot = editor.call("view.look_at", x=8, y=8, distance=100, pitch=40, yaw=20)
+    image(editor.call("view.screenshot", width=480, height=320), "walls.jpg")
+    editor.call("map.close", discard_changes=True)
+
+
+def copy_between_maps(editor):
+    """objects.copy and ground.copy from a reference map."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_source", width=8, height=8)
+    editor.call("ground.heights", operation="set", area={"x1": 2, "y1": 2, "x2": 5, "y2": 5}, height=10, edge="cliff")
+    editor.call("walk.set", type="blocked", area={"x1": 2, "y1": 2, "x2": 3, "y2": 3})
+    editor.call("objects.add_light", x=4, y=4, range=33)
+    editor.call("map.new", name="e2e_target", width=8, height=8)
+    missing = editor.call("ground.copy", **{"from": "nowhere", "area": {"x1": 0, "y1": 0, "x2": 7, "y2": 7}, "to": {"x": 0, "y": 0}})
+    check(not missing["ok"] and "isn't open" in missing["error"]["message"], "ground.copy from a map that isn't open")
+    ground = editor.call("ground.copy", **{"from": "e2e_source", "area": {"x1": 2, "y1": 2, "x2": 5, "y2": 5}, "to": {"x": 8, "y": 8}})
+    check(ground["ok"] and ground["result"]["tiles"] == 4 and ground["result"]["cells"] == 16, "ground.copy: 4 tiles, 16 cells")
+    at = editor.call("ground.at", x=9, y=9)["result"]
+    check(near(at["ground_height"], 10) and near(editor.call("ground.at", x=7, y=9)["result"]["ground_height"], 0),
+          "ground.copy moves the heights to the new place")
+    check(at["walk"] == "blocked" and editor.call("ground.at", x=10, y=10)["result"]["walk"] == "walkable",
+          "ground.copy brings walkability")
+    objects = editor.call("objects.copy", **{"from": "e2e_source", "area": {"x1": 0, "y1": 0, "x2": 7, "y2": 7}, "to": {"x": 6, "y": 6}})
+    check(objects["ok"] and objects["result"]["copied"] == 1, "objects.copy: the light")
+    light = editor.call("objects.list", type="light")["result"]["objects"]
+    check(len(light) == 1 and near(light[0]["position"]["x"], 10) and near(light[0]["position"]["y"], 10)
+          and near(editor.call("objects.get", id=light[0]["id"])["result"]["properties"]["range"], 33),
+          "the copy keeps its place in the area, its height above ground and its properties")
+    history = editor.call("edit.history", limit=2)["result"]["undo"]
+    check(history[0].startswith("remote: copy objects") and history[1].startswith("remote: copy ground"), "each copy is one undo step")
+    editor.call("edit.undo")
+    editor.call("edit.undo")
+    check(editor.call("objects.list")["result"]["total"] == 0 and near(editor.call("ground.at", x=9, y=9)["result"]["ground_height"], 0),
+          "undo takes the copies back")
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+
+
+def water_and_fog(editor):
+    """Water zones one at a time, kept through a save; fog and its table entry."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_water", width=8, height=8)
+    old = editor.call("water.set", split={"width": 2, "height": 2}, level=1)
+    check(not old["ok"] and old["error"]["layer"] == "editor" and "upgrade" in old["error"]["message"],
+          "water zones on an old ground file need upgrade")
+    split = editor.call("water.set", split={"width": 2, "height": 2}, upgrade=True)
+    check(split["ok"] and len(split["result"]["zones"]) == 4 and split["result"]["ground_version"] == "0x0109"
+          and split["result"]["zones"][1]["cells"] == {"x1": 8, "y1": 0, "x2": 15, "y2": 7}, "water.set split: 4 zones and their cells")
+    one = editor.call("water.set", at={"x": 12, "y": 12}, level=3, type=2)
+    zones = {(z["x"], z["y"]): z for z in one["result"]["zones"]}
+    check(near(zones[(1, 1)]["level"], 3) and zones[(1, 1)]["type"] == 2 and near(zones[(0, 0)]["level"], -10),
+          "water.set at a cell changes only its zone")
+    editor.call("ground.heights", operation="set", all=True, height=0)
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=12, y=12)["result"]["walk"] == "blocked" and editor.call("ground.at", x=4, y=4)["result"]["walk"] == "walkable",
+          "walk.from_ground follows each zone's level")
+    fog = editor.call("fog.set", near=0.1, far=0.6, color={"r": 1, "g": 0.8, "b": 0.6, "a": 1})
+    check(fog["ok"] and fog["result"]["table_entry"].splitlines() == ["e2e_water.rsw#", "0.1#", "0.6#", "0xffffcc99#", "0.5#"],
+          "fog.set and its fogParameterTable entry")
+    check(not editor.call("fog.set", far=2)["ok"], "fog.set: 0 to 1")
+    editor.call("map.save", **{"as": "e2e_water"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_water")
+    again = editor.call("water.get")["result"]
+    zones = {(z["x"], z["y"]): z for z in again["zones"]}
+    check(again["split"] == {"width": 2, "height": 2} and near(zones[(1, 1)]["level"], 3) and zones[(1, 1)]["type"] == 2
+          and near(zones[(0, 1)]["level"], -10), "the water zones are kept")
+    editor.call("map.close", discard_changes=True)
+
+
+def previews(editor, grfs):
+    """textures.preview and models.preview: one picture for a list of names."""
+    missing = editor.call("textures.preview", textures=["no\\such.bmp", "nor\\this.bmp"], size=64)
+    check(missing["ok"] and [i["missing"] for i in missing["result"]["items"]] == ["not found", "not found"]
+          and missing["result"]["width"] == 2 * 64 + 3 * 4, "textures.preview lists missing names and leaves them blank")
+    many = editor.call("textures.preview", textures=["x.bmp"] * 65)
+    check(not many["ok"] and many["error"]["layer"] == "arguments", "textures.preview takes at most 64")
+    if not grfs:
+        return
+    textures = editor.call("textures.find", map="prontera", limit=10)["result"]["textures"]
+    sheet = editor.call("textures.preview", textures=textures, size=96, columns=5)
+    check(sheet["ok"] and sheet["result"]["items"][6]["row"] == 1 and sheet["result"]["items"][6]["column"] == 1
+          and all("pixels" in i for i in sheet["result"]["items"]), "textures.preview: a grid in the order given")
+    data = image(sheet, "textures_preview.jpg")
+    check(data[:3] == b"\xff\xd8\xff" and sheet["result"]["width"] == 5 * 96 + 6 * 4, "textures.preview: a JPEG sheet")
+    models = editor.call("models.preview", models=["프론테라\\분수대.rsm", "no\\such.rsm"], size=128, format="png")
+    items = models["result"]["items"] if models["ok"] else []
+    check(models["ok"] and items[0]["width"] > 2 and items[1]["missing"] == "not found", "models.preview: sizes, and missing names")
+    check(len(image(models, "models_preview.png")) > 5000, "models.preview: a picture with something drawn")
+    # 150 pixels: rows of 450 bytes, not a multiple of 4 (the readback once wrote past them).
+    for _ in range(3):
+        odd = editor.call("models.preview", models=["프론테라\\분수대.rsm"] * 4, size=150)
+    check(odd["ok"] and editor.call("editor.ping")["ok"], "models.preview at an odd size, again and again")
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -459,6 +600,10 @@ def main():
 
             edit_objects(editor, ro)
             ground_and_light(editor, ro, grfs)
+            previews(editor, grfs)
+            ground_detail(editor, grfs)
+            copy_between_maps(editor)
+            water_and_fog(editor)
 
             # Several clients at once, each answered.
             answers = []
