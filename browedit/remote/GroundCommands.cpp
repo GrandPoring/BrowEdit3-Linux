@@ -237,7 +237,7 @@ namespace remote
 			glm::vec2* corners[4] = { &tile->v1, &tile->v2, &tile->v3, &tile->v4 };
 			for (int k = 0; k < 4; k++)
 			{
-				glm::vec2 p(((x % scale) + k % 2) / (float)scale, ((y % scale) + k / 2) / (float)scale);
+				glm::vec2 p((((x % scale) + scale) % scale + k % 2) / (float)scale, (((y % scale) + scale) % scale + k / 2) / (float)scale);
 				p = orient(p, o);
 				*corners[k] = glm::vec2(p.x, 1 - p.y);
 			}
@@ -627,7 +627,8 @@ namespace remote
 				{ "texture", stringArg("e.g. 유저인터페이스\\grass.bmp") },
 				{ "scale", integerArg("Tiles per copy of the texture (default 4; 1 puts the whole texture on each tile, as edge and corner pieces are drawn)", 1, 64) },
 				{ "rotate", integerArg("Degrees clockwise seen from above, north up: 0, 90, 180 or 270", 0, 270) },
-				{ "flip", { { "type", "string" }, { "enum", { "none", "horizontal", "vertical" } }, { "description", "Mirror east-west (horizontal) or north-south (vertical), before turning" } } } }) },
+				{ "flip", { { "type", "string" }, { "enum", { "none", "horizontal", "vertical" } }, { "description", "Mirror east-west (horizontal) or north-south (vertical), before turning" } } },
+				{ "align", { { "type", "string" }, { "enum", { "map", "area" } }, { "description", "Where copies of the texture start: map (default; every scale tiles from the map's corner, so neighbouring paints join) or area (at the area's south-west corner: one whole copy over an area scale tiles wide)" } } } }) },
 			  { "required", { "texture" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
@@ -640,6 +641,13 @@ namespace remote
 					throw Error("editor", "no texture " + args["texture"].get<std::string>() + " under data\\texture\\ (textures_find finds them)");
 				int scale = args.value("scale", 4);
 				Orientation orientation = orientationFrom(args);
+				glm::ivec2 origin(0);
+				if (args.value("align", std::string("map")) == "area")
+				{
+					if (!args.contains("area"))
+						throw Error("arguments", "args.align: area needs an area");
+					origin = glm::ivec2(std::min(args["area"]["x1"].get<int>(), args["area"]["x2"].get<int>()) / 2, std::min(args["area"]["y1"].get<int>(), args["area"]["y2"].get<int>()) / 2);
+				}
 
 				auto group = new GroupAction("remote: paint " + args["texture"].get<std::string>());
 				int textureIndex = -1;
@@ -664,7 +672,7 @@ namespace remote
 							continue;
 						auto cube = gnd->cubes[x][y];
 						auto tile = new Gnd::Tile();
-						tileCoordinates(tile, x, y, scale, orientation);
+						tileCoordinates(tile, x - origin.x, y - origin.y, scale, orientation);
 						tile->textureIndex = (short)textureIndex;
 						tile->lightmapIndex = 0;
 						tile->color = glm::ivec4(255, 255, 255, 255);
@@ -896,7 +904,7 @@ namespace remote
 				return json{ { "textures", list } };
 			});
 
-		commands.add("ground.at", "What's at a cell: the ground's height there, its texture, and walkability (type and height).",
+		commands.add("ground.at", "What's at a cell: the ground's height there, its texture, and walkability (type and height). For the texture also: turn (as ground_tiles' digit), scale (tiles one copy of the texture spans, as ground_paint's) and uv, where the tile's corners (south-west, south-east, north-west, north-east) fall on the texture image (0, 0 its top left; 1, 1 its bottom right).",
 			{ { "type", "object" }, { "properties", { { "x", integerArg("Cell x", 0, 100000) }, { "y", integerArg("Cell y", 0, 100000) } } }, { "required", { "x", "y" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
@@ -908,7 +916,18 @@ namespace remote
 				{
 					int t = gnd->cubes[x / 2][y / 2]->tileUp;
 					if (t >= 0 && t < (int)gnd->tiles.size() && gnd->tiles[t]->textureIndex >= 0 && gnd->tiles[t]->textureIndex < (int)gnd->textures.size())
-						result["texture"] = util::gameToUtf8(gnd->textures[gnd->tiles[t]->textureIndex]->file);
+					{
+						auto tile = gnd->tiles[t];
+						result["texture"] = util::gameToUtf8(gnd->textures[tile->textureIndex]->file);
+						result["turn"] = orientationOf(tile);
+						float side = glm::length(tile->v2 - tile->v1);
+						result["scale"] = side > 0.001f ? (int)std::round(1 / side) : 0;
+						auto r3 = [](float f) { return std::round(f * 1000) / 1000; };
+						json uv = json::array();
+						for (const glm::vec2& c : { tile->v1, tile->v2, tile->v3, tile->v4 }) // texCoords runs v1, v2, v4, v3
+							uv.push_back({ r3(c.x), r3(c.y) }); // image coordinates, y down
+						result["uv"] = uv;
+					}
 					else
 						result["texture"] = nullptr;
 				}

@@ -300,6 +300,13 @@ def ground_detail(editor, grfs):
     top = editor.call("ground.tiles", area={"x1": 0, "y1": 14, "x2": 15, "y2": 15})["result"]
     check(top["rows"] == ["a1a2a3a4a7a0a0a0"] and list(top["legend"].values()) == [texture],
           "ground.tiles reads back each tile's turn and flip")
+    corner = editor.call("ground.at", x=0, y=14)["result"]
+    check(corner["turn"] == 1 and corner["scale"] == 1 and corner["uv"][0] == [1.0, 1.0], "ground.at: the tile's turn, scale and corners")
+    editor.call("ground.paint", texture=texture, area={"x1": 2, "y1": 0, "x2": 9, "y2": 7}, scale=4, align="area")
+    sw, ne = editor.call("ground.at", x=2, y=0)["result"], editor.call("ground.at", x=9, y=7)["result"]
+    check(sw["uv"][0] == [0.0, 1.0] and ne["uv"][3] == [1.0, 0.0], "ground.paint align area: one whole copy over the area")
+    refused = editor.call("ground.paint", texture=texture, all=True, align="area")
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "align area needs an area")
     walls = editor.call("ground.walls", texture=texture, all=True, width=2)
     check(walls["ok"] and walls["result"]["walls"] == 16, "ground.walls: the cliff's 16 wall faces")
     check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: walls"), "ground.walls is one undo step")

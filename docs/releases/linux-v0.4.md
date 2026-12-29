@@ -11,6 +11,9 @@ to Wall Edit mode.
   - `ground.paint` turns (`rotate`) and mirrors (`flip`) textures, so edge and corner
     pieces join one texture to the next instead of a hard border.
   - `ground.tiles`: an area's textures and their turns, as text.
+  - `ground.paint` `align: "area"` lays one whole copy of a texture over an area, wherever
+    it starts; `ground.at` shows a tile's turn, scale and texture corners. Game maps such
+    as Hugel paint at scale 4, an edge piece covering 8 x 8 cells.
   - `ground.heights` `edge: "cliff"`: raises or lowers whole tiles, leaving a drop to the
     neighbours instead of a slope.
   - `ground.walls`: textures the walls of drops (cliffs, terraces, steps), as Wall Edit
