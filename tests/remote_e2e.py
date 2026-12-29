@@ -721,8 +721,32 @@ def real_map(editor):
     check(shot["ok"] and len(image(shot, "prontera_top.jpg")) > 20000, "view.screenshot top-down")
 
 
+def missing_data_folder(binary):
+    """Started from a folder without BrowEdit's data/ (shaders, hotkeys), the editor shows a
+    warning box (zenity on Linux; a stand-in here records it) and exits with an error."""
+    with tempfile.TemporaryDirectory(prefix="browedit-nodata-") as work:
+        bin_dir = os.path.join(work, "bin")
+        os.makedirs(bin_dir)
+        record = os.path.join(work, "zenity.args")
+        zenity = os.path.join(bin_dir, "zenity")
+        with open(zenity, "w") as f:
+            f.write("#!/bin/sh\nprintf '%s\\n' \"$@\" >> " + json.dumps(record) + "\n")
+        os.chmod(zenity, 0o755)
+        env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ.get("PATH", ""))
+        try:
+            run = subprocess.run([binary], cwd=work, env=env, capture_output=True, timeout=60)
+            code, output = run.returncode, (run.stdout + run.stderr).decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            code, output = None, ""
+        check(code == 1, "without its data folder the editor exits with an error")
+        check("data folder is not found" in output, "and says why")
+        shown = open(record).read() if os.path.exists(record) else ""
+        check("--warning" in shown and "data folder is not found" in shown, "in a warning box")
+
+
 def main():
     binary = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "browedit3"))
+    missing_data_folder(binary)
     with tempfile.TemporaryDirectory(prefix="browedit-e2e-") as work:
         os.symlink(os.path.join(REPO, "data"), os.path.join(work, "data"))
         grfs = [g for g in os.environ.get("BROWEDIT_TEST_GRF", "").split(":") if g]

@@ -192,7 +192,8 @@ Manual checklist, for a desktop (Phase 6 repeats it with real maps):
 
 - [x] File dialogs: open a map, save as, pick the RO folder, pick ffmpeg; on GNOME
       (zenity). KDE (kdialog): not tested.
-- [ ] The "data folder not found" warning shows a box.
+- [x] The "data folder not found" warning shows a box (0.5: tested end to end with a
+      stand-in zenity; the editor now exits with an error code there).
 - [x] Sound preview on a sound object. (The object picker's Play: not yet.)
 - [x] Help window links open the browser; "export walkable minimap" opens the folder.
 - [x] Cinematic video export with ffmpeg: ffmpeg starts and gets the pipe (a map with no
@@ -260,14 +261,16 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
       `BROWEDIT_TEST_GRF=/path/to/data.grf BROWEDIT_TEST_MAPS="prontera payon" ctest --test-dir build`.
       Twelve maps came out identical, except the leftover bytes after each texture name
       in `.gnd` files, which Gravity's tools leave and BrowEdit writes as zeros.
-- [ ] Saving `.rsw`: its loader needs a `Map` and the editor, not tested yet.
+- [x] Saving `.rsw`: tested end to end since 0.3 (`tests/remote_e2e.py` saves maps with
+      objects, light, water, fog and a camera shot, opens them again and compares).
 - [x] CPU and GPU lightmappers (the GPU one needs GLSL 4.30; check Mesa and NVIDIA).
       CPU lightmapper on Mesa/Intel works. Note it lights only from light objects: official
       maps have none, so it flattens their baked shadows, as on Windows. The GPU lightmapper
       needs `GL_ARB_bindless_texture`, which Mesa's Intel driver lacks. On NVIDIA (PRIME offload) it
       works: shadows in about 0.3 s on Prontera.
 - [x] Sound preview (Phase 5's check) and cinematic export (a real recording, 2026-12-29).
-- [ ] Model editor: planned for 0.5 ([Roadmap.md](Roadmap.md), M15).
+- [x] Model editor: its `.glb` import and `.rsm` saving are unit tested
+      (`tests/test_modelimport.cpp`, 0.5); the window opens on Mesa.
 - [ ] Wayland and X11 (GLFW 3.3 on Wayland can need `GLFW_PLATFORM` tweaks or
       XWayland).
 

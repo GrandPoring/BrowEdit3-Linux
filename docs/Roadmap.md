@@ -88,15 +88,18 @@ the new edges and leaks the tiles it cuts.
 - Lightmaps aren't redone: bake again after a resize. Tiles of cut ground stay in the
   ground file's list until Optimize tiles (the undo step needs them).
 
-### M15: leftovers
-- [ ] The "data folder not found" warning box: it shows only when BrowEdit's own `data/`
-      folder (shaders, hotkeys) is missing, so it's not seen in normal use. A test that
-      starts the editor without it and checks the box comes up (zenity) and the editor
-      exits.
-- [ ] Model editor: a test that it opens a model, imports a `.glb` and saves an `.rsm`
-      (the ground for 3D models, below).
-- [ ] Docs: tick what's done in LinuxPort.md's Phase 6 list (sound preview, a real
-      cinematic recording).
+### M15: leftovers (done)
+- [x] The "data folder not found" warning box: an end-to-end test starts the editor in
+      a folder without `data/`, with a stand-in `zenity` that records what it shows, and
+      checks the box and the exit. The editor now exits with code 1 there (upstream: 0).
+- [x] Model editor: the `.glb` import moved out of the window into
+      `browedit/ModelImport.h`, with a unit test that imports a made-up `.glb`, saves an
+      `.rsm` and opens it again. Upstream bugs fixed in it: interleaved vertex data was
+      read at the wrong stride (Blender's exports), whole buffer views were read instead of
+      the accessor's count, and a part without a material, texture coordinates or an index
+      list crashed it.
+- [x] Docs: LinuxPort.md's Phase 6 list ticked (sound preview, recording, the warning box,
+      `.rsw` saving, the model editor).
 
 ### Tests
 - End to end in CI, with no game data: a camera path set and read back, a frame at a
