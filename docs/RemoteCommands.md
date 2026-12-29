@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 to M5 done (2026-12-28).
+Status: M0 to M6 done (2026-12-29); 0.4 next.
 
 ## Goal
 
@@ -78,7 +78,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
 | `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
-| `objects.get` | one or more objects: rotation, scale, ground height, the type's properties |
+| `objects.get` | one or more objects: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top) |
 | `objects.add_model` | a model at a cell, on the ground unless `height`; `rotation`, `scale` |
 | `objects.add_light` | a light, 15 above the ground by default; `color`, `range`, `intensity` |
 | `objects.add_sound` | a sound (`.wav` under `data\wav\`); `vol`, `range`, `cycle` |
@@ -87,17 +87,21 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `objects.rotate`, `objects.scale` | models only (lights, sounds and effects keep no rotation or scale in the file) |
 | `objects.set` | type properties (light colour, range...; model animation...; name) |
 | `objects.delete` | as the Delete key |
+| `objects.scatter` | many models over a region on a jittered grid: `spacing`, random turn and `scale`, keeping clear of `avoid` places, existing models' boxes and water; a `seed`; one undo step |
+| `batch` | several commands as one undo step, all or nothing (not map, editor, edit or bake commands) |
 | `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
+| `models.info` | a model's own size: width and depth in cells, height |
 | `textures.find` | the same for ground textures |
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
-| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all` |
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list |
 | `ground.textures` | the textures the ground uses, with tile counts |
 | `ground.at` | one cell: ground height, texture, walkability and its height |
+| `walk.get` | walkability as text, one character a cell, north first |
 | `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
 | `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
 | `water.get`, `water.set` | level (up positive), type, waves, in every zone |
@@ -184,6 +188,29 @@ Each is usable on its own and ends with something real made with it.
 - Checked against a server's real `map_cache.dat`: the cells match byte for byte for the
   maps whose data is the same version (comodo, hugel, jawaii, moc_fild01).
   `tests/test_rathena_add_map.py` runs it on a made-up rAthena folder, in CI.
+
+### M6: what the first full map missed (0.3, done)
+Building a whole map through the commands (the chapel, 2026-12-28) showed these gaps:
+- **Model size:** `objects.get` and `objects.list` give each model's box in cells and
+  its height, so things can be placed around a building without measuring screenshots.
+- **Walkability to read:** `walk.get` answers a region as text, one character a cell;
+  `view.screenshot` can draw the walkability over the map, as Gat mode does.
+- **Many objects at once:** `objects.scatter` (models over a region, spacing, areas and
+  models to keep clear of, random turn and scale, a seed) and `batch` (several commands
+  as one undo step, all or nothing).
+- A model's place (its matrix and box) is worked out by `RsmRenderer::calculateMatrix`,
+  which drawing calls and commands can call before the next frame. A model added
+  earlier in the same batch has no meshes for the rays yet, so `walk.from_ground` refuses
+  to run then rather than miss it.
+
+### Next (0.4)
+- Previews: `textures.preview`, `models.preview` (a sheet of small pictures for a list
+  of names), so a set of models or textures can be learned without a scratch map.
+- Ground detail: textures on the walls between tiles of different height (cliffs), and
+  turning or flipping a tile's texture, for edge and corner pieces.
+- Copying objects (and ground) from a reference map into the active one.
+- Smaller: map resize, fog and sky, water zones one at a time, the top-down view at
+  short distances.
 
 ## Tests
 

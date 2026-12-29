@@ -41,20 +41,7 @@ namespace remote
 			if (!request.contains("command") || !request["command"].is_string())
 				throw Error("protocol", "no \"command\" (a string)");
 
-			std::string name = request["command"];
-			auto it = commands.find(name);
-			if (it == commands.end())
-				throw Error("protocol", "unknown command \"" + name + "\" (commands.list lists them)");
-
-			json args = request.contains("args") ? request["args"] : json::object();
-			validate(args, it->second.args);
-
-			json result;
-			try { result = it->second.handler(browEdit, args); }
-			catch (const Error&) { throw; }
-			catch (const std::exception& e) { throw Error("editor", e.what()); }
-			catch (const char* e) { throw Error("editor", e); }
-			catch (...) { throw Error("editor", "the command failed"); }
+			json result = run(browEdit, request["command"], request.contains("args") ? request["args"] : json::object());
 			answer["ok"] = true;
 			answer["result"] = result.is_null() ? json::object() : result;
 		}
@@ -65,6 +52,19 @@ namespace remote
 		}
 		// dump() without indentation escapes newlines inside strings: one line.
 		return answer.dump(-1, ' ', false, json::error_handler_t::replace);
+	}
+
+	json Commands::run(BrowEdit* browEdit, const std::string& name, const json& args) const
+	{
+		auto it = commands.find(name);
+		if (it == commands.end())
+			throw Error("protocol", "unknown command \"" + name + "\" (commands.list lists them)");
+		validate(args, it->second.args);
+		try { return it->second.handler(browEdit, args); }
+		catch (const Error&) { throw; }
+		catch (const std::exception& e) { throw Error("editor", e.what()); }
+		catch (const char* e) { throw Error("editor", e); }
+		catch (...) { throw Error("editor", "the command failed"); }
 	}
 
 	void validate(const json& value, const json& schema, const std::string& where)

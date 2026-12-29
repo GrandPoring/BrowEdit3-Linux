@@ -84,13 +84,16 @@ namespace remote
 				return camera(view);
 			});
 
-		commands.add("view.screenshot", "A picture of the active view, as the camera sees it (view.look_at moves it), without the editor's gadgets. Returns the image as base64 with its format; JPEG by default, which is much smaller.",
+		commands.add("view.screenshot", "A picture of the active view, as the camera sees it (view.look_at moves it), without the editor's gadgets. walk: true draws walkability over it as Gat mode does (green walkable, red blocked, blue water); models: false leaves models out; icons: true shows light, sound and effect icons. Returns the image as base64 with its format; JPEG by default, which is much smaller.",
 			{ { "type", "object" },
 			  { "properties", {
 				{ "width", integerArg("Pixels (default 1024)", 64, 4096) },
 				{ "height", integerArg("Pixels (default 768)", 64, 4096) },
 				{ "format", { { "type", "string" }, { "enum", { "jpeg", "png" } }, { "description", "jpeg (default) or png" } } },
-				{ "quality", integerArg("JPEG quality (default 85)", 1, 100) } } } },
+				{ "quality", integerArg("JPEG quality (default 85)", 1, 100) },
+				{ "walk", booleanArg("Draw walkability over the map (default false)") },
+				{ "models", booleanArg("Draw models (default true)") },
+				{ "icons", booleanArg("Draw light, sound and effect icons (default false)") } } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				MapView* view = activeView(browEdit);
@@ -99,11 +102,32 @@ namespace remote
 				int width = args.value("width", 1024), height = args.value("height", 768);
 				std::string format = args.value("format", std::string("jpeg"));
 
+				// The view's own switches for this one picture, put back after it.
+				struct Switches
+				{
+					bool viewGat, viewGatGat, viewModels, viewLights, viewSounds, viewEffectIcons;
+					float gatOpacity;
+				} saved = { view->viewGat, view->viewGatGat, view->viewModels, view->viewLights, view->viewSounds, view->viewEffectIcons, view->gatOpacity };
+				bool walk = args.value("walk", false), icons = args.value("icons", false);
+				view->viewGat = view->viewGatGat = walk;
+				if (walk)
+					view->gatOpacity = 0.6f;
+				view->viewModels = args.value("models", true);
+				view->viewLights = view->viewSounds = view->viewEffectIcons = icons;
+
 				// The view's own framebuffer, at this size for one render; the next frame sizes
 				// it back to its window.
 				view->fbo->resize(width, height);
 				view->outlineFbo->resize(width, height);
 				view->render(browEdit);
+
+				view->viewGat = saved.viewGat;
+				view->viewGatGat = saved.viewGatGat;
+				view->viewModels = saved.viewModels;
+				view->viewLights = saved.viewLights;
+				view->viewSounds = saved.viewSounds;
+				view->viewEffectIcons = saved.viewEffectIcons;
+				view->gatOpacity = saved.gatOpacity;
 
 				int length = 0;
 				char* data = format == "png" ? view->fbo->saveToMemoryPng(length) : view->fbo->saveToMemoryJpeg(args.value("quality", 85), length);

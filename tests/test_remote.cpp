@@ -155,3 +155,15 @@ TEST_CASE("the editor's world: x as cells, z the other way, matching where objec
 	CHECK(world.x == doctest::Approx(5 * cell.x + 2.5));
 	CHECK(world.z == doctest::Approx(5 * (2 * h) - 5 * cell.y + 7.5));
 }
+
+TEST_CASE("run calls a command by name, checking its arguments as handle does")
+{
+	remote::Commands commands = testCommands();
+	CHECK(commands.run(nullptr, "test.echo", { { "text", "hi" } })["text"] == "hi");
+	try { commands.run(nullptr, "test.echo", json::object()); FAIL("missing argument accepted"); }
+	catch (const remote::Error& e) { CHECK(e.layer == "arguments"); }
+	try { commands.run(nullptr, "test.nothing", json::object()); FAIL("unknown command accepted"); }
+	catch (const remote::Error& e) { CHECK(e.layer == "protocol"); }
+	try { commands.run(nullptr, "test.fail", json::object()); FAIL("failure not thrown"); }
+	catch (const remote::Error& e) { CHECK(e.layer == "editor"); }
+}

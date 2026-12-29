@@ -39,6 +39,21 @@ namespace remote
 	nlohmann::json objectSummary(Map* map, const ObjectRef& ref);
 	nlohmann::json objectDetails(Map* map, const ObjectRef& ref);
 
+	// A placed model's box, in the same cell coordinates as positions (a cell's centre is
+	// a whole number, so a model just covering cells 10 to 12 spans 9.5 to 12.5) and
+	// heights (up positive). False for anything but a loaded model.
+	struct ModelBox
+	{
+		float x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+		float bottom = 0, top = 0;
+	};
+	bool modelBox(Map* map, Node* node, ModelBox& box);
+
+	// Runs fn, then makes every undo step it added into one, labelled label. If fn throws,
+	// its steps are undone first: all or nothing.
+	nlohmann::json asOneStep(BrowEdit* browEdit, Map* map, const std::string& label, const std::function<nlohmann::json()>& fn);
+	nlohmann::json boxJson(const ModelBox& box);
+
 	// The ground's height (up positive) at a cell, from the walkability data; 0 outside.
 	float groundHeight(Map* map, float cellX, float cellY);
 

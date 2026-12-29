@@ -11,12 +11,14 @@
 #include <browedit/components/Gat.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Rsw.h>
+#include <browedit/components/RsmRenderer.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
 
 #include <GLFW/glfw3.h>
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 using nlohmann::json;
@@ -132,6 +134,35 @@ namespace remote
 		return summary;
 	}
 
+	bool modelBox(Map* map, Node* node, ModelBox& box)
+	{
+		auto renderer = node->getComponent<RsmRenderer>();
+		auto model = node->getComponent<RswModel>();
+		auto gnd = map->rootNode->getComponent<Gnd>();
+		if (!renderer || !model || !gnd)
+			return false;
+		renderer->calculateMatrix(); // the box follows the latest move, before the next frame
+		if (!renderer->isMatrixCached())
+			return false;
+		glm::vec2 a = coordinates::worldToCell(model->aabb.min, gnd->width, gnd->height);
+		glm::vec2 b = coordinates::worldToCell(model->aabb.max, gnd->width, gnd->height);
+		box.x1 = std::min(a.x, b.x);
+		box.x2 = std::max(a.x, b.x);
+		box.y1 = std::min(a.y, b.y);
+		box.y2 = std::max(a.y, b.y);
+		box.bottom = model->aabb.min.y;
+		box.top = model->aabb.max.y;
+		return true;
+	}
+
+	json boxJson(const ModelBox& box)
+	{
+		auto r = [](float v) { return std::round(v * 10) / 10; };
+		return { { "x1", r(box.x1) }, { "y1", r(box.y1) }, { "x2", r(box.x2) }, { "y2", r(box.y2) },
+			{ "width", r(box.x2 - box.x1) }, { "depth", r(box.y2 - box.y1) },
+			{ "bottom", r(box.bottom) }, { "top", r(box.top) } };
+	}
+
 	json objectDetails(Map* map, const ObjectRef& ref)
 	{
 		json details = objectSummary(map, ref);
@@ -150,6 +181,9 @@ namespace remote
 			properties = *effect;
 		if (!properties.is_null())
 			details["properties"] = properties;
+		ModelBox box;
+		if (modelBox(map, ref.node, box))
+			details["box"] = boxJson(box);
 		return details;
 	}
 
@@ -197,6 +231,53 @@ namespace remote
 		addViewCommands(*this);
 		addEditCommands(*this);
 		addGroundCommands(*this);
+
+		add("batch", "Runs several commands in order as one undo step, all or nothing: if one fails, the ones before it are taken back and the error says which (commands[i]). For many small changes in one call. Not for map_*, editor_*, edit_*, light_bake or batch itself. Commands in a batch see models added earlier in it, but walk_from_ground needs them drawn first: run it after the batch.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "commands", { { "type", "array" }, { "description", "Each {command: the dotted name, e.g. objects.add_model, args: {...}}" },
+					{ "items", { { "type", "object" },
+						{ "properties", { { "command", stringArg("e.g. objects.add_model") }, { "args", { { "type", "object" }, { "additionalProperties", true } } } } },
+						{ "required", { "command" } } } } } },
+				{ "label", stringArg("The undo step's name (default: batch)") } } },
+			  { "required", { "commands" } } },
+			[this](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				const json& list = args["commands"];
+				// A command's own name, or its tool name (dots as underscores: objects_add_model).
+				auto resolve = [this](std::string name)
+				{
+					if (commands.count(name))
+						return name;
+					for (const auto& [known, command] : commands)
+					{
+						std::string tool = known;
+						std::replace(tool.begin(), tool.end(), '.', '_');
+						if (tool == name)
+							return known;
+					}
+					return name; // unknown: run says so
+				};
+				for (size_t i = 0; i < list.size(); i++)
+				{
+					std::string name = resolve(list[i]["command"]);
+					for (const char* refused : { "map.", "editor.", "edit.", "commands.", "batch", "light.bake" })
+						if (name.rfind(refused, 0) == 0)
+							throw Error("arguments", "args.commands[" + std::to_string(i) + "]: " + name + " can't run in a batch");
+				}
+				return asOneStep(browEdit, map, "remote: " + args.value("label", std::string("batch")), [&]()
+				{
+					json results = json::array();
+					for (size_t i = 0; i < list.size(); i++)
+					{
+						std::string name = resolve(list[i]["command"]);
+						try { results.push_back(run(browEdit, name, list[i].value("args", json::object()))); }
+						catch (const Error& e) { throw Error(e.layer, "commands[" + std::to_string(i) + "] " + name + ": " + e.what()); }
+					}
+					return json{ { "results", results } };
+				});
+			});
 
 		add("editor.quit", "Closes the editor. Refuses if a map has unsaved changes, unless discard_changes is true.",
 			{ { "type", "object" },
