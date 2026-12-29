@@ -77,6 +77,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.open` | opens a map (or makes an open one active) |
 | `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
 | `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
+| `map.resize` | grows or cuts the map at each edge, in tiles; objects move with the ground, those left off are deleted and listed; new ground flat at a height, painted if a `texture` is given; one undo step |
 | `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
 | `objects.get` | one or more objects: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top) |
@@ -278,6 +279,7 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
 - Map resize: left out. The GUI's crop has no undo, keeps objects outside the new edges
   and leaks the tiles it cuts. The same is done safely, one undo step at a time, with
   `map.new` at the new size, then `ground.copy` and `objects.copy` from the old map.
+  (0.5 has `map.resize`, and the GUI's crop on the same code: Roadmap.md, M14.)
 
 ## Tests
 

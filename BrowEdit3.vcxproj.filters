@@ -490,6 +490,12 @@
     <ClCompile Include="browedit\remote\CinematicCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\MapResize.cpp">
+      <Filter>browedit</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\actions\MapResizeAction.cpp">
+      <Filter>browedit\actions</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\Cinematic.cpp">
       <Filter>browedit</Filter>
     </ClCompile>
@@ -883,6 +889,12 @@
       <Filter>browedit</Filter>
     </ClInclude>
     <ClInclude Include="browedit\actions\CinematicChangeAction.h">
+      <Filter>browedit\actions</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\MapResize.h">
+      <Filter>browedit</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\actions\MapResizeAction.h">
       <Filter>browedit\actions</Filter>
     </ClInclude>
     <ClInclude Include="browedit\Cinematic.h">

@@ -164,7 +164,7 @@ void BrowEdit::showHeightWindow()
 				ImGui::TreePop();
 			}
 
-			if (ImGui::Button("Crop Map (NO UNDO)", ImVec2(ImGui::GetContentRegionAvailWidth(), 0)))
+			if (ImGui::Button("Crop or grow map", ImVec2(ImGui::GetContentRegionAvailWidth(), 0)))
 			{
 				windowData.cropWindowVisible = true;
 			}
