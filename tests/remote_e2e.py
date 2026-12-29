@@ -404,6 +404,10 @@ def previews(editor, grfs):
     items = models["result"]["items"] if models["ok"] else []
     check(models["ok"] and items[0]["width"] > 2 and items[1]["missing"] == "not found", "models.preview: sizes, and missing names")
     check(len(image(models, "models_preview.png")) > 5000, "models.preview: a picture with something drawn")
+    # 150 pixels: rows of 450 bytes, not a multiple of 4 (the readback once wrote past them).
+    for _ in range(3):
+        odd = editor.call("models.preview", models=["프론테라\\분수대.rsm"] * 4, size=150)
+    check(odd["ok"] and editor.call("editor.ping")["ok"], "models.preview at an odd size, again and again")
 
 
 def place_model(editor, ro):
