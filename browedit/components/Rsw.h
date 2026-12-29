@@ -175,7 +175,8 @@ public:
 	} cropSettings;
 
 	std::vector<Track> cinematicTracks;
-	float cinematicLength;
+	// Seconds; 0 is no cinematic. Unset, a new map saved NaN, which .extra.json stores as null.
+	float cinematicLength = 0;
 
 	int			unknown[4];
 	std::vector<glm::vec3> quadtreeFloats;
