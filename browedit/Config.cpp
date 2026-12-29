@@ -417,7 +417,7 @@ void Config::defaultHotkeys()
 	{
 		std::cout << "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing" << std::endl;
 		platform::showWarningMessage("Warning, improper use detected", "Warning, data folder is not found. Please use a proper browedit3 distribution, don't try to compile it yourself if you don't know what you're doing");
-		exit(0);
+		exit(1);   // an error, for scripts that start it (upstream: 0)
 	}
 	json j;
 	in >> j;

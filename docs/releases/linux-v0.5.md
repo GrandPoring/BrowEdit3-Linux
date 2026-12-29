@@ -42,3 +42,7 @@
 - The GUI's crop had no undo, kept objects that ended up off the map, leaked the tiles it
   cut, drew no walkability on ground it added, and swapped the water split's width and
   height limits (upstream bugs).
+- The model editor's Import file read `.glb` files with interleaved vertex data (as
+  Blender writes them) wrongly, and crashed on a part without a material, texture
+  coordinates or an index list (upstream bugs).
+- Without its `data` folder, the editor exited with code 0 after its warning; now 1.
