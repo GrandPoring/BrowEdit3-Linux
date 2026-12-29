@@ -57,20 +57,19 @@ Found making a 55-second shot of a test map (the first real recording on Linux).
 - Also: the editor's version in `editor.ping` said 0.3 in 0.4 (now 0.5); keyframes have a
   virtual destructor (upstream deleted them by base pointer); ffmpeg on the CI runner.
 
-### M13: pictures for checking a map
+### M13: pictures for checking a map (done)
 Pictures that scripts, tests and assistants take to see whether a map looks right.
-- [ ] `view.screenshot` options: `selection: false` (default) hides the selection outline
-      and gizmos; `fog: true` draws fog as the game does (the editor can, its view toggle
-      is just off); `grid: false`.
-- [ ] A camera at a point: `view.look_from {x, y, height, toward: {x, y, height}}`, for
-      ground-level pictures (along a road, at a fence, under a tree). `view.look_at`
-      only orbits a point, and a close orbit ends up inside models.
-- [ ] `view.select {ids}`: select objects in the editor so the person at it sees which
-      ones a script means; `view.select {}` clears.
-- [ ] Several pictures in one call: `view.screenshots {views: [...]}`, as one contact
-      sheet, for a review that needs twenty angles.
-- [ ] Maybe: `view.stats`: models, triangles and lights in view from a camera, to find
-      the heavy spots of a map (a test map slowed down in the game client; unknown why).
+- [x] `view.screenshot` options: the selection outline is left out unless `selection:
+      true`; `fog: true` draws the fog as the game does. (No `grid` switch: pictures never
+      had the editor's grids, which are drawn with the other gadgets.)
+- [x] `view.look_from {from, toward}`: a camera at a point, for ground-level pictures; it
+      may look up (the editor's camera now allows a pitch down to -89 when set this way;
+      dragging still keeps 0 to 90).
+- [x] `view.select {ids}`; `ids: []` clears.
+- [x] `view.screenshots {views}`: up to 36 views in one contact sheet; a view is
+      `view.look_at`'s arguments, `from` and `toward`, or a time of the cinematic shot.
+- [x] `view.stats`: models in view and their triangles (the heaviest ten), lights,
+      effects and sounds in view.
 
 ### M14: map.resize
 The 0.4 notes list it as a known limit: the GUI's crop has no undo, keeps objects outside

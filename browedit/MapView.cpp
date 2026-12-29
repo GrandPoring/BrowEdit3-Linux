@@ -446,7 +446,8 @@ void MapView::render(BrowEdit* browEdit)
 				deltaCameraMove.renderTimePerFrame -= iterations * 5.0f;
 			}
 
-			cameraRot.x = glm::clamp(cameraRot.x, 0.0f, 90.0f);
+			// Dragging keeps 0 to 90; view.look_from may also look up, from the ground.
+			cameraRot.x = glm::clamp(cameraRot.x, -89.0f, 90.0f);
 		}
 
 		if (cameraRot.y >= 360.0f)

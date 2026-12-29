@@ -98,6 +98,10 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
+| `view.look_from` | the camera at a place, looking toward another (heights default to the ground's); may look up |
+| `view.screenshots` | up to 36 views (`look_at` arguments, `from`/`toward`, or a cinematic `time`) in one contact sheet; the camera is put back |
+| `view.select` | selects objects in the editor, so the person at it sees which ones are meant; `[]` clears |
+| `view.stats` | models in view with their triangles (the heaviest ten), lights, effects and sounds in view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets or the selection outline; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons, `selection` the selection outline, `fog` the map's fog |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
