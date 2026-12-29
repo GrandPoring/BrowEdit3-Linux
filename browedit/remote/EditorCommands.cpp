@@ -190,12 +190,22 @@ namespace remote
 
 	float groundHeight(Map* map, float cellX, float cellY)
 	{
-		auto gat = map->rootNode->getComponent<Gat>();
-		int x = (int)std::round(cellX), y = (int)std::round(cellY);
-		if (!gat || !gat->inMap(glm::ivec2(x, y)))
+		// The ground itself, not walkability: walkability's heights only follow the ground
+		// when worked out again (walk.from_ground), so after ground.heights they're stale.
+		auto gnd = map->rootNode->getComponent<Gnd>();
+		if (!gnd)
 			return 0;
-		auto cube = gat->cubes[x][y];
-		return std::round(-(cube->h1 + cube->h2 + cube->h3 + cube->h4) / 4 * 100) / 100;
+		// A tile is 2 x 2 cells; a cell's centre is a whole number, so tile t spans cells
+		// 2t - 0.5 to 2t + 1.5. Bilinear over the tile's corners (h1 south-west, h2
+		// south-east, h3 north-west, h4 north-east; down positive).
+		float fx = (cellX + 0.5f) / 2, fy = (cellY + 0.5f) / 2;
+		int tx = (int)std::floor(fx), ty = (int)std::floor(fy);
+		if (!gnd->inMap(glm::ivec2(tx, ty)))
+			return 0;
+		float u = fx - tx, v = fy - ty;
+		auto cube = gnd->cubes[tx][ty];
+		float h = glm::mix(glm::mix(cube->h1, cube->h2, u), glm::mix(cube->h3, cube->h4, u), v);
+		return std::round(-h * 100) / 100;
 	}
 
 	json integerArg(const std::string& description, int minimum, int maximum)

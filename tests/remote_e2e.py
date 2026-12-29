@@ -285,6 +285,11 @@ def ground_detail(editor, grfs):
     check(cliff["ok"] and cliff["result"]["tiles"] == 16, "ground.heights edge cliff moves whole tiles")
     inside, outside = editor.call("ground.at", x=4, y=4)["result"], editor.call("ground.at", x=3, y=4)["result"]
     check(near(inside["ground_height"], 15) and near(outside["ground_height"], 0), "a cliff: a drop between neighbouring cells")
+    # Before walkability is worked out again: things go on the ground, not on stale walkability.
+    lamp = editor.call("objects.add_light", x=6, y=6)["result"]["id"]
+    where = editor.call("objects.get", id=lamp)["result"]["position"]
+    check(near(where["ground_height"], 15) and near(where["height"], 30), "a light added on raised ground sits above the ground, not the old walkability")
+    editor.call("objects.delete", id=lamp)
     refused = editor.call("ground.heights", operation="smooth", all=True, edge="cliff")
     check(not refused["ok"] and refused["error"]["layer"] == "arguments", "smooth takes no edge")
     nothing = editor.call("ground.walls", remove=True, all=True)
