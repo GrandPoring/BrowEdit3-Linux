@@ -33,6 +33,8 @@ to Wall Edit mode.
 
 - Wall Edit mode lost one wall of a tile with walls on two sides: adding, re-applying or
   removing walls over a corner changed one of them only.
+- Exporting video from Cinematic mode could corrupt memory and crash when the view's
+  width times 3 wasn't a multiple of 4: reading the picture back wrote past its buffer.
 
 ## Running it
 
