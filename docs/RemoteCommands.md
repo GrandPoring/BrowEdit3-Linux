@@ -92,6 +92,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
 | `models.info` | a model's own size: width and depth in cells, height |
+| `models.preview`, `textures.preview` | one picture of up to 64 models or textures in a grid, read left to right, top to bottom in the order given; the answer gives each one's row and column (and a model's size) |
 | `textures.find` | the same for ground textures |
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
@@ -210,12 +211,17 @@ have no walls, and learning a set of models or textures took a scratch map and a
 picture. The editor's GUI already does most of what's missing; these commands reach it.
 Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
 
-### M7: previews
+### M7: previews (done)
 - `textures.preview {textures: [...]}`: one picture with the textures side by side, in a
   grid read left to right, top to bottom, in the order given (the answer lists it), so
   there's no question which is which. Made from the image files, without OpenGL.
 - `models.preview {models: [...]}`: the same for models, each drawn small from the
   object picker's thumbnail camera, with its size in cells.
+- Found on the way: the model shader's switches (fog, lighting, textures, culling) are
+  shared and set by each map view's frame. Fog is on until a map view turns it off, and
+  with no map it covers everything: previews set the switches themselves and put them
+  back. The picker's camera draws upside down (the GUI flips the thumbnails when showing
+  them); previews turn the picture upright.
 
 ### M8: ground detail
 - `ground.paint` turns and flips: `rotate` (0, 90, 180, 270) and `flip` (horizontal,

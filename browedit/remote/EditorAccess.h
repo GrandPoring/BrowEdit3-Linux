@@ -20,6 +20,7 @@ namespace remote
 	void addViewCommands(Commands& commands);
 	void addEditCommands(Commands& commands);
 	void addGroundCommands(Commands& commands);
+	void addPreviewCommands(Commands& commands);
 
 	Map* activeMap(BrowEdit* browEdit);
 	MapView* activeView(BrowEdit* browEdit);
