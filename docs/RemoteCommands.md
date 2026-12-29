@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 to M6 done (2026-12-29); 0.4 next.
+Status: 0.3 released (M0 to M6, 2026-12-29); 0.4 (M7 to M10) in progress.
 
 ## Goal
 
@@ -203,14 +203,43 @@ Building a whole map through the commands (the chapel, 2026-12-28) showed these 
   earlier in the same batch has no meshes for the rays yet, so `walk.from_ground` refuses
   to run then rather than miss it.
 
-### Next (0.4)
-- Previews: `textures.preview`, `models.preview` (a sheet of small pictures for a list
-  of names), so a set of models or textures can be learned without a scratch map.
-- Ground detail: textures on the walls between tiles of different height (cliffs), and
-  turning or flipping a tile's texture, for edge and corner pieces.
-- Copying objects (and ground) from a reference map into the active one.
-- Smaller: map resize, fog and sky, water zones one at a time, the top-down view at
-  short distances.
+## 0.4: maps that look finished
+
+0.3 made whole maps, but textures meet with hard seams (a road against grass), cliffs
+have no walls, and learning a set of models or textures took a scratch map and a
+picture. The editor's GUI already does most of what's missing; these commands reach it.
+Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
+
+### M7: previews
+- `textures.preview {textures: [...]}`: one picture with the textures side by side, in a
+  grid read left to right, top to bottom, in the order given (the answer lists it), so
+  there's no question which is which. Made from the image files, without OpenGL.
+- `models.preview {models: [...]}`: the same for models, each drawn small from the
+  object picker's thumbnail camera, with its size in cells.
+
+### M8: ground detail
+- `ground.paint` turns and flips: `rotate` (0, 90, 180, 270) and `flip` (horizontal,
+  vertical), as the texture brush's flips do, so edge and corner pieces (a path's side,
+  a curve) can face any way. With `scale: 1` each tile shows the whole texture, as edge
+  pieces are drawn.
+- `ground.tiles {area}`: the textures of an area as text, one entry a tile, with each
+  tile's turn, to check a border before looking.
+- `ground.walls {area, texture, ...}`: textures on the sides between tiles of different
+  height (cliffs, terraces, a well's edge), as Wall Edit mode adds them: width, offset,
+  top and bottom from the heights or given; `remove` and flips too.
+
+### M9: copying from a reference map
+- `objects.copy {from, area, to}` and `ground.copy {from, area, to}`: objects, or ground
+  (heights, textures, walls, walkability), from an area of another open map to a place on
+  the active one, as copy and paste between maps do in the GUI. For borrowing a whole
+  corner of a game map: Prontera's fountain square, a Payon stair.
+
+### M10: smaller
+- Water zones one at a time (`water.set {zone}`), fog (`fog.get`, `fog.set`).
+- The top-down view at short distances (thin models missing: the orthographic camera's
+  near and far planes).
+- Map resize, if the ground, walkability, water zones and objects can be moved together
+  safely; otherwise left out.
 
 ## Tests
 
