@@ -19,6 +19,7 @@ class ObjectPickerRswEffect;
 using json = nlohmann::json;
 
 class Map;
+namespace remote { class Server; }
 class Hotkey;
 struct GLFWwindow;
 struct GLFWcursor;
@@ -296,6 +297,11 @@ public:
 	json pasteData;
 
 	MapView* activeMapView = nullptr;
+
+	// Remote commands (docs/adr/0019-remote-commands.md): on when started with --remote.
+	bool remoteEnabled = false;
+	std::string remoteSocketPath; // empty: the default
+	remote::Server* remoteServer = nullptr;
 	float statusBarHeight = 10;
 	Map* textureStampMap = nullptr;
 	std::vector<std::vector<Gnd::Tile*>> textureStamp;

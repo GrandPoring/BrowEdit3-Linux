@@ -1,0 +1,968 @@
+// Remote commands for the ground (heights, textures), walkability, water, and light:
+// the sun's settings and baking the lightmap. Each change is one undo step through the
+// editor's own actions (CubeHeightChangeAction, TileNewAction, CubeTileChangeAction,
+// GndTextureAddAction, GatTileChangeAction, ObjectChangeAction, LightmapChangeAction).
+//
+// Regions are given in walkability cells, as everywhere: a rectangle (area), a circle
+// (with a soft edge: falloff), or the whole map (all).
+#include "EditorAccess.h"
+#include "Coordinates.h"
+
+#include <browedit/BrowEdit.h>
+#include <browedit/Lightmapper.h>
+#include <browedit/Map.h>
+#include <browedit/MapView.h>
+#include <browedit/Node.h>
+#include <browedit/actions/CubeHeightChangeAction.h>
+#include <browedit/actions/CubeTileChangeAction.h>
+#include <browedit/actions/GatTileChangeAction.h>
+#include <browedit/actions/GndTextureActions.h>
+#include <browedit/actions/GroupAction.h>
+#include <browedit/actions/ObjectChangeAction.h>
+#include <browedit/actions/TileNewAction.h>
+#include <browedit/components/Gat.h>
+#include <browedit/components/Gnd.h>
+#include <browedit/components/Rsw.h>
+#include <browedit/components/RsmRenderer.h>
+#include <browedit/math/Ray.h>
+#include <browedit/util/FileIO.h>
+#include <browedit/util/Util.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <mutex>
+#include <random>
+#include <set>
+
+using nlohmann::json;
+
+namespace remote
+{
+	namespace
+	{
+		// --- Regions -------------------------------------------------------------------
+
+		struct Region
+		{
+			enum class Kind { Rect, Circle, All } kind = Kind::All;
+			float x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+			float cx = 0, cy = 0, radius = 0, falloff = 0;
+
+			// How much a point (in cell coordinates) belongs to the region, 0 to 1.
+			float weight(float x, float y) const
+			{
+				switch (kind)
+				{
+				case Kind::All:
+					return 1;
+				case Kind::Rect:
+					return x >= x1 - 0.5f && x <= x2 + 0.5f && y >= y1 - 0.5f && y <= y2 + 0.5f ? 1.0f : 0.0f;
+				case Kind::Circle:
+				{
+					float d = std::hypot(x - cx, y - cy);
+					if (d > radius)
+						return 0;
+					float inner = radius * (1 - falloff);
+					if (d <= inner)
+						return 1;
+					float t = 1 - (d - inner) / (radius - inner);
+					return t * t * (3 - 2 * t); // smoothstep
+				}
+				}
+				return 0;
+			}
+		};
+
+		json regionProperties(json properties)
+		{
+			properties["area"] = { { "type", "object" }, { "description", "A rectangle of cells, inclusive" },
+				{ "properties", { { "x1", numberArg("") }, { "y1", numberArg("") }, { "x2", numberArg("") }, { "y2", numberArg("") } } },
+				{ "required", { "x1", "y1", "x2", "y2" } } };
+			properties["circle"] = { { "type", "object" }, { "description", "A circle: centre cell, radius in cells, falloff 0 (hard edge) to 1 (soft from the centre)" },
+				{ "properties", { { "x", numberArg("") }, { "y", numberArg("") }, { "radius", numberArg("") }, { "falloff", numberArg("") } } },
+				{ "required", { "x", "y", "radius" } } };
+			properties["all"] = booleanArg("The whole map");
+			return properties;
+		}
+
+		Region regionFrom(const json& args)
+		{
+			int given = (int)args.contains("area") + (int)args.contains("circle") + (int)args.value("all", false);
+			if (given != 1)
+				throw Error("arguments", "args: give one of area, circle, all");
+			Region region;
+			if (args.contains("area"))
+			{
+				const json& a = args["area"];
+				region.kind = Region::Kind::Rect;
+				region.x1 = std::min(a["x1"].get<float>(), a["x2"].get<float>());
+				region.x2 = std::max(a["x1"].get<float>(), a["x2"].get<float>());
+				region.y1 = std::min(a["y1"].get<float>(), a["y2"].get<float>());
+				region.y2 = std::max(a["y1"].get<float>(), a["y2"].get<float>());
+			}
+			else if (args.contains("circle"))
+			{
+				const json& c = args["circle"];
+				region.kind = Region::Kind::Circle;
+				region.cx = c["x"];
+				region.cy = c["y"];
+				region.radius = c["radius"];
+				region.falloff = std::clamp(c.value("falloff", 0.0f), 0.0f, 1.0f);
+				if (region.radius <= 0)
+					throw Error("arguments", "args.circle.radius: more than 0");
+			}
+			return region;
+		}
+
+		// Ground tiles and their corners in cell coordinates: tile (x, y) covers cells 2x
+		// and 2x+1; its corner k sits at vertex (x + k % 2, y + k / 2), which is at cell
+		// (2 * vertex - 0.5). Corner order as Gnd::Cube: h1 (low x, low y), h2, h3, h4.
+		glm::vec2 vertexCell(int vx, int vy) { return glm::vec2(2.0f * vx - 0.5f, 2.0f * vy - 0.5f); }
+		glm::ivec2 cornerVertex(int tx, int ty, int k) { return glm::ivec2(tx + k % 2, ty + k / 2); }
+		glm::vec2 tileCentre(int tx, int ty) { return glm::vec2(2.0f * tx + 0.5f, 2.0f * ty + 0.5f); }
+
+		Gnd* groundOf(Map* map)
+		{
+			auto gnd = map->rootNode->getComponent<Gnd>();
+			if (!gnd)
+				throw Error("editor", "the map has no ground");
+			return gnd;
+		}
+
+		Gat* walkOf(Map* map)
+		{
+			auto gat = map->rootNode->getComponent<Gat>();
+			if (!gat)
+				throw Error("editor", "the map has no walkability data");
+			return gat;
+		}
+
+		template<class T>
+		void change(GroupAction* group, Node* node, T* field, T value, const std::string& label)
+		{
+			T old = *field;
+			*field = value;
+			group->addAction(new ObjectChangeAction<T>(node, field, old, label));
+		}
+
+		glm::vec3 colorFrom(const json& value, glm::vec3 base)
+		{
+			if (value.contains("r")) base.r = value["r"];
+			if (value.contains("g")) base.g = value["g"];
+			if (value.contains("b")) base.b = value["b"];
+			return base;
+		}
+
+		json colorJson(const glm::vec3& c) { return { { "r", c.r }, { "g", c.g }, { "b", c.b } }; }
+
+		// Smooth value noise in -1 to 1, for natural-looking hills.
+		float hash2(int x, int y, int seed)
+		{
+			unsigned int h = (unsigned int)(x * 374761393 + y * 668265263 + seed * 2147483647u);
+			h = (h ^ (h >> 13)) * 1274126177u;
+			return ((h ^ (h >> 16)) & 0xffffff) / (float)0xffffff * 2 - 1;
+		}
+		float valueNoise(float x, float y, int seed)
+		{
+			int ix = (int)std::floor(x), iy = (int)std::floor(y);
+			float fx = x - ix, fy = y - iy;
+			auto s = [](float t) { return t * t * (3 - 2 * t); };
+			float a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed), c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
+			return glm::mix(glm::mix(a, b, s(fx)), glm::mix(c, d, s(fx)), s(fy));
+		}
+		float fractalNoise(float x, float y, int seed)
+		{
+			return 0.6f * valueNoise(x, y, seed) + 0.3f * valueNoise(x * 2, y * 2, seed + 1) + 0.1f * valueNoise(x * 4, y * 4, seed + 2);
+		}
+
+		// The ground's height (up positive) in the middle of a cell, from the ground itself.
+		float surfaceAt(Gnd* gnd, int cellX, int cellY)
+		{
+			int tx = cellX / 2, ty = cellY / 2;
+			if (!gnd->inMap(glm::ivec2(tx, ty)))
+				return 0;
+			auto cube = gnd->cubes[tx][ty];
+			// Bilinear over the tile's corners, at the cell's centre.
+			float u = (cellX % 2 == 0) ? 0.25f : 0.75f, v = (cellY % 2 == 0) ? 0.25f : 0.75f;
+			float h = glm::mix(glm::mix(cube->h1, cube->h2, u), glm::mix(cube->h3, cube->h4, u), v);
+			return -h;
+		}
+
+		const std::map<std::string, int> walkTypes = { { "walkable", 0 }, { "blocked", 1 }, { "water", 3 }, { "cliff", 5 } };
+
+		std::string walkName(int type)
+		{
+			for (const auto& [name, value] : walkTypes)
+				if (value == type)
+					return name;
+			return std::to_string(type);
+		}
+	}
+
+	void addGroundCommands(Commands& commands)
+	{
+		Commands* registry = &commands;
+
+		// --- Scattering models ---------------------------------------------------------
+
+		commands.add("objects.scatter", "Places many models over a region (area, circle or all) on a jittered grid: one every spacing cells (default 5), each a random pick from models (repeat a name to make it likelier), turned at random (turn, default true), scaled between scale.min and scale.max. Keeps clear of avoid (a list of {area} or {circle}), of existing models' boxes unless avoid_models is false (except_models: names containing these don't count, e.g. trees), and of water unless on_water. A circle's falloff thins the edge. chance (0 to 1) thins everywhere. The same seed gives the same result. One undo step. Answers how many of each were placed and their group.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "models", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Model names from models_find" } } },
+				{ "spacing", numberArg("Cells between objects (default 5)") },
+				{ "jitter", numberArg("0 (a neat grid) to 0.5 (default 0.35), as a part of spacing") },
+				{ "chance", numberArg("0 to 1: the share of grid points that get a model (default 1)") },
+				{ "turn", booleanArg("Random rotation around y (default true)") },
+				{ "scale", { { "type", "object" }, { "properties", { { "min", numberArg("") }, { "max", numberArg("") } } }, { "description", "Random scale range (default 1 to 1)" } } },
+				{ "avoid", { { "type", "array" }, { "description", "Places to keep clear: each {area: {x1, y1, x2, y2}} or {circle: {x, y, radius}}" },
+					{ "items", { { "type", "object" }, { "properties", regionProperties({}) } } } } },
+				{ "avoid_models", booleanArg("Keep clear of existing models' boxes (default true)") },
+				{ "except_models", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Existing models whose name contains one of these don't count for avoid_models" } } },
+				{ "margin", numberArg("Cells kept clear around avoided models' boxes (default 0.5)") },
+				{ "on_water", booleanArg("Also where the ground is under the water level (default false)") },
+				{ "seed", integerArg("Default 1", 0, 1000000) },
+				{ "max", integerArg("At most this many (default 500)", 1, 5000) },
+				{ "group", stringArg("Group (folder) for them, no backslashes (default from the model)") } }) },
+			  { "required", { "models" } } },
+			[registry](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				json regionArgs = args;
+				if (!args.contains("area") && !args.contains("circle"))
+					regionArgs["all"] = true;
+				Region region = regionFrom(regionArgs);
+				std::vector<std::string> models = args["models"];
+				if (models.empty())
+					throw Error("arguments", "args.models: at least one");
+				float spacing = args.value("spacing", 5.0f);
+				if (spacing < 0.5f)
+					throw Error("arguments", "args.spacing: at least 0.5");
+				float jitter = std::clamp(args.value("jitter", 0.35f), 0.0f, 0.5f) * spacing;
+				float chance = std::clamp(args.value("chance", 1.0f), 0.0f, 1.0f);
+				float scaleMin = 1, scaleMax = 1;
+				if (args.contains("scale"))
+				{
+					scaleMin = args["scale"].value("min", 1.0f);
+					scaleMax = args["scale"].value("max", scaleMin);
+					if (scaleMin <= 0 || scaleMax < scaleMin)
+						throw Error("arguments", "args.scale: 0 < min <= max");
+				}
+				std::vector<Region> avoid;
+				for (const auto& a : args.value("avoid", json::array()))
+					avoid.push_back(regionFrom(a));
+				float margin = args.value("margin", 0.5f);
+				std::vector<ModelBox> boxes;
+				if (args.value("avoid_models", true))
+				{
+					std::vector<std::string> except = args.value("except_models", std::vector<std::string>());
+					for (const auto& ref : listObjects(map))
+					{
+						auto model = ref.node->getComponent<RswModel>();
+						if (!model)
+							continue;
+						bool skip = false;
+						for (const auto& e : except)
+							skip = skip || model->fileName.find(e) != std::string::npos;
+						ModelBox box;
+						if (!skip && modelBox(map, ref.node, box))
+							boxes.push_back(box);
+					}
+				}
+				bool onWater = args.value("on_water", false);
+				int maxCount = args.value("max", 500);
+
+				// The region's bounds, in cells.
+				float bx1 = 0, by1 = 0, bx2 = 2.0f * gnd->width - 1, by2 = 2.0f * gnd->height - 1;
+				if (region.kind == Region::Kind::Rect) { bx1 = region.x1; by1 = region.y1; bx2 = region.x2; by2 = region.y2; }
+				if (region.kind == Region::Kind::Circle)
+				{
+					bx1 = region.cx - region.radius; bx2 = region.cx + region.radius;
+					by1 = region.cy - region.radius; by2 = region.cy + region.radius;
+				}
+				bx1 = std::max(bx1, 0.0f); by1 = std::max(by1, 0.0f);
+				bx2 = std::min(bx2, 2.0f * gnd->width - 1); by2 = std::min(by2, 2.0f * gnd->height - 1);
+
+				std::mt19937 rng(args.value("seed", 1));
+				auto uniform = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+				std::vector<json> placements;
+				for (float gy = by1 + spacing / 2; gy <= by2 + 0.01f; gy += spacing)
+					for (float gx = bx1 + spacing / 2; gx <= bx2 + 0.01f; gx += spacing)
+					{
+						// Draw every random number for every point, so changing a filter doesn't move the rest.
+						float x = gx + uniform(-jitter, jitter), y = gy + uniform(-jitter, jitter);
+						float keep = uniform(0, 1), turn = uniform(0, 360), scale = uniform(scaleMin, std::max(scaleMin, scaleMax));
+						size_t pick = (size_t)(uniform(0, 1) * models.size()) % models.size();
+						if (x < 0 || y < 0 || x > 2.0f * gnd->width - 1 || y > 2.0f * gnd->height - 1)
+							continue;
+						if (keep >= region.weight(x, y) * chance)
+							continue;
+						bool clear = true;
+						for (const auto& a : avoid)
+							clear = clear && a.weight(x, y) <= 0;
+						for (const auto& b : boxes)
+							clear = clear && !(x >= b.x1 - margin && x <= b.x2 + margin && y >= b.y1 - margin && y <= b.y2 + margin);
+						if (clear && !onWater && rsw && !rsw->water.zones.empty())
+						{
+							auto w = rsw->water.getFromGat((int)std::round(x), (int)std::round(y), gnd);
+							clear = surfaceAt(gnd, (int)std::round(x), (int)std::round(y)) > -w->height;
+						}
+						if (!clear || (int)placements.size() >= maxCount)
+							continue;
+						json place = { { "model", models[pick] }, { "x", std::round(x * 100) / 100 }, { "y", std::round(y * 100) / 100 },
+							{ "scale", { { "x", scale }, { "y", scale }, { "z", scale } } } };
+						if (args.value("turn", true))
+							place["rotation"] = { { "y", std::round(turn) } };
+						if (args.contains("group"))
+							place["group"] = args["group"];
+						placements.push_back(place);
+					}
+				if (placements.empty())
+					throw Error("editor", "no place in the region is clear: try a smaller spacing, fewer things to avoid, or avoid_models false");
+
+				return asOneStep(browEdit, map, "remote: scatter " + std::to_string(placements.size()) + " models", [&]()
+				{
+					std::map<std::string, int> placed;
+					std::set<std::string> groups;
+					for (const auto& place : placements)
+					{
+						json added = registry->run(browEdit, "objects.add_model", place);
+						placed[place["model"]]++;
+						groups.insert(added.value("group", std::string()));
+					}
+					return json{ { "placed", placements.size() }, { "models", placed }, { "groups", groups } };
+				});
+			});
+
+		// --- Heights -------------------------------------------------------------------
+
+		commands.add("ground.heights", "Shapes the ground over a region (area, circle with falloff, or all): raise (by amount, negative lowers), set (to height), flatten (to height, or the region's average), smooth (iterations), noise (hills: amplitude, scale in cells, seed). Heights are world units, up positive; a cell is 5 wide. Walkability doesn't follow by itself: run walk_from_ground after shaping. One undo step.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "operation", { { "type", "string" }, { "enum", { "raise", "set", "flatten", "smooth", "noise" } } } },
+				{ "amount", numberArg("raise: world units (negative lowers)") },
+				{ "height", numberArg("set, flatten: world units, up positive") },
+				{ "iterations", integerArg("smooth: passes (default 2)", 1, 50) },
+				{ "amplitude", numberArg("noise: the hills' height, world units (default 10)") },
+				{ "scale", numberArg("noise: the hills' size in cells (default 16)") },
+				{ "seed", integerArg("noise: a different number, different hills (default 1)", 0, 1000000) } }) },
+			  { "required", { "operation" } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				Region region = regionFrom(args);
+				std::string op = args["operation"];
+				if (op == "raise" && !args.contains("amount"))
+					throw Error("arguments", "args.amount: needed to raise");
+				if (op == "set" && !args.contains("height"))
+					throw Error("arguments", "args.height: needed to set");
+
+				// Corner weights, and the tiles they touch.
+				std::vector<glm::ivec2> tiles;
+				std::vector<std::array<float, 4>> weights;
+				for (int x = 0; x < gnd->width; x++)
+					for (int y = 0; y < gnd->height; y++)
+					{
+						std::array<float, 4> w;
+						bool any = false;
+						for (int k = 0; k < 4; k++)
+						{
+							glm::ivec2 v = cornerVertex(x, y, k);
+							glm::vec2 c = vertexCell(v.x, v.y);
+							w[k] = region.weight(c.x, c.y);
+							any = any || w[k] > 0;
+						}
+						if (any)
+						{
+							tiles.push_back(glm::ivec2(x, y));
+							weights.push_back(w);
+						}
+					}
+				if (tiles.empty())
+					throw Error("editor", "the region doesn't touch the map");
+
+				auto action = new CubeHeightChangeAction<Gnd, Gnd::Cube>(gnd, tiles);
+
+				if (op == "raise" || op == "set" || op == "flatten" || op == "noise")
+				{
+					float target = 0;
+					if (op == "set" || (op == "flatten" && args.contains("height")))
+						target = -args["height"].get<float>();
+					else if (op == "flatten")
+					{
+						float sum = 0, total = 0;
+						for (size_t i = 0; i < tiles.size(); i++)
+							for (int k = 0; k < 4; k++)
+							{
+								sum += gnd->cubes[tiles[i].x][tiles[i].y]->heights[k] * weights[i][k];
+								total += weights[i][k];
+							}
+						target = total > 0 ? sum / total : 0;
+					}
+					float amount = args.value("amount", 0.0f);
+					float amplitude = args.value("amplitude", 10.0f), scale = std::max(1.0f, args.value("scale", 16.0f));
+					int seed = args.value("seed", 1);
+					for (size_t i = 0; i < tiles.size(); i++)
+					{
+						auto cube = gnd->cubes[tiles[i].x][tiles[i].y];
+						for (int k = 0; k < 4; k++)
+						{
+							float w = weights[i][k];
+							if (w <= 0)
+								continue;
+							if (op == "raise")
+								cube->heights[k] -= amount * w;
+							else if (op == "noise")
+							{
+								glm::ivec2 v = cornerVertex(tiles[i].x, tiles[i].y, k);
+								glm::vec2 c = vertexCell(v.x, v.y);
+								cube->heights[k] -= amplitude * w * fractalNoise(c.x / scale, c.y / scale, seed);
+							}
+							else
+								cube->heights[k] = glm::mix(cube->heights[k], target, w);
+						}
+					}
+				}
+				else // smooth: average each corner with its neighbours, on the shared corner grid
+				{
+					int iterations = args.value("iterations", 2);
+					int vw = gnd->width + 1, vh = gnd->height + 1;
+					auto vertexHeights = [&]()
+					{
+						std::vector<float> sum(vw * vh, 0), count(vw * vh, 0);
+						for (int x = 0; x < gnd->width; x++)
+							for (int y = 0; y < gnd->height; y++)
+								for (int k = 0; k < 4; k++)
+								{
+									glm::ivec2 v = cornerVertex(x, y, k);
+									sum[v.x + v.y * vw] += gnd->cubes[x][y]->heights[k];
+									count[v.x + v.y * vw] += 1;
+								}
+						for (int i = 0; i < vw * vh; i++)
+							sum[i] = count[i] > 0 ? sum[i] / count[i] : 0;
+						return sum;
+					};
+					for (int it = 0; it < iterations; it++)
+					{
+						std::vector<float> v = vertexHeights();
+						std::vector<float> smoothed = v;
+						for (int x = 0; x < vw; x++)
+							for (int y = 0; y < vh; y++)
+							{
+								float s = 0, n = 0;
+								for (int dx = -1; dx <= 1; dx++)
+									for (int dy = -1; dy <= 1; dy++)
+										if (x + dx >= 0 && x + dx < vw && y + dy >= 0 && y + dy < vh)
+										{
+											s += v[(x + dx) + (y + dy) * vw];
+											n++;
+										}
+								smoothed[x + y * vw] = s / n;
+							}
+						for (size_t i = 0; i < tiles.size(); i++)
+						{
+							auto cube = gnd->cubes[tiles[i].x][tiles[i].y];
+							for (int k = 0; k < 4; k++)
+							{
+								glm::ivec2 vtx = cornerVertex(tiles[i].x, tiles[i].y, k);
+								cube->heights[k] = glm::mix(cube->heights[k], smoothed[vtx.x + vtx.y * vw], weights[i][k]);
+							}
+						}
+					}
+				}
+
+				action->setNewHeights(gnd, tiles);
+				auto group = new GroupAction("remote: ground " + op);
+				group->addAction(action);
+				map->doAction(group, browEdit);
+
+				float low = 1e9f, high = -1e9f;
+				for (const auto& t : tiles)
+					for (int k = 0; k < 4; k++)
+					{
+						low = std::min(low, -gnd->cubes[t.x][t.y]->heights[k]);
+						high = std::max(high, -gnd->cubes[t.x][t.y]->heights[k]);
+					}
+				return json{ { "tiles", tiles.size() }, { "lowest", low }, { "highest", high } };
+			});
+
+		// --- Textures ------------------------------------------------------------------
+
+		commands.add("ground.paint", "Paints a ground texture (a name from textures_find, relative to data\\texture\\) over a region's tiles; a tile is 2 x 2 cells. The texture repeats every scale tiles (default 4: one copy over 8 x 8 cells). Keeps baked shadows. One undo step.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "texture", stringArg("e.g. 유저인터페이스\\grass.bmp") },
+				{ "scale", integerArg("Tiles per copy of the texture (default 4)", 1, 64) } }) },
+			  { "required", { "texture" } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				Region region = regionFrom(args);
+				std::string texture = util::utf8ToGame(args["texture"].get<std::string>());
+				std::replace(texture.begin(), texture.end(), '/', '\\');
+				if (!util::FileIO::exists("data\\texture\\" + texture))
+					throw Error("editor", "no texture " + args["texture"].get<std::string>() + " under data\\texture\\ (textures_find finds them)");
+				int scale = args.value("scale", 4);
+
+				auto group = new GroupAction("remote: paint " + args["texture"].get<std::string>());
+				int textureIndex = -1;
+				for (size_t i = 0; i < gnd->textures.size(); i++)
+					if (util::iequals(gnd->textures[i]->file, texture))
+						textureIndex = (int)i;
+				if (textureIndex < 0)
+				{
+					textureIndex = (int)gnd->textures.size();
+					auto add = new GndTextureAddAction(texture);
+					add->perform(map, browEdit); // the new tiles refer to it
+					group->addAction(add);
+				}
+
+				int id = (int)gnd->tiles.size();
+				int painted = 0;
+				for (int x = 0; x < gnd->width; x++)
+					for (int y = 0; y < gnd->height; y++)
+					{
+						glm::vec2 c = tileCentre(x, y);
+						if (region.weight(c.x, c.y) < 0.5f)
+							continue;
+						auto cube = gnd->cubes[x][y];
+						auto tile = new Gnd::Tile();
+						float step = 1.0f / scale;
+						glm::vec2 start((x % scale) * step, (y % scale) * step);
+						tile->v1 = start;
+						tile->v2 = start + glm::vec2(step, 0);
+						tile->v3 = start + glm::vec2(0, step);
+						tile->v4 = start + glm::vec2(step, step);
+						for (int i = 0; i < 4; i++)
+							tile->texCoords[i].y = 1 - tile->texCoords[i].y;
+						tile->textureIndex = (short)textureIndex;
+						tile->lightmapIndex = 0;
+						tile->color = glm::ivec4(255, 255, 255, 255);
+						if (cube->tileUp >= 0 && cube->tileUp < (int)gnd->tiles.size())
+						{
+							tile->lightmapIndex = gnd->tiles[cube->tileUp]->lightmapIndex;
+							tile->color = gnd->tiles[cube->tileUp]->color;
+						}
+						group->addAction(new TileNewAction(tile));
+						group->addAction(new CubeTileChangeAction(glm::ivec2(x, y), cube, id, cube->tileFront, cube->tileSide));
+						cube->tileUp = id;
+						id++;
+						painted++;
+					}
+				if (painted == 0)
+				{
+					group->undo(map, browEdit);
+					delete group;
+					throw Error("editor", "the region covers no tile's middle");
+				}
+				map->doAction(group, browEdit);
+				return json{ { "tiles", painted }, { "texture", args["texture"] } };
+			});
+
+		commands.add("ground.textures", "The textures the active map's ground uses, with how many tiles show each.",
+			{ { "type", "object" } },
+			[](BrowEdit* browEdit, const json&)
+			{
+				Gnd* gnd = groundOf(activeMap(browEdit));
+				std::vector<int> used(gnd->textures.size(), 0);
+				for (int x = 0; x < gnd->width; x++)
+					for (int y = 0; y < gnd->height; y++)
+					{
+						int t = gnd->cubes[x][y]->tileUp;
+						if (t >= 0 && t < (int)gnd->tiles.size() && gnd->tiles[t]->textureIndex >= 0 && gnd->tiles[t]->textureIndex < (int)used.size())
+							used[gnd->tiles[t]->textureIndex]++;
+					}
+				json list = json::array();
+				for (size_t i = 0; i < gnd->textures.size(); i++)
+					list.push_back({ { "texture", util::gameToUtf8(gnd->textures[i]->file) }, { "tiles", used[i] } });
+				return json{ { "textures", list } };
+			});
+
+		commands.add("ground.at", "What's at a cell: the ground's height there, its texture, and walkability (type and height).",
+			{ { "type", "object" }, { "properties", { { "x", integerArg("Cell x", 0, 100000) }, { "y", integerArg("Cell y", 0, 100000) } } }, { "required", { "x", "y" } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				int x = args["x"], y = args["y"];
+				json result = { { "x", x }, { "y", y }, { "ground_height", std::round(surfaceAt(gnd, x, y) * 100) / 100 } };
+				if (gnd->inMap(glm::ivec2(x / 2, y / 2)))
+				{
+					int t = gnd->cubes[x / 2][y / 2]->tileUp;
+					if (t >= 0 && t < (int)gnd->tiles.size() && gnd->tiles[t]->textureIndex >= 0 && gnd->tiles[t]->textureIndex < (int)gnd->textures.size())
+						result["texture"] = util::gameToUtf8(gnd->textures[gnd->tiles[t]->textureIndex]->file);
+					else
+						result["texture"] = nullptr;
+				}
+				auto gat = map->rootNode->getComponent<Gat>();
+				if (gat && gat->inMap(glm::ivec2(x, y)))
+				{
+					auto cube = gat->cubes[x][y];
+					result["walk"] = walkName(cube->gatType);
+					result["walk_height"] = std::round(-(cube->h1 + cube->h2 + cube->h3 + cube->h4) / 4 * 100) / 100;
+				}
+				return result;
+			});
+
+		// --- Walkability ---------------------------------------------------------------
+
+		commands.add("walk.set", "Sets walkability over a region's cells: walkable, blocked, water (walkable water) or cliff (blocked, can be shot over). One undo step.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({ { "type", { { "type", "string" }, { "enum", { "walkable", "blocked", "water", "cliff" } } } } }) },
+			  { "required", { "type" } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gat* gat = walkOf(map);
+				Region region = regionFrom(args);
+				int type = walkTypes.at(args["type"].get<std::string>());
+				auto group = new GroupAction("remote: walk " + args["type"].get<std::string>());
+				int count = 0;
+				for (int x = 0; x < gat->width; x++)
+					for (int y = 0; y < gat->height; y++)
+						if (region.weight((float)x, (float)y) >= 0.5f && gat->cubes[x][y]->gatType != type)
+						{
+							group->addAction(new GatTileChangeAction(glm::ivec2(x, y), gat->cubes[x][y], type));
+							count++;
+						}
+				if (count == 0)
+				{
+					delete group;
+					return json{ { "cells", 0 } };
+				}
+				map->doAction(group, browEdit);
+				return json{ { "cells", count } };
+			});
+
+		commands.add("walk.get", "Walkability as text: one row a cell row, north (higher y) first, one character a cell: . walkable, # blocked, ~ water, ^ cliff (blocked, can be shot over), digits for other types. Over an area (default the whole map); at most 40000 cells a call. With the type counts.",
+			{ { "type", "object" },
+			  { "properties", { { "area", { { "type", "object" }, { "description", "A rectangle of cells, inclusive" },
+				{ "properties", { { "x1", integerArg("", 0, 100000) }, { "y1", integerArg("", 0, 100000) }, { "x2", integerArg("", 0, 100000) }, { "y2", integerArg("", 0, 100000) } } },
+				{ "required", { "x1", "y1", "x2", "y2" } } } } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Gat* gat = walkOf(activeMap(browEdit));
+				int x1 = 0, y1 = 0, x2 = gat->width - 1, y2 = gat->height - 1;
+				if (args.contains("area"))
+				{
+					const json& a = args["area"];
+					x1 = std::max(0, std::min(a["x1"].get<int>(), a["x2"].get<int>()));
+					x2 = std::min(gat->width - 1, std::max(a["x1"].get<int>(), a["x2"].get<int>()));
+					y1 = std::max(0, std::min(a["y1"].get<int>(), a["y2"].get<int>()));
+					y2 = std::min(gat->height - 1, std::max(a["y1"].get<int>(), a["y2"].get<int>()));
+				}
+				if (x1 > x2 || y1 > y2)
+					throw Error("editor", "the area is off the map");
+				if ((x2 - x1 + 1) * (y2 - y1 + 1) > 40000)
+					throw Error("arguments", "args.area: at most 40000 cells a call (this is " + std::to_string((x2 - x1 + 1) * (y2 - y1 + 1)) + ")");
+				json rows = json::array();
+				std::map<std::string, int> counts;
+				for (int y = y2; y >= y1; y--)
+				{
+					std::string row;
+					for (int x = x1; x <= x2; x++)
+					{
+						int type = gat->cubes[x][y]->gatType;
+						counts[walkName(type)]++;
+						row += type == 0 ? '.' : type == 1 ? '#' : type == 3 ? '~' : type == 5 ? '^' : (char)('0' + std::clamp(type, 0, 9));
+					}
+					rows.push_back(row);
+				}
+				return json{ { "area", { { "x1", x1 }, { "y1", y1 }, { "x2", x2 }, { "y2", y2 } } }, { "rows", rows }, { "types", counts },
+					{ "legend", ". walkable  # blocked  ~ water  ^ cliff; first row is y2 (north), first column x1" } };
+			});
+
+		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; a model with gatCollision blocks the cells where it comes lower than clearance above the ground, so trunks and walls block and canopies, roofs and arches don't), raise (AutoGat's way: heights follow the model's top), ignore. A model's gatType (0 or more; objects_set) sets the type of every cell it covers, at any height: gatType 1 on a building keeps its inside blocked. Set gatCollision false on models that shouldn't count at all. Over the whole map unless a region is given. One undo step.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "models", { { "type", "string" }, { "enum", { "block", "raise", "ignore" } } } },
+				{ "water", { { "type", "string" }, { "enum", { "block", "walkable", "ignore" } } } },
+				{ "max_step", numberArg("Height difference to a neighbour that blocks, world units (default 5)") },
+				{ "clearance", numberArg("models block: geometry higher than this above the ground doesn't block, world units (default 10, about a character's height)") } }) } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				Gat* gat = walkOf(map);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				json regionArgs = args;
+				if (!args.contains("area") && !args.contains("circle"))
+					regionArgs["all"] = true;
+				Region region = regionFrom(regionArgs);
+				std::string models = args.value("models", std::string("block"));
+				std::string water = args.value("water", std::string("block"));
+				float maxStep = args.value("max_step", 5.0f);
+				float clearance = args.value("clearance", 10.0f);
+
+				std::vector<glm::ivec2> cells;
+				for (int x = 0; x < gat->width; x++)
+					for (int y = 0; y < gat->height; y++)
+						if (region.weight((float)x, (float)y) >= 0.5f)
+							cells.push_back(glm::ivec2(x, y));
+				if (cells.empty())
+					throw Error("editor", "the region doesn't touch the map");
+
+				struct ModelInfo { RswModel* model; RswModelCollider* collider; };
+				std::vector<ModelInfo> colliders;
+				if (models != "ignore")
+					map->rootNode->traverse([&](Node* n)
+					{
+						auto model = n->getComponent<RswModel>();
+						auto collider = n->getComponent<RswModelCollider>();
+						if (model && collider && (model->gatCollision || model->gatType > -1))
+							colliders.push_back({ model, collider });
+					});
+				// The rays need each model's place (worked out here if it moved) and its meshes,
+				// which come from its first drawing: a model added in this frame (earlier in a
+				// batch) has none yet.
+				int undrawn = 0;
+				for (const auto& m : colliders)
+				{
+					auto renderer = m.model->node->getComponent<RsmRenderer>();
+					if (!renderer)
+						continue;
+					renderer->calculateMatrix();
+					if (!renderer->hasMeshInfo())
+						undrawn++;
+				}
+				if (undrawn > 0)
+					throw Error("editor", std::to_string(undrawn) + " models haven't been drawn yet (added or moved in this batch?): run walk_from_ground on its own, after it");
+				std::map<std::pair<int, int>, int> modelType; // cells a model with a gatType covers
+
+				auto heights = new CubeHeightChangeAction<Gat, Gat::Cube>(gat, cells);
+				std::map<std::pair<int, int>, bool> underModel;
+				for (const auto& c : cells)
+				{
+					bool covered = false;
+					for (int i = 0; i < 4; i++)
+					{
+						glm::vec3 pos = gat->getPos(c.x, c.y, i, 0.01f);
+						pos.y = 1000;
+						math::Ray ray(pos, glm::vec3(0, -1, 0));
+						auto hit = gnd->rayCast(ray, true, c.x / 2 - 2, c.y / 2 - 2, c.x / 2 + 2, c.y / 2 + 2);
+						if (hit.y > 100000 || hit.y < -100000)
+							hit = gnd->rayCast(ray, true);
+						float top = hit.y;
+						for (const auto& m : colliders)
+						{
+							auto collisions = m.collider->getCollisions(ray);
+							if (m.model->gatType > -1 && !collisions.empty())
+								modelType[{ c.x, c.y }] = m.model->gatType;
+							if (!m.model->gatCollision)
+								continue;
+							for (const auto& p : collisions)
+								if (p.y > hit.y + 0.5f)
+								{
+									if (models == "raise")
+										top = std::max(top, p.y);
+									else if (p.y < hit.y + clearance)
+										covered = true;
+								}
+						}
+						gat->cubes[c.x][c.y]->heights[i] = -top;
+					}
+					// One more ray through the middle catches thin models between corners.
+					if (!covered && models == "block")
+					{
+						glm::vec3 a = gat->getPos(c.x, c.y, 0, 0), b = gat->getPos(c.x, c.y, 3, 0);
+						glm::vec3 mid = (a + b) * 0.5f;
+						mid.y = 1000;
+						math::Ray ray(mid, glm::vec3(0, -1, 0));
+						float ground = -(gat->cubes[c.x][c.y]->h1 + gat->cubes[c.x][c.y]->h4) / 2;
+						for (const auto& m : colliders)
+							if (m.model->gatCollision)
+								for (const auto& p : m.collider->getCollisions(ray))
+									if (p.y > ground + 0.5f && p.y < ground + clearance)
+										covered = true;
+					}
+					underModel[{ c.x, c.y }] = covered;
+				}
+				heights->setNewHeights(gat, cells);
+
+				// Types from the new heights; the actions read the old types as they're made.
+				std::vector<std::pair<glm::ivec2, int>> types;
+				for (const auto& c : cells)
+				{
+					auto cube = gat->cubes[c.x][c.y];
+					cube->calcNormal();
+					int type = 0;
+					if (glm::dot(cube->normal, glm::vec3(0, -1, 0)) < 0.9f)
+						type = 1;
+					for (int i = 0; i < 4 && type == 0; i++)
+						for (int ii = 0; ii < 4 && type == 0; ii++)
+						{
+							auto& info = gat->connectInfo[i][ii];
+							glm::ivec2 n = c + glm::ivec2(info.x, info.y);
+							if (gat->inMap(n) && std::abs(cube->heights[i] - gat->cubes[n.x][n.y]->heights[info.z]) > maxStep)
+								type = 1;
+						}
+					if (models == "block" && underModel[{ c.x, c.y }])
+						type = 1;
+					if (water != "ignore" && rsw && !rsw->water.zones.empty())
+					{
+						auto w = rsw->water.getFromGat(c.x, c.y, gnd);
+						bool under = false;
+						for (int i = 0; i < 4; i++)
+							under = under || cube->heights[i] > w->height;
+						if (under)
+							type = water == "walkable" && type == 0 ? 3 : 1;
+					}
+					auto fromModel = modelType.find({ c.x, c.y });
+					if (fromModel != modelType.end())
+						type = fromModel->second;
+					types.push_back({ c, type });
+				}
+
+				auto group = new GroupAction("remote: walkability from the ground");
+				group->addAction(heights);
+				std::map<std::string, int> counts;
+				for (const auto& [c, type] : types)
+				{
+					counts[walkName(type)]++;
+					if (gat->cubes[c.x][c.y]->gatType != type)
+						group->addAction(new GatTileChangeAction(c, gat->cubes[c.x][c.y], type));
+				}
+				map->doAction(group, browEdit);
+				return json{ { "cells", cells.size() }, { "types", counts } };
+			});
+
+		// --- Water ---------------------------------------------------------------------
+
+		auto waterJson = [](Rsw* rsw)
+		{
+			json zones = json::array();
+			for (const auto& column : rsw->water.zones)
+				for (const auto& w : column)
+					zones.push_back({ { "level", -w.height }, { "type", w.type }, { "wave_height", w.amplitude }, { "wave_speed", w.waveSpeed }, { "wave_pitch", w.wavePitch }, { "anim_speed", w.textureAnimSpeed } });
+			return json{ { "zones", zones } };
+		};
+
+		commands.add("water.get", "The map's water: level (world units, up positive; water shows where the ground is below it), type (texture set), waves.",
+			{ { "type", "object" } },
+			[waterJson](BrowEdit* browEdit, const json&)
+			{
+				auto rsw = activeMap(browEdit)->rootNode->getComponent<Rsw>();
+				return waterJson(rsw);
+			});
+
+		commands.add("water.set", "Sets the map's water, in every zone: level (world units, up positive: water shows wherever the ground is lower), type (0 to 7, the texture set), wave_height, wave_speed, wave_pitch, anim_speed. A new map's water is at -10, under the ground. One undo step.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "level", numberArg("World units, up positive") },
+				{ "type", integerArg("Texture set", 0, 99) },
+				{ "wave_height", numberArg("") }, { "wave_speed", numberArg("") }, { "wave_pitch", numberArg("") },
+				{ "anim_speed", integerArg("Texture animation speed", 0, 1000) } } } },
+			[waterJson](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				if (!rsw || rsw->water.zones.empty())
+					throw Error("editor", "the map has no water settings");
+				auto group = new GroupAction("remote: water");
+				for (auto& column : rsw->water.zones)
+					for (auto& w : column)
+					{
+						if (args.contains("level")) change(group, map->rootNode, &w.height, -args["level"].get<float>(), "Water level");
+						if (args.contains("type")) change(group, map->rootNode, &w.type, args["type"].get<int>(), "Water type");
+						if (args.contains("wave_height")) change(group, map->rootNode, &w.amplitude, args["wave_height"].get<float>(), "Wave height");
+						if (args.contains("wave_speed")) change(group, map->rootNode, &w.waveSpeed, args["wave_speed"].get<float>(), "Wave speed");
+						if (args.contains("wave_pitch")) change(group, map->rootNode, &w.wavePitch, args["wave_pitch"].get<float>(), "Wave pitch");
+						if (args.contains("anim_speed")) change(group, map->rootNode, &w.textureAnimSpeed, args["anim_speed"].get<int>(), "Water animation");
+					}
+				if (group->isEmpty())
+				{
+					delete group;
+					throw Error("arguments", "args: nothing to change");
+				}
+				map->doAction(group, browEdit);
+				return waterJson(rsw);
+			});
+
+		// --- Light ---------------------------------------------------------------------
+
+		auto lightJson = [](Rsw* rsw)
+		{
+			return json{ { "longitude", rsw->light.longitude }, { "latitude", rsw->light.latitude },
+				{ "diffuse", colorJson(rsw->light.diffuse) }, { "ambient", colorJson(rsw->light.ambient) },
+				{ "intensity", rsw->light.intensity }, { "lightmap_ambient", rsw->light.lightmapAmbient } };
+		};
+
+		commands.add("light.get", "The map's sun and ambient light: longitude and latitude (degrees, where the sun is), diffuse (sunlight colour), ambient (shadow colour), intensity (shadow strength in the game), lightmap_ambient.",
+			{ { "type", "object" } },
+			[lightJson](BrowEdit* browEdit, const json&) { return lightJson(activeMap(browEdit)->rootNode->getComponent<Rsw>()); });
+
+		commands.add("light.set", "Sets the map's sun and ambient light. Colours 0 to 1. Shadows on the ground come from baking: light_bake after changing. One undo step.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "longitude", integerArg("Degrees around, 0 to 360", 0, 360) },
+				{ "latitude", integerArg("Degrees up, 0 to 90", 0, 90) },
+				{ "diffuse", { { "type", "object" }, { "properties", { { "r", numberArg("") }, { "g", numberArg("") }, { "b", numberArg("") } } } } },
+				{ "ambient", { { "type", "object" }, { "properties", { { "r", numberArg("") }, { "g", numberArg("") }, { "b", numberArg("") } } } } },
+				{ "intensity", numberArg("0 to 1") },
+				{ "lightmap_ambient", numberArg("0 to 1: how light baked shadows stay") } } } },
+			[lightJson](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				auto group = new GroupAction("remote: light");
+				Node* node = map->rootNode;
+				if (args.contains("longitude")) change(group, node, &rsw->light.longitude, args["longitude"].get<int>(), "Light longitude");
+				if (args.contains("latitude")) change(group, node, &rsw->light.latitude, args["latitude"].get<int>(), "Light latitude");
+				if (args.contains("diffuse")) change(group, node, &rsw->light.diffuse, colorFrom(args["diffuse"], rsw->light.diffuse), "Diffuse");
+				if (args.contains("ambient")) change(group, node, &rsw->light.ambient, colorFrom(args["ambient"], rsw->light.ambient), "Ambient");
+				if (args.contains("intensity")) change(group, node, &rsw->light.intensity, args["intensity"].get<float>(), "Light intensity");
+				if (args.contains("lightmap_ambient")) change(group, node, &rsw->light.lightmapAmbient, args["lightmap_ambient"].get<float>(), "Lightmap ambient");
+				if (group->isEmpty())
+				{
+					delete group;
+					throw Error("arguments", "args: nothing to change");
+				}
+				map->doAction(group, browEdit);
+				return lightJson(rsw);
+			});
+
+		commands.add("light.bake", "Bakes the active map's lightmap (shadows and light objects onto the ground), as Edit > Calculate Lightmaps. Starts it and answers at once; light_status reports progress until done. quality 1 to 10 (default 2; higher is slower), shadows (default true), gpu (default false: the CPU baker works everywhere). The result is one undo step.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "quality", integerArg("1 to 10 (default 2)", 1, 10) },
+				{ "shadows", booleanArg("Shadows from the sun and models (default true)") },
+				{ "gpu", booleanArg("Bake on the GPU (default false)") },
+				{ "threads", integerArg("CPU threads (default: the editor's setting)", 1, 64) } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				if (browEdit->lightmapper || browEdit->windowData.progressWindowVisible)
+					throw Error("editor", "a bake (or another long job) is already running: light_status");
+				Map* map = activeMap(browEdit);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				auto gnd = groundOf(map);
+				auto& settings = rsw->lightmapSettings;
+				settings.quality = args.value("quality", 2);
+				settings.shadows = args.value("shadows", true);
+				settings.runOnGpu = args.value("gpu", false);
+				settings.heightSelectionOnly = false;
+				settings.rangeX = glm::ivec2(0, gnd->width);
+				settings.rangeY = glm::ivec2(0, gnd->height);
+				settings.additiveShadow = browEdit->config.additiveShadow;
+				settings.ignoreBacksideTexture = browEdit->config.ignoreBacksideTexture;
+				if (args.contains("threads"))
+					browEdit->config.lightmapperThreadCount = args["threads"];
+				browEdit->lightmapper = new Lightmapper(map, browEdit);
+				browEdit->lightmapper->begin();
+				return json{ { "started", true }, { "done", browEdit->lightmapper == nullptr } };
+			});
+
+		commands.add("light.status", "Whether a bake is running, and how far along (0 to 1).",
+			{ { "type", "object" } },
+			[](BrowEdit* browEdit, const json&)
+			{
+				std::lock_guard<std::mutex> guard(browEdit->windowData.progressMutex);
+				bool running = browEdit->lightmapper != nullptr;
+				return json{ { "running", running }, { "progress", running ? browEdit->windowData.progressWindowProgres : 1.0f },
+					{ "step", running ? browEdit->windowData.progressWindowText : std::string("done") } };
+			});
+	}
+}

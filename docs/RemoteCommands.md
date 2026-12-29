@@ -1,0 +1,238 @@
+# Plan: remote commands (BrowEdit3 for Linux 0.3)
+
+Status: M0 to M6 done (2026-12-29); 0.4 next.
+
+## Goal
+
+Other programs can drive a running BrowEdit: open a map, look at it, place and edit
+objects, shape the ground, set walkability, light it, save. Every change shows live in
+the editor and can be undone like an edit made by hand.
+
+Uses: end-to-end tests of the real editor in CI, scripts for repetitive edits, and tools
+built on top, such as an AI assistant's bridge (kept in its own repository; it talks to
+the editor only through what's described here).
+
+## Principles
+
+1. **One place for behaviour.** Commands call the same undo actions the GUI uses
+   (`Map::doAction` with `browedit/actions/*`). There's no second code path for "a
+   remote version" of an edit, so a bug in an edit shows by hand too, and a fix fixes
+   both.
+2. **The editor describes its own commands.** `commands.list` returns every command's
+   name, description and argument schema (JSON Schema), so clients can be generic.
+3. **A versioned protocol.** `editor.ping` reports the protocol version. Adding a command
+   or an optional argument keeps the version; changing or removing one raises it. This
+   document's protocol section is the contract.
+4. **Off by default, local only.** The socket only exists when the editor is started
+   with `--remote`, and only the user's own programs can reach it.
+5. **Each command is one undo step**, labelled with the command (`remote: add model ...`),
+   visible in the Undo stack.
+6. **Every command is logged** (a "Remote commands" window, and a file) with its exact
+   JSON, so any problem can be replayed with `tools/browedit-cmd`.
+
+## Telling problems apart
+
+When something goes wrong through a client, the first of these that fails says where the
+bug is:
+
+1. the same edit by hand in the GUI: an editor bug;
+2. the same command with `tools/browedit-cmd` (copy the JSON from the log): the command
+   layer;
+3. only through the client: the client.
+
+Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
+`arguments` (failed validation), `editor` (the edit failed or threw).
+
+## Protocol (version 1; docs/adr/0019-remote-commands.md)
+
+- Start the editor with `--remote` (and `--remote-socket <path>` to choose where). It
+  listens on a Unix socket, owner-only, at `$XDG_RUNTIME_DIR/browedit3/remote.sock` by
+  default. Not available on Windows yet (later: the same messages over a local TCP port
+  with a token).
+- One JSON object per line, each way:
+  - request: `{"id": 7, "command": "objects.add_model", "args": {...}}`
+  - answer: `{"id": 7, "ok": true, "result": {...}}`, or
+    `{"id": 7, "ok": false, "error": {"layer": "arguments", "message": "..."}}`
+- A connection may send several requests; they're answered in order.
+- Commands run on the **main thread**, at the start of a frame, so they never race the
+  renderer or the GUI. Slow ones (loading a map, the lightmapper) answer when done; the
+  client waits.
+- Arguments are checked against the command's schema before it runs; unknown arguments
+  are refused.
+- `editor.ping` returns `{"protocol": 1, "editor": "..."}`. Adding commands or optional
+  arguments keeps the protocol version; changing or removing them raises it.
+- Every request and answer is written to `remote.log` beside the socket.
+- Images (screenshots) come back as base64 PNG in the result.
+
+### Commands so far
+
+| Command | Does |
+|---|---|
+| `editor.ping` | protocol and editor version |
+| `commands.list` | every command, its description and argument schema |
+| `editor.quit` | closes the editor; refuses with unsaved changes unless `discard_changes` |
+| `map.info` | the active map: name, size in tiles and cells, version, object counts, unsaved changes; the open maps |
+| `map.list` | maps in the GRFs and the RO folder, by part of the name |
+| `map.open` | opens a map (or makes an open one active) |
+| `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
+| `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
+| `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
+| `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
+| `objects.get` | one or more objects: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top) |
+| `objects.add_model` | a model at a cell, on the ground unless `height`; `rotation`, `scale` |
+| `objects.add_light` | a light, 15 above the ground by default; `color`, `range`, `intensity` |
+| `objects.add_sound` | a sound (`.wav` under `data\wav\`); `vol`, `range`, `cycle` |
+| `objects.add_effect` | an effect by id; `loop` |
+| `objects.move` | `to` a cell (one object; keeps its height above ground) or `by` an offset |
+| `objects.rotate`, `objects.scale` | models only (lights, sounds and effects keep no rotation or scale in the file) |
+| `objects.set` | type properties (light colour, range...; model animation...; name) |
+| `objects.delete` | as the Delete key |
+| `objects.scatter` | many models over a region on a jittered grid: `spacing`, random turn and `scale`, keeping clear of `avoid` places, existing models' boxes and water; a `seed`; one undo step |
+| `batch` | several commands as one undo step, all or nothing (not map, editor, edit or bake commands) |
+| `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
+| `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
+| `models.info` | a model's own size: width and depth in cells, height |
+| `textures.find` | the same for ground textures |
+| `sounds.find` | the same for sounds |
+| `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
+| `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
+| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all` |
+| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list |
+| `ground.textures` | the textures the ground uses, with tile counts |
+| `ground.at` | one cell: ground height, texture, walkability and its height |
+| `walk.get` | walkability as text, one character a cell, north first |
+| `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
+| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
+| `water.get`, `water.set` | level (up positive), type, waves, in every zone |
+| `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
+| `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
+| `light.status` | whether a bake runs, and its progress |
+
+Object ids are their order in the map: they change when objects are added or removed.
+Model and texture names come relative to `data\model\` and `data\texture\`, in UTF-8.
+
+### Trying it
+
+```sh
+./browedit3 --remote &
+tools/browedit-cmd editor.ping
+tools/browedit-cmd map.new '{"name": "test", "width": 40, "height": 40}'
+tools/browedit-cmd map.info
+```
+
+## Coordinates
+
+Positions are **walkability cells** (`x`, `y` as in `@warp map x y`: the `.gat` grid, two
+per ground tile), plus a height where it matters. Commands convert to ground tiles
+(`.gnd`) and world units (`.rsw`, origin at the map's centre, height negative upwards)
+inside, with tests on the conversions. An ADR pins this down.
+
+## Milestones
+
+Each is usable on its own and ends with something real made with it.
+
+### M0: the spike
+- `--remote` opens the socket; `editor.ping` (version, protocol) and `commands.list`.
+- `map.info` on the open map, run on the main thread.
+- CI runs the real editor under Xvfb with Mesa (software OpenGL, the same drivers as the
+  dev container), creates an empty map and drives it over the socket: the base for every
+  later end-to-end test. (Maps can't load without OpenGL: textures go to the GPU when
+  created.)
+- `tools/browedit-cmd`: sends one command, prints the answer.
+- ADR: the remote command interface (transport, threading, versioning, safety).
+
+### M1: looking
+- `map.open`, `map.info` (size, version, water, light), `map.list` (maps in the GRFs).
+- `objects.list` (by type, name, area), `objects.get`.
+- `models.find` (by name, folder, or `tags.json`'s `map:` tags: "models used in payon"),
+  `textures.find`.
+- `view.look_at`, `view.screenshot` (perspective, or top-down over an area; PNG, 1024 px
+  wide by default).
+
+### M2: objects
+- `objects.add_model`, `objects.add_light`, `objects.add_sound`, `objects.add_effect`.
+- `objects.move`, `objects.rotate`, `objects.scale`, `objects.set`, `objects.delete`, on
+  one object or several.
+- `edit.undo`, `edit.redo`, `map.save` (only into the RO folder's `data/`).
+
+### M3: ground and walkability
+- `ground.heights` (raise, set, flatten, smooth, noise; over an area, a circle with a
+  soft edge, or the whole map). Corners shared by neighbouring tiles move together.
+- `ground.paint` (a texture over tiles; adding it to the map is part of the same step,
+  so no separate `textures.add`), `ground.textures`, `ground.at`.
+- `walk.set` (walkable, blocked, water, cliff; over cells), `walk.from_ground`.
+- `water.get`, `water.set` (level, type, waves).
+- Found on the way: a bare `abs()` on floats is the integer one on Linux, so rays hit
+  beside triangles (`feature/fix-float-abs`).
+
+### M4: light
+- `light.get`, `light.set` (sun direction, ambient, diffuse, intensity); lights come
+  from M2.
+- `light.bake` starts the lightmapper and answers at once; `light.status` reports progress.
+  The CPU baker by default: it runs on its own thread and works under software OpenGL.
+- Done on `feature/remote-ground` with M3: the light commands share its region and
+  undo helpers.
+
+### M5: new maps, into the game
+- `map.new` (size in tiles) and `map.save` with `as` (from M0 and M2); a base texture is
+  `ground.paint` with `all` (M3).
+- `tools/rathena-add-map <rathena> <map> --data <RO>/data --grf <RO>/<map>.grf`: what was
+  done by hand for the `test02` check in 0.2. It adds the map to rAthena's import files
+  (`db/import/map_index.txt` with the next free number, `conf/import/map_conf.txt`) and
+  writes its walkability into `db/import/map_cache.dat` as rAthena's `mapcache` tool does
+  (walkable cells under the `.rsw`'s water become type 3), without building that tool.
+  Running it again refreshes the cache only. `--grf` packs the `.rsw`, `.gnd` and `.gat`
+  into a GRF for the client, to list first in `DATA.ini`. Restart the map server, then
+  `@warp <map>`.
+- Checked against a server's real `map_cache.dat`: the cells match byte for byte for the
+  maps whose data is the same version (comodo, hugel, jawaii, moc_fild01).
+  `tests/test_rathena_add_map.py` runs it on a made-up rAthena folder, in CI.
+
+### M6: what the first full map missed (0.3, done)
+Building a whole map through the commands (the chapel, 2026-12-28) showed these gaps:
+- **Model size:** `objects.get` and `objects.list` give each model's box in cells and
+  its height, so things can be placed around a building without measuring screenshots.
+- **Walkability to read:** `walk.get` answers a region as text, one character a cell;
+  `view.screenshot` can draw the walkability over the map, as Gat mode does.
+- **Many objects at once:** `objects.scatter` (models over a region, spacing, areas and
+  models to keep clear of, random turn and scale, a seed) and `batch` (several commands
+  as one undo step, all or nothing).
+- A model's place (its matrix and box) is worked out by `RsmRenderer::calculateMatrix`,
+  which drawing calls and commands can call before the next frame. A model added
+  earlier in the same batch has no meshes for the rays yet, so `walk.from_ground` refuses
+  to run then rather than miss it.
+
+### Next (0.4)
+- Previews: `textures.preview`, `models.preview` (a sheet of small pictures for a list
+  of names), so a set of models or textures can be learned without a scratch map.
+- Ground detail: textures on the walls between tiles of different height (cliffs), and
+  turning or flipping a tile's texture, for edge and corner pieces.
+- Copying objects (and ground) from a reference map into the active one.
+- Smaller: map resize, fog and sky, water zones one at a time, the top-down view at
+  short distances.
+
+## Tests
+
+- **End to end, in CI:** the editor under Xvfb, driven over the socket: new map, add a
+  light and a sound, change heights, set walkability, save, reload, compare. No game data
+  needed.
+- **With real game data, locally** (`BROWEDIT_TEST_GRF`, as in 0.2): open Prontera, add
+  a model, save, check the bytes and the reloaded objects.
+- **Unit tests:** coordinate conversions, argument validation, the message format.
+
+## Safety
+
+- Off unless started with `--remote`; the socket is owner-only.
+- No command reads or writes outside the editor's sources (GRFs, the RO folder) and
+  `data/`; saving goes into the RO folder.
+- Every change is undoable; nothing reaches the disk unless `map.save` is called.
+
+## Branches (ADR 0016)
+
+`v0.3` from `dev`; `feature/remote-spike` (M0), `feature/remote-look` (M1),
+`feature/remote-objects` (M2), `feature/remote-ground` (M3), `feature/remote-light`
+(M4), `feature/remote-new-maps` (M5), each merged into `v0.3` when done. Editor bugs found
+on the way: `feature/fix-<name>`, merged on their own.
+
+Rough effort: M0 one or two sessions; M1 to M4 about two each; M5 one.

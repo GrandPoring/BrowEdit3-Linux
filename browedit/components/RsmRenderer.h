@@ -88,6 +88,9 @@ public:
 	void setMeshesDirty();
 
 	void setDirty() { this->matrixCached = false; }
+	void calculateMatrix();
+	bool isMatrixCached() const { return matrixCached; }
+	bool hasMeshInfo() const { return !renderInfo.empty(); }
 	bool selected = false;
 	glm::mat4 matrixCache = glm::mat4(1.0f); //TODO: move this to RswObject ?
 };

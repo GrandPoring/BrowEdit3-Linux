@@ -186,7 +186,9 @@ void Rsw::load(const std::string& fileName, Map* map, BrowEdit* browEdit, bool l
 
 	if (extraProperties.find("cinematic") != extraProperties.end())
 	{
-		cinematicLength = extraProperties["cinematic"]["length"];
+		// Older saves of new maps have null here (the length started unset).
+		const auto& length = extraProperties["cinematic"]["length"];
+		cinematicLength = length.is_number() ? length.get<float>() : 0.0f;
 		for (const auto& t : extraProperties["cinematic"]["tracks"])
 		{
 			Track track;

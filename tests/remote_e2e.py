@@ -1,0 +1,513 @@
+#!/usr/bin/env python3
+"""End-to-end test of remote commands: starts the real editor with --remote, drives it
+over the socket, and closes it. Needs a display (CI: Xvfb with Mesa) and no game data.
+
+  python3 tests/remote_e2e.py build/browedit3
+
+The editor runs in a temporary folder holding a link to the repository's data/, so no
+config.json of yours is read or written.
+
+With real game data: BROWEDIT_TEST_GRF=<one or more GRFs, separated by :> also opens
+prontera and checks reading it. BROWEDIT_E2E_SHOTS=<folder> keeps the screenshots.
+"""
+import base64
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+failures = []
+
+
+def check(condition, what):
+    print(("ok    " if condition else "FAIL  ") + what)
+    if not condition:
+        failures.append(what)
+
+
+class Editor:
+    def __init__(self, path):
+        self.path = path
+        self.next_id = 1
+
+    def raw(self, line, timeout=120):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(timeout)
+            s.connect(self.path)
+            s.sendall(line.encode() + b"\n")
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+        return json.loads(data)
+
+    def call(self, command, **args):
+        self.next_id += 1
+        answer = self.raw(json.dumps({"id": self.next_id, "command": command, "args": args}))
+        assert answer["id"] == self.next_id, answer
+        return answer
+
+
+def image(answer, name):
+    """The screenshot's bytes, kept in BROWEDIT_E2E_SHOTS if set."""
+    data = base64.b64decode(answer["result"]["data"])
+    shots = os.environ.get("BROWEDIT_E2E_SHOTS")
+    if shots:
+        os.makedirs(shots, exist_ok=True)
+        with open(os.path.join(shots, name), "wb") as f:
+            f.write(data)
+    return data
+
+
+def look_at_new_map(editor):
+    objects = editor.call("objects.list")
+    check(objects["ok"] and objects["result"]["total"] == 0, "objects.list: a new map has no objects")
+
+    view = editor.call("view.look_at", x=40, y=30, distance=300, pitch=60, yaw=30)
+    check(view["ok"], "view.look_at a cell")
+    view = editor.call("view.get")["result"]
+    check(abs(view["x"] - 40) < 0.01 and abs(view["y"] - 30) < 0.01 and view["pitch"] == 60 and view["yaw"] == 30,
+          "view.get: where view.look_at pointed")
+
+    shot = editor.call("view.screenshot", width=320, height=200)
+    check(shot["ok"], "view.screenshot")
+    if shot["ok"]:
+        data = image(shot, "new_map.jpg")
+        check(data[:3] == b"\xff\xd8\xff", "view.screenshot: a JPEG by default")
+    shot = editor.call("view.screenshot", width=320, height=200, format="png")
+    if shot["ok"]:
+        data = image(shot, "new_map.png")
+        size = (int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big"))
+        check(data[:8] == b"\x89PNG\r\n\x1a\n" and size == (320, 200), "view.screenshot: a 320 x 200 PNG")
+    else:
+        check(False, "view.screenshot as PNG")
+
+    found = editor.call("models.find", query="anything")
+    check(found["ok"] and found["result"]["total"] == 0, "models.find without game data: nothing")
+    wrong = editor.call("objects.get", id=0)
+    check(not wrong["ok"] and wrong["error"]["layer"] == "editor", "objects.get of a missing id: an editor error")
+
+
+def near(a, b, tolerance=0.02):
+    return abs(a - b) <= tolerance
+
+
+def edit_objects(editor, ro):
+    """Adding, changing, deleting, undo and redo, saving and loading back (no game data)."""
+    light = editor.call("objects.add_light", x=10, y=12, range=50)
+    check(light["ok"] and light["result"]["type"] == "light", "objects.add_light")
+    if not light["ok"]:
+        print(light)
+        return
+    lid = light["result"]["id"]
+    check(near(light["result"]["position"]["height"], 15), "a light goes 15 above the ground by default")
+    effect = editor.call("objects.add_effect", effect_id=974, x=20, y=20, loop=2)
+    check(effect["ok"] and effect["result"]["effect_id"] == 974, "objects.add_effect (an emitter)")
+    eid = effect["result"]["id"]
+    missing = editor.call("objects.add_model", model="nothing\\here.rsm", x=5, y=5)
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "objects.add_model of a missing model: an editor error")
+    missing = editor.call("objects.add_sound", sound="nothing.wav", x=5, y=5)
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "objects.add_sound of a missing sound: an editor error")
+    check(editor.call("objects.list")["result"]["total"] == 2, "objects.list: the two new objects")
+
+    moved = editor.call("objects.move", id=lid, to={"x": 30, "y": 25})["result"]["objects"][0]["position"]
+    check(near(moved["x"], 30) and near(moved["y"], 25) and near(moved["height"], 15), "objects.move to a cell keeps the height above ground")
+    both = editor.call("objects.move", ids=[lid, eid], by={"x": -5})["result"]["objects"]
+    check(near(both[0]["position"]["x"], 25) and near(both[1]["position"]["x"], 15), "objects.move by an offset, two objects")
+    refused = editor.call("objects.move", ids=[lid, eid], to={"x": 1})
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "objects.move to: one object only")
+    refused = editor.call("objects.rotate", id=lid, to={"y": 90})
+    check(not refused["ok"] and "only models" in refused["error"]["message"], "objects.rotate refuses a light (its file keeps no rotation)")
+    refused = editor.call("objects.scale", id=eid, uniform=2)
+    check(not refused["ok"] and refused["error"]["layer"] == "editor", "objects.scale refuses an effect")
+    changed = editor.call("objects.set", id=lid, properties={"color": {"r": 0.5}, "range": 80, "name": "lamp"})
+    check(changed["ok"], "objects.set: colour, range, name")
+    details = editor.call("objects.get", id=lid)["result"]
+    check(details["name"] == "lights\\lamp" and near(details["properties"]["range"], 80)
+          and near(details["properties"]["color"][0], 0.5), "objects.get: the light as changed")
+    bad = editor.call("objects.set", id=lid, properties={"range": 10, "wings": 2})
+    check(not bad["ok"] and bad["error"]["layer"] == "arguments", "objects.set of an unknown property: an arguments error")
+    check(near(editor.call("objects.get", id=lid)["result"]["properties"]["range"], 80), "a refused objects.set changes nothing")
+
+    history = editor.call("edit.history")["result"]
+    check(len(history["undo"]) >= 5 and all(h.startswith("remote:") for h in history["undo"][:5]),
+          "edit.history: one labelled step per command")
+    editor.call("edit.undo")
+    details = editor.call("objects.get", id=lid)["result"]
+    check(near(details["properties"]["range"], 50) and details["name"] == "lights\\light", "edit.undo puts the properties back")
+    editor.call("edit.redo")
+    check(near(editor.call("objects.get", id=lid)["result"]["properties"]["range"], 80), "edit.redo applies them again")
+    editor.call("objects.delete", id=eid)
+    check(editor.call("objects.list")["result"]["total"] == 1, "objects.delete")
+    editor.call("edit.undo")
+    check(editor.call("objects.list")["result"]["total"] == 2, "edit.undo brings a deleted object back")
+
+    saved = editor.call("map.save", **{"as": "e2e_saved"})
+    check(saved["ok"], "map.save as a new name")
+    files = [os.path.join(ro, "data", "e2e_saved" + e) for e in (".rsw", ".gnd", ".gat")]
+    check(all(os.path.exists(f) for f in files), "map.save wrote the .rsw, .gnd and .gat into the RO folder")
+    info = editor.call("map.info")["result"]
+    check(info["name"] == "data\\e2e_saved.rsw" and not info["changed"], "the map has its new name, nothing unsaved")
+    again = editor.call("map.save", **{"as": "e2e_saved"})
+    check(not again["ok"] and again["error"]["layer"] == "editor", "map.save as an existing name needs overwrite")
+
+    editor.call("map.close")
+    reopened = editor.call("map.open", name="e2e_saved")
+    check(reopened["ok"] and reopened["result"]["objects"]["lights"] == 1 and reopened["result"]["objects"]["effects"] == 1,
+          "the saved map opens again with its light and effect")
+    objects = {o["type"]: o for o in editor.call("objects.list")["result"]["objects"]}
+    light = editor.call("objects.get", id=objects["light"]["id"])["result"]
+    kept = (near(light["position"]["x"], 25) and near(light["position"]["y"], 25) and near(light["position"]["height"], 15)
+            and near(light["properties"]["range"], 80) and near(light["properties"]["color"][0], 0.5))
+    check(kept, "the light kept its place and properties")
+    if not kept:
+        print(json.dumps({k: light[k] for k in ("position", "rotation", "scale")}), light["properties"]["range"])
+    effect = editor.call("objects.get", id=objects["effect"]["id"])["result"]
+    check(near(effect["position"]["x"], 15) and near(effect["properties"]["loop"], 2), "the effect kept its place and loop")
+    editor.call("map.close")
+
+
+def ground_and_light(editor, ro, grfs):
+    """Heights, textures, walkability, water and light on a new map, saved and loaded back."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_ground", width=8, height=8)
+    hill = editor.call("ground.heights", operation="raise", circle={"x": 8, "y": 8, "radius": 6, "falloff": 1}, amount=20)
+    check(hill["ok"] and near(hill["result"]["highest"], 20, 1), "ground.heights raises a hill")
+    top = editor.call("ground.at", x=8, y=8)["result"]
+    check(top["ground_height"] > 15, "ground.at: the hill's top is high")
+    flat = editor.call("ground.heights", operation="flatten", area={"x1": 0, "y1": 8, "x2": 15, "y2": 15}, height=5)
+    check(flat["ok"] and near(editor.call("ground.at", x=4, y=12)["result"]["ground_height"], 5), "ground.heights flattens to a height")
+    refused = editor.call("ground.heights", operation="raise", all=True)
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "ground.heights raise needs an amount")
+    two = editor.call("ground.heights", operation="smooth", all=True, area={"x1": 0, "y1": 0, "x2": 1, "y2": 1})
+    check(not two["ok"] and two["error"]["layer"] == "arguments", "ground.heights takes one region")
+
+    walk = editor.call("walk.from_ground")
+    check(walk["ok"] and walk["result"]["cells"] == 256, "walk.from_ground over the whole map")
+    cell = editor.call("ground.at", x=4, y=12)["result"]
+    check(cell["walk"] == "walkable" and near(cell["walk_height"], 5), "walkability follows the flat ground")
+    side = editor.call("ground.at", x=8, y=4)["result"]
+    check(near(side["walk_height"], side["ground_height"], 0.5), "walkability heights follow a slope")
+    rows = editor.call("walk.get", area={"x1": 0, "y1": 10, "x2": 5, "y2": 13})["result"]
+    check(len(rows["rows"]) == 4 and all(len(r) == 6 for r in rows["rows"]) and set("".join(rows["rows"])) == {"."},
+          "walk.get: rows of cells, walkable flat ground as dots")
+    blocked = editor.call("walk.set", type="blocked", area={"x1": 0, "y1": 0, "x2": 1, "y2": 1})
+    check(blocked["ok"] and blocked["result"]["cells"] == 4 and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked",
+          "walk.set blocks cells")
+    corner = editor.call("walk.get", area={"x1": 0, "y1": 0, "x2": 2, "y2": 2})["result"]
+    check(corner["rows"] == ["...", "##.", "##."] and corner["types"] == {"blocked": 4, "walkable": 5}, "walk.get: north first, blocked as #")
+    whole = editor.call("walk.get")["result"]
+    check(len(whole["rows"]) == 16 and sum(whole["types"].values()) == 256, "walk.get of the whole map")
+    shot = editor.call("view.screenshot", width=320, height=200, walk=True, models=False)
+    check(shot["ok"], "view.screenshot with walkability drawn")
+
+    before = len(editor.call("edit.history", limit=100)["result"]["undo"])
+    batch = editor.call("batch", label="two lights", commands=[
+        {"command": "objects.add_light", "args": {"x": 3, "y": 3}},
+        {"command": "objects_add_light", "args": {"x": 5, "y": 5, "range": 30}}])
+    check(batch["ok"] and len(batch["result"]["results"]) == 2, "batch runs commands, by command or tool name")
+    history = editor.call("edit.history", limit=100)["result"]["undo"]
+    check(len(history) == before + 1 and history[0] == "remote: two lights", "batch is one undo step")
+    lights = editor.call("objects.list", type="light")["result"]["total"]
+    failed = editor.call("batch", commands=[
+        {"command": "objects.add_light", "args": {"x": 7, "y": 7}},
+        {"command": "objects.move", "args": {"id": 9999, "to": {"x": 1, "y": 1}}}])
+    check(not failed["ok"] and "commands[1]" in failed["error"]["message"] and failed["error"]["layer"] == "editor",
+          "a failing batch says which command failed")
+    check(editor.call("objects.list", type="light")["result"]["total"] == lights, "a failing batch takes back what it did")
+    check(len(editor.call("edit.history", limit=100)["result"]["undo"]) == before + 1, "a failing batch leaves no undo step")
+    refused = editor.call("batch", commands=[{"command": "map.save"}])
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "batch refuses map commands")
+    editor.call("edit.undo")
+    check(editor.call("objects.list", type="light")["result"]["total"] == lights - 2, "undoing a batch takes all of it back")
+
+    water = editor.call("water.set", level=2, type=1)
+    check(water["ok"] and near(water["result"]["zones"][0]["level"], 2), "water.set: the level")
+    light = editor.call("light.set", longitude=120, latitude=60, diffuse={"r": 1, "g": 0.9, "b": 0.8})
+    check(light["ok"] and light["result"]["longitude"] == 120 and near(light["result"]["diffuse"]["b"], 0.8), "light.set")
+    undone = editor.call("edit.undo")
+    check(editor.call("light.get")["result"]["longitude"] == 45, "edit.undo puts the light back")
+    editor.call("edit.redo")
+
+    if grfs:
+        textures = editor.call("textures.find", map="prontera", limit=5)["result"]["textures"]
+        check(len(textures) > 0, "textures.find by map")
+        painted = editor.call("ground.paint", texture=textures[0], all=True, scale=4)
+        check(painted["ok"] and painted["result"]["tiles"] == 64, "ground.paint the whole map")
+        used = editor.call("ground.textures")["result"]["textures"]
+        check(any(t["texture"] == textures[0] and t["tiles"] == 64 for t in used), "ground.textures counts the painted tiles")
+    missing = editor.call("ground.paint", texture="no\\such.bmp", all=True)
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "ground.paint of a missing texture: an editor error")
+
+    baked = editor.call("light.bake", quality=1)
+    check(baked["ok"], "light.bake starts")
+    status = {}
+    for _ in range(300):
+        status = editor.call("light.status")["result"]
+        if not status["running"]:
+            break
+        time.sleep(0.5)
+    check(not status.get("running", True), "light.bake finishes")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0] == "Changed Lightmap", "the bake is one undo step")
+
+    editor.call("map.save", **{"as": "e2e_ground"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_ground")
+    again = editor.call("ground.at", x=4, y=12)["result"]
+    check(near(again["ground_height"], 5) and near(again["walk_height"], 5), "heights and walkability are kept")
+    check(editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked", "a blocked cell is kept")
+    check(near(editor.call("water.get")["result"]["zones"][0]["level"], 2), "the water level is kept")
+    check(editor.call("light.get")["result"]["longitude"] == 120, "the light is kept")
+    if grfs:
+        check(editor.call("ground.at", x=4, y=4)["result"]["texture"] == textures[0], "the texture is kept")
+    shot = editor.call("view.look_at", x=8, y=8, distance=120, pitch=45)
+    shot = editor.call("view.screenshot", width=480, height=320)
+    check(shot["ok"], "a picture of the shaped ground")
+    image(shot, "ground.jpg")
+    editor.call("map.close")
+
+
+def place_model(editor, ro):
+    """A model from the GRF on a new map, saved and loaded back."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_models", width=40, height=40)
+    model = "프론테라\\분수대.rsm"
+    added = editor.call("objects.add_model", model=model, x=40, y=40, rotation={"y": 45})
+    check(added["ok"] and added["result"]["model"] == model, "objects.add_model: prontera's fountain on a new map")
+    mid = added["result"]["id"]
+    turned = editor.call("objects.rotate", id=mid, by={"y": 45})
+    check(turned["ok"] and near(turned["result"]["objects"][0]["rotation"]["y"], 90), "objects.rotate a model by 45 degrees")
+    grown = editor.call("objects.scale", id=mid, by=1.5)
+    check(grown["ok"] and near(grown["result"]["objects"][0]["scale"]["y"], 1.5), "objects.scale a model by 1.5")
+    sound = editor.call("sounds.find", query="fountain")
+    check(sound["ok"], "sounds.find")
+    editor.call("map.save", **{"as": "e2e_models"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_models")
+    models = editor.call("objects.list", type="model")["result"]["objects"]
+    check(len(models) == 1 and models[0]["model"] == model and near(models[0]["position"]["x"], 40), "the model is there after saving and loading")
+    details = editor.call("objects.get", id=models[0]["id"])["result"] if models else {"rotation": {}, "scale": {}}
+    check(near(details["rotation"].get("y", 0), 90) and near(details["scale"].get("x", 0), 1.5), "it kept its rotation and scale")
+    mid = models[0]["id"] if models else 0
+    info = editor.call("models.info", model=model)["result"]
+    check(info["width"] > 2 and info["depth"] > 2 and info["height"] > 5, "models.info: the fountain's size")
+    box = editor.call("objects.get", id=mid)["result"].get("box", {})
+    check(box and box["x1"] < 40 < box["x2"] and box["y1"] < 40 < box["y2"] and box["bottom"] < box["top"],
+          "objects.get: a model's box around its position")
+    editor.call("objects.move", id=mid, by={"x": 4, "y": 0})
+    moved = editor.call("objects.get", id=mid)["result"]["box"]
+    check(near(moved["x1"], box["x1"] + 4, 0.1) and near(moved["width"], box["width"], 0.1), "the box follows a move at once")
+    editor.call("objects.move", id=mid, by={"x": -4, "y": 0})
+    listed = editor.call("objects.list", type="model", boxes=True)["result"]["objects"]
+    check(listed and "box" in listed[0], "objects.list with boxes")
+    scattered = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3)
+    check(scattered["ok"] and scattered["result"]["placed"] > 20, "objects.scatter fills an area")
+    if scattered["ok"]:
+        placed = [o for o in editor.call("objects.list", type="model", boxes=True, limit=1000)["result"]["objects"] if o["id"] != mid]
+        inside = [o for o in placed if box["x1"] - 0.5 <= o["position"]["x"] <= box["x2"] + 0.5 and box["y1"] - 0.5 <= o["position"]["y"] <= box["y2"] + 0.5]
+        check(not inside, "objects.scatter keeps clear of an existing model's box")
+        check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: scatter"), "objects.scatter is one undo step")
+        taken = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3)
+        check(not taken["ok"] and "no place" in taken["error"]["message"], "the same scatter again finds every place taken")
+        again = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3, avoid_models=False)
+        check(again["ok"] and again["result"]["placed"] >= scattered["result"]["placed"], "with avoid_models false it places them anyway")
+        editor.call("edit.undo")
+        editor.call("edit.undo")
+        check(editor.call("objects.list", type="model")["result"]["total"] == 1, "undo takes scattered models back")
+    in_batch = editor.call("batch", commands=[{"command": "objects.add_model", "args": {"model": model, "x": 10, "y": 10}},
+                                               {"command": "walk.from_ground"}])
+    check(not in_batch["ok"] and "drawn" in in_batch["error"]["message"], "walk.from_ground refuses models not drawn yet")
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a fountain blocks its cells")
+    check(editor.call("ground.at", x=10, y=10)["result"]["walk"] == "walkable", "walk.from_ground: open ground stays walkable")
+    editor.call("walk.from_ground", clearance=0.6)
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "walkable", "walk.from_ground: what's above the clearance doesn't block")
+    editor.call("objects.set", id=mid, properties={"gatCollision": False})
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "walkable", "walk.from_ground: a model without gatCollision doesn't block")
+    editor.call("objects.set", id=mid, properties={"gatType": 1})
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a model's gatType sets its cells")
+    shot = editor.call("view.look_at", object=models[0]["id"], distance=200, pitch=40)
+    shot = editor.call("view.screenshot", width=640, height=400)
+    check(shot["ok"] and len(image(shot, "placed_model.jpg")) > 5000, "a picture of the placed model")
+    editor.call("map.close")
+
+
+def real_map(editor):
+    maps = editor.call("map.list", filter="prontera")
+    check(maps["ok"] and "prontera" in maps["result"]["maps"], "map.list finds prontera in the GRFs")
+    opened = editor.call("map.open", name="prontera", )
+    check(opened["ok"] and opened["result"]["cells"] == {"width": 312, "height": 392}, "map.open prontera: 312 x 392 cells")
+    if not opened["ok"]:
+        print(opened)
+        return
+    info = editor.call("map.info")["result"]
+    check(info["name"] == "data\\prontera.rsw" and info["objects"]["models"] > 100, "map.info: prontera, with its models")
+
+    models = editor.call("objects.list", type="model", limit=5)["result"]
+    check(models["total"] == info["objects"]["models"] and len(models["objects"]) == 5, "objects.list: models, limited")
+    first = models["objects"][0]
+    details = editor.call("objects.get", id=first["id"])["result"]
+    check(details["model"] == first["model"] and "rotation" in details and "properties" in details, "objects.get: one model's details")
+    inside = all(0 <= o["position"]["x"] < 312 and 0 <= o["position"]["y"] < 392
+                 for o in editor.call("objects.list", type="model", limit=100000)["result"]["objects"])
+    check(inside, "every model's position is a cell on the map")
+    area = editor.call("objects.list", area={"x1": 140, "y1": 170, "x2": 170, "y2": 210}, limit=100000)["result"]
+    check(all(140 <= o["position"]["x"] <= 170 and 170 <= o["position"]["y"] <= 210 for o in area["objects"]),
+          "objects.list by area: only objects inside")
+
+    used = editor.call("models.find", map="prontera", limit=5)
+    check(used["ok"] and used["result"]["total"] > 10, "models.find: models prontera uses, from tags.json")
+    textures = editor.call("textures.find", map="prontera")
+    check(textures["ok"] and textures["result"]["total"] > 5, "textures.find: textures prontera uses")
+
+    # The fountain model sits in the middle of the cells prontera.gat blocks around it
+    # (155 to 156, 203 to 204); @warp prontera 156 191 is the open square south of it.
+    fountain = [o for o in editor.call("objects.list", type="model", name="분수대")["result"]["objects"]
+                if o["model"].endswith("프론테라\\분수대.rsm")]
+    check(len(fountain) == 1 and abs(fountain[0]["position"]["x"] - 155.5) < 0.6
+          and abs(fountain[0]["position"]["y"] - 203.5) < 0.6, "prontera's fountain model is at cell 155.5, 203.5")
+    if fountain:
+        editor.call("view.look_at", object=fountain[0]["id"], distance=400, pitch=55, yaw=0)
+    shot = editor.call("view.screenshot")
+    check(shot["ok"] and len(image(shot, "prontera.jpg")) > 20000, "view.screenshot of prontera")
+    editor.call("view.look_at", x=156, y=196, distance=1700, top_down=True)
+    shot = editor.call("view.screenshot", width=800, height=1000)
+    check(shot["ok"] and len(image(shot, "prontera_top.jpg")) > 20000, "view.screenshot top-down")
+
+
+def main():
+    binary = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "browedit3"))
+    with tempfile.TemporaryDirectory(prefix="browedit-e2e-") as work:
+        os.symlink(os.path.join(REPO, "data"), os.path.join(work, "data"))
+        grfs = [g for g in os.environ.get("BROWEDIT_TEST_GRF", "").split(":") if g]
+        # A temporary RO folder, so saving never writes into a real one; the GRFs are read
+        # from where they are. The editor's path form: backslashes, folders ending in one.
+        ro = os.path.join(work, "ro")
+        os.makedirs(os.path.join(ro, "data"))
+        with open(os.path.join(work, "config.json"), "w") as f:
+            json.dump({"ropath": ro.replace("/", "\\") + "\\",
+                       "grfs": [os.path.abspath(g).replace("/", "\\") for g in grfs]}, f)
+        sock = os.path.join(work, "run", "remote.sock")
+        log = open(os.path.join(work, "editor.log"), "w")
+        editor_process = subprocess.Popen([binary, "--remote", "--remote-socket", sock], cwd=work,
+                                          stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(600):
+                if os.path.exists(sock) or editor_process.poll() is not None:
+                    break
+                time.sleep(0.1)
+            check(os.path.exists(sock), "the editor opens its socket")
+            if not os.path.exists(sock):
+                raise SystemExit
+            check(oct(os.stat(sock).st_mode & 0o777) == oct(0o600), "the socket is owner-only")
+            check(oct(os.stat(os.path.dirname(sock)).st_mode & 0o777) == oct(0o700), "its folder is owner-only")
+
+            editor = Editor(sock)
+            ping = editor.call("editor.ping")
+            check(ping["ok"] and ping["result"]["protocol"] == 1, "editor.ping answers with protocol 1")
+
+            names = [c["name"] for c in editor.call("commands.list")["result"]["commands"]]
+            check({"editor.ping", "commands.list", "map.info", "map.new", "map.open", "map.list", "objects.list",
+                   "objects.get", "models.find", "textures.find", "view.get", "view.look_at", "view.screenshot",
+                   "map.close", "map.save", "objects.add_model", "objects.add_light", "objects.add_sound",
+                   "objects.add_effect", "objects.move", "objects.rotate", "objects.scale", "objects.set",
+                   "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
+                   "editor.quit"} <= set(names),
+                  "commands.list lists the commands")
+
+            info = editor.call("map.info")
+            check(not info["ok"] and info["error"]["layer"] == "editor", "map.info without a map: an editor error")
+
+            bad = editor.raw("this is not json")
+            check(not bad["ok"] and bad["error"]["layer"] == "protocol", "bad JSON: a protocol error")
+            bad = editor.call("map.new", name="x", width="40", height=40)
+            check(not bad["ok"] and bad["error"]["layer"] == "arguments", "wrong argument type: an arguments error")
+
+            made = editor.call("map.new", name="e2e_test", width=40, height=30)
+            check(made["ok"], "map.new creates a map")
+            info = editor.call("map.info")
+            check(info["ok"] and info["result"]["ground"] == {"width": 40, "height": 30}, "map.info: 40 x 30 ground tiles")
+            check(info["ok"] and info["result"]["cells"] == {"width": 80, "height": 60}, "map.info: 80 x 60 walkability cells")
+            check(info["ok"] and info["result"]["open_maps"] == ["data\\e2e_test.rsw"], "map.info lists the open map")
+
+            look_at_new_map(editor)
+
+            # Closing maps: a second one, then everything but the active one.
+            check(editor.call("map.new", name="e2e_second", width=20, height=20)["ok"], "map.new a second map")
+            info = editor.call("map.info")["result"]
+            check(info["name"] == "data\\e2e_second.rsw" and len(info["open_maps"]) == 2, "the new map is active, two open")
+            refused = editor.call("map.close", others=True)
+            check(not refused["ok"] and refused["error"]["layer"] == "editor", "map.close refuses unsaved changes")
+            closed = editor.call("map.close", others=True, discard_changes=True)
+            check(closed["ok"] and closed["result"]["closed"] == ["data\\e2e_test.rsw"], "map.close others: the first map")
+            info = editor.call("map.info")["result"]
+            check(info["open_maps"] == ["data\\e2e_second.rsw"], "map.info: only the active map is left")
+            check(not editor.call("map.close", name="e2e_test")["ok"], "map.close of a map that isn't open: an error")
+            editor.call("map.close", discard_changes=True)
+            check(not editor.call("map.info")["ok"], "map.close of the active map: no map left")
+            check(editor.call("map.new", name="e2e_test", width=40, height=30)["ok"], "the closed map's name can be used again")
+
+            edit_objects(editor, ro)
+            ground_and_light(editor, ro, grfs)
+
+            # Several clients at once, each answered.
+            answers = []
+            sockets = []
+            for i in range(5):
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.settimeout(60)
+                s.connect(sock)
+                s.sendall(json.dumps({"id": 100 + i, "command": "editor.ping"}).encode() + b"\n")
+                sockets.append(s)
+            for s in sockets:
+                answers.append(json.loads(s.makefile().readline()))
+                s.close()
+            check(sorted(a["id"] for a in answers) == [100, 101, 102, 103, 104], "five clients at once are all answered")
+
+            missing = editor.call("map.open", name="no_such_map_here")
+            check(not missing["ok"] and missing["error"]["layer"] == "editor", "map.open of a missing map: an editor error")
+            if grfs:
+                real_map(editor)
+                place_model(editor, ro)
+
+            editor.call("map.new", name="e2e_quit", width=10, height=10)
+            refused = editor.call("editor.quit")
+            check(not refused["ok"], "editor.quit refuses with unsaved changes")
+            check(editor.call("editor.quit", discard_changes=True)["ok"], "editor.quit with discard_changes")
+            try:
+                code = editor_process.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                code = None
+            check(code == 0, "the editor exits cleanly")
+            check(not os.path.exists(sock), "the socket file is removed on exit")
+        finally:
+            if editor_process.poll() is None:
+                editor_process.kill()
+                editor_process.wait()
+            log.close()
+            shots = os.environ.get("BROWEDIT_E2E_SHOTS")
+            if failures and shots:
+                import shutil
+                shutil.copytree(os.path.join(work, "ro", "data"), os.path.join(shots, "ro_data"), dirs_exist_ok=True)
+            if failures:
+                print("\n--- editor output ---")
+                print(open(os.path.join(work, "editor.log"), errors="replace").read()[-6000:])
+
+    if failures:
+        print(f"\n{len(failures)} failed")
+        sys.exit(1)
+    print("\nall passed")
+
+
+if __name__ == "__main__":
+    main()

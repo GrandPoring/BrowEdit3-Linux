@@ -110,47 +110,7 @@ void RsmRenderer::render(NodeRenderContext& context)
 		initMeshInfo(rsm->rootMesh);
 	}
 
-	if (!matrixCached && this->rswModel && this->gnd && this->rsw)
-	{
-		matrixCache = glm::mat4(1.0f);
-		matrixCache = glm::scale(matrixCache, glm::vec3(1, 1, -1));
-		matrixCache = glm::translate(matrixCache, glm::vec3(5 * gnd->width + rswObject->position.x, -rswObject->position.y, -10 - 5 * gnd->height + rswObject->position.z));
-		matrixCache = glm::rotate(matrixCache, -glm::radians(rswObject->rotation.z), glm::vec3(0, 0, 1));
-		matrixCache = glm::rotate(matrixCache, -glm::radians(rswObject->rotation.x), glm::vec3(1, 0, 0));
-		matrixCache = glm::rotate(matrixCache, glm::radians(rswObject->rotation.y), glm::vec3(0, 1, 0));
-		if (rswModel)
-		{
-			matrixCache = glm::scale(matrixCache, glm::vec3(rswObject->scale.x, -rswObject->scale.y, rswObject->scale.z));
-
-			if (rsm->version < 0x0202) {
-				matrixCache = glm::translate(matrixCache, glm::vec3(-rsm->realbbrange.x, rsm->realbbmin.y, -rsm->realbbrange.z));
-			}
-			else {
-				matrixCache = glm::scale(matrixCache, glm::vec3(1, -1, 1));
-			}
-
-		}
-		matrixCached = true;
-
-		if (rswModel)
-		{
-			std::vector<glm::vec3> verts = math::AABB::boxVerts(rsm->realbbmin, rsm->realbbmax);
-			for (size_t i = 0; i < verts.size(); i++)
-				verts[i] = glm::vec3(matrixCache * glm::vec4(glm::vec3(1, -1, 1) * verts[i], 1.0f));
-			rswModel->aabb.min = glm::vec3(99999999, 99999999, 99999999);
-			rswModel->aabb.max = glm::vec3(-99999999, -99999999, -99999999);
-			for (size_t i = 0; i < verts.size(); i++)
-			{
-				rswModel->aabb.min = glm::min(rswModel->aabb.min, verts[i]);
-				rswModel->aabb.max = glm::max(rswModel->aabb.max, verts[i]);
-			}
-		}
-
-		reverseCullFace = false;
-
-		if (rswObject->scale.x * rswObject->scale.y * rswObject->scale.z * (rsm->version >= 0x202 ? -1 : 1) < 0)
-			reverseCullFace = true;
-	}
+	calculateMatrix();
 
 	if (!matrixCached && rsm->version >= 0x0202)
 	{
@@ -455,4 +415,64 @@ void RsmRenderer::RsmRenderContext::postFrame(NodeRenderContext& context)
 	}
 
 	glFrontFace(GL_CCW);
+}
+
+// Where the model is, as a matrix (and its box, rswModel->aabb), from its position,
+// rotation and scale; again only after setDirty. Rendering calls it; so can code that
+// needs a model's place before the next frame (remote commands).
+void RsmRenderer::calculateMatrix()
+{
+	// Not this->rsm: render() sets that itself, with its first-time setup.
+	Rsm* rsm = this->rsm ? this->rsm : node->getComponent<Rsm>();
+	if (!this->rswModel)
+		this->rswModel = node->getComponent<RswModel>();
+	if (!this->rswObject)
+		this->rswObject = node->getComponent<RswObject>();
+	if (!this->gnd)
+		this->gnd = node->root->getComponent<Gnd>();
+	if (!this->rsw)
+		this->rsw = node->root->getComponent<Rsw>();
+	if (!rsm || !rsm->loaded || !this->rswObject)
+		return;
+	if (!matrixCached && this->rswModel && this->gnd && this->rsw)
+	{
+		matrixCache = glm::mat4(1.0f);
+		matrixCache = glm::scale(matrixCache, glm::vec3(1, 1, -1));
+		matrixCache = glm::translate(matrixCache, glm::vec3(5 * gnd->width + rswObject->position.x, -rswObject->position.y, -10 - 5 * gnd->height + rswObject->position.z));
+		matrixCache = glm::rotate(matrixCache, -glm::radians(rswObject->rotation.z), glm::vec3(0, 0, 1));
+		matrixCache = glm::rotate(matrixCache, -glm::radians(rswObject->rotation.x), glm::vec3(1, 0, 0));
+		matrixCache = glm::rotate(matrixCache, glm::radians(rswObject->rotation.y), glm::vec3(0, 1, 0));
+		if (rswModel)
+		{
+			matrixCache = glm::scale(matrixCache, glm::vec3(rswObject->scale.x, -rswObject->scale.y, rswObject->scale.z));
+
+			if (rsm->version < 0x0202) {
+				matrixCache = glm::translate(matrixCache, glm::vec3(-rsm->realbbrange.x, rsm->realbbmin.y, -rsm->realbbrange.z));
+			}
+			else {
+				matrixCache = glm::scale(matrixCache, glm::vec3(1, -1, 1));
+			}
+
+		}
+		matrixCached = true;
+
+		if (rswModel)
+		{
+			std::vector<glm::vec3> verts = math::AABB::boxVerts(rsm->realbbmin, rsm->realbbmax);
+			for (size_t i = 0; i < verts.size(); i++)
+				verts[i] = glm::vec3(matrixCache * glm::vec4(glm::vec3(1, -1, 1) * verts[i], 1.0f));
+			rswModel->aabb.min = glm::vec3(99999999, 99999999, 99999999);
+			rswModel->aabb.max = glm::vec3(-99999999, -99999999, -99999999);
+			for (size_t i = 0; i < verts.size(); i++)
+			{
+				rswModel->aabb.min = glm::min(rswModel->aabb.min, verts[i]);
+				rswModel->aabb.max = glm::max(rswModel->aabb.max, verts[i]);
+			}
+		}
+
+		reverseCullFace = false;
+
+		if (rswObject->scale.x * rswObject->scale.y * rswObject->scale.z * (rsm->version >= 0x202 ? -1 : 1) < 0)
+			reverseCullFace = true;
+	}
 }

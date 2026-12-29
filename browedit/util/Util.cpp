@@ -1,3 +1,4 @@
+#include <cmath>
 #include "Util.h"
 #include <browedit/platform/Paths.h>
 #include <browedit/platform/Text.h>
@@ -2367,8 +2368,8 @@ namespace util
 		int stepX = (dir.x > 0) ? 1 : (dir.x < 0 ? -1 : 0);
 		int stepY = (dir.z > 0) ? 1 : (dir.z < 0 ? -1 : 0);
 
-		float tDeltaX = (stepX != 0) ? (10.0f / abs(dir.x)) : FLT_MAX;
-		float tDeltaZ = (stepY != 0) ? (10.0f / abs(dir.z)) : FLT_MAX;
+		float tDeltaX = (stepX != 0) ? (10.0f / std::abs(dir.x)) : FLT_MAX;
+		float tDeltaZ = (stepY != 0) ? (10.0f / std::abs(dir.z)) : FLT_MAX;
 
 		float nextBoundaryX = (stepX > 0) ? ((cx + 1) * 10.0f) : (cx * 10.0f);
 		float nextBoundaryZ = (stepY > 0) ? ((cy + 1) * 10.0f) : (cy * 10.0f);

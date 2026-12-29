@@ -1,3 +1,4 @@
+#include <cmath>
 #include "LubRenderer.h"
 #include <browedit/util/ResourceManager.h>
 #include <browedit/Node.h>
@@ -246,9 +247,9 @@ void LubRenderer::emitParticle()
 {
 	Particle p;
 	p.position = p.startPosition = glm::vec3(
-		-lubEffect->radius.x + (rand() / (float)RAND_MAX) * (-lubEffect->radius.x + 2 * abs(lubEffect->radius.x) + lubEffect->radius.x),
-		-lubEffect->radius.y + (rand() / (float)RAND_MAX) * (-lubEffect->radius.y + 2 * abs(lubEffect->radius.y) + lubEffect->radius.y),
-		-lubEffect->radius.z + (rand() / (float)RAND_MAX) * (-lubEffect->radius.z + 2 * abs(lubEffect->radius.z) + lubEffect->radius.z)
+		-lubEffect->radius.x + (rand() / (float)RAND_MAX) * (-lubEffect->radius.x + 2 * std::abs(lubEffect->radius.x) + lubEffect->radius.x),
+		-lubEffect->radius.y + (rand() / (float)RAND_MAX) * (-lubEffect->radius.y + 2 * std::abs(lubEffect->radius.y) + lubEffect->radius.y),
+		-lubEffect->radius.z + (rand() / (float)RAND_MAX) * (-lubEffect->radius.z + 2 * std::abs(lubEffect->radius.z) + lubEffect->radius.z)
 	);
 	p.speed = glm::vec3(0);
 	p.dir = glm::vec3(
