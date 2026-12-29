@@ -345,6 +345,39 @@ def copy_between_maps(editor):
     editor.call("map.close", discard_changes=True)
 
 
+def water_and_fog(editor):
+    """Water zones one at a time, kept through a save; fog and its table entry."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_water", width=8, height=8)
+    old = editor.call("water.set", split={"width": 2, "height": 2}, level=1)
+    check(not old["ok"] and old["error"]["layer"] == "editor" and "upgrade" in old["error"]["message"],
+          "water zones on an old ground file need upgrade")
+    split = editor.call("water.set", split={"width": 2, "height": 2}, upgrade=True)
+    check(split["ok"] and len(split["result"]["zones"]) == 4 and split["result"]["ground_version"] == "0x0109"
+          and split["result"]["zones"][1]["cells"] == {"x1": 8, "y1": 0, "x2": 15, "y2": 7}, "water.set split: 4 zones and their cells")
+    one = editor.call("water.set", at={"x": 12, "y": 12}, level=3, type=2)
+    zones = {(z["x"], z["y"]): z for z in one["result"]["zones"]}
+    check(near(zones[(1, 1)]["level"], 3) and zones[(1, 1)]["type"] == 2 and near(zones[(0, 0)]["level"], -10),
+          "water.set at a cell changes only its zone")
+    editor.call("ground.heights", operation="set", all=True, height=0)
+    editor.call("walk.from_ground")
+    check(editor.call("ground.at", x=12, y=12)["result"]["walk"] == "blocked" and editor.call("ground.at", x=4, y=4)["result"]["walk"] == "walkable",
+          "walk.from_ground follows each zone's level")
+    fog = editor.call("fog.set", near=0.1, far=0.6, color={"r": 1, "g": 0.8, "b": 0.6, "a": 1})
+    check(fog["ok"] and fog["result"]["table_entry"].splitlines() == ["e2e_water.rsw#", "0.1#", "0.6#", "0xffffcc99#", "0.5#"],
+          "fog.set and its fogParameterTable entry")
+    check(not editor.call("fog.set", far=2)["ok"], "fog.set: 0 to 1")
+    editor.call("map.save", **{"as": "e2e_water"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_water")
+    again = editor.call("water.get")["result"]
+    zones = {(z["x"], z["y"]): z for z in again["zones"]}
+    check(again["split"] == {"width": 2, "height": 2} and near(zones[(1, 1)]["level"], 3) and zones[(1, 1)]["type"] == 2
+          and near(zones[(0, 1)]["level"], -10), "the water zones are kept")
+    editor.call("map.close", discard_changes=True)
+
+
 def previews(editor, grfs):
     """textures.preview and models.preview: one picture for a list of names."""
     missing = editor.call("textures.preview", textures=["no\\such.bmp", "nor\\this.bmp"], size=64)
@@ -554,6 +587,7 @@ def main():
             previews(editor, grfs)
             ground_detail(editor, grfs)
             copy_between_maps(editor)
+            water_and_fog(editor)
 
             # Several clients at once, each answered.
             answers = []

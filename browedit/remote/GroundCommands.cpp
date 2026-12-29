@@ -17,6 +17,7 @@
 #include <browedit/actions/CubeTileChangeAction.h>
 #include <browedit/actions/GatTileChangeAction.h>
 #include <browedit/actions/GndTextureActions.h>
+#include <browedit/actions/GndVersionChangeAction.h>
 #include <browedit/actions/GroupAction.h>
 #include <browedit/actions/ObjectChangeAction.h>
 #include <browedit/actions/TileNewAction.h>
@@ -24,6 +25,7 @@
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Rsw.h>
 #include <browedit/components/RsmRenderer.h>
+#include <browedit/components/WaterRenderer.h>
 #include <browedit/math/Ray.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
@@ -31,6 +33,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <mutex>
 #include <random>
 #include <set>
@@ -254,6 +257,54 @@ namespace remote
 					return code;
 			}
 			return 0;
+		}
+
+		// The water's zones and settings, before and after a change, as one undo step.
+		class WaterAction : public Action
+		{
+			Rsw::WaterData before, after;
+			void apply(Map* map, const Rsw::WaterData& data)
+			{
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				if (!rsw)
+					return;
+				rsw->water.zones = data.zones;
+				rsw->water.splitWidth = data.splitWidth;
+				rsw->water.splitHeight = data.splitHeight;
+				for (auto& column : rsw->water.zones)
+					for (auto& w : column)
+						w.node = rsw->node;
+				if (auto renderer = map->rootNode->getComponent<WaterRenderer>())
+				{
+					renderer->reloadTextures();
+					renderer->setDirty();
+				}
+			}
+		public:
+			WaterAction(const Rsw::WaterData& before, const Rsw::WaterData& after) : before(before), after(after) {}
+			void perform(Map* map, BrowEdit*) override { apply(map, after); }
+			void undo(Map* map, BrowEdit*) override { apply(map, before); }
+			std::string str() override { return "Water changed"; }
+		};
+
+		json waterJson(Rsw* rsw, Gnd* gnd)
+		{
+			json zones = json::array();
+			const auto& water = rsw->water;
+			int perWidth = std::max(1, gnd->width / std::max(1, water.splitWidth));
+			int perHeight = std::max(1, gnd->height / std::max(1, water.splitHeight));
+			for (int y = 0; y < water.splitHeight; y++)
+				for (int x = 0; x < water.splitWidth; x++)
+				{
+					const auto& w = water.zones[x][y];
+					int tx2 = x == water.splitWidth - 1 ? gnd->width - 1 : perWidth * (x + 1) - 1;
+					int ty2 = y == water.splitHeight - 1 ? gnd->height - 1 : perHeight * (y + 1) - 1;
+					zones.push_back({ { "x", x }, { "y", y },
+						{ "cells", { { "x1", 2 * perWidth * x }, { "y1", 2 * perHeight * y }, { "x2", 2 * tx2 + 1 }, { "y2", 2 * ty2 + 1 } } },
+						{ "level", -w.height }, { "type", w.type }, { "wave_height", w.amplitude }, { "wave_speed", w.waveSpeed }, { "wave_pitch", w.wavePitch }, { "anim_speed", w.textureAnimSpeed } });
+				}
+			return json{ { "split", { { "width", water.splitWidth }, { "height", water.splitHeight } } }, { "zones", zones },
+				{ "ground_version", std::format("0x{:04x}", gnd->version) } };
 		}
 
 		const std::map<std::string, int> walkTypes = { { "walkable", 0 }, { "blocked", 1 }, { "water", 3 }, { "cliff", 5 } };
@@ -1095,54 +1146,101 @@ namespace remote
 
 		// --- Water ---------------------------------------------------------------------
 
-		auto waterJson = [](Rsw* rsw)
-		{
-			json zones = json::array();
-			for (const auto& column : rsw->water.zones)
-				for (const auto& w : column)
-					zones.push_back({ { "level", -w.height }, { "type", w.type }, { "wave_height", w.amplitude }, { "wave_speed", w.waveSpeed }, { "wave_pitch", w.wavePitch }, { "anim_speed", w.textureAnimSpeed } });
-			return json{ { "zones", zones } };
-		};
-
-		commands.add("water.get", "The map's water: level (world units, up positive; water shows where the ground is below it), type (texture set), waves.",
+		commands.add("water.get", "The map's water, zone by zone: the map can be split into zones (split: how many across and down), each with its own level (world units, up positive; water shows where the ground is below it), type (texture set) and waves. Each zone lists the cells it covers. The game server knows one level only (the first zone's), which walkability on the server follows.",
 			{ { "type", "object" } },
-			[waterJson](BrowEdit* browEdit, const json&)
+			[](BrowEdit* browEdit, const json&)
 			{
-				auto rsw = activeMap(browEdit)->rootNode->getComponent<Rsw>();
-				return waterJson(rsw);
+				Map* map = activeMap(browEdit);
+				return waterJson(map->rootNode->getComponent<Rsw>(), groundOf(map));
 			});
 
-		commands.add("water.set", "Sets the map's water, in every zone: level (world units, up positive: water shows wherever the ground is lower), type (0 to 7, the texture set), wave_height, wave_speed, wave_pitch, anim_speed. A new map's water is at -10, under the ground. One undo step.",
+		commands.add("water.set", "Sets the map's water: level (world units, up positive: water shows wherever the ground is lower), type (0 to 7, the texture set), wave_height, wave_speed, wave_pitch, anim_speed. In every zone, or one: zone {x, y} (from water_get) or at {x, y} (the zone covering that cell). split {width, height} first divides the map into that many zones across and down (new zones copy their neighbour); zones need a ground file of version 0x108 or later (map_info shows it), or upgrade: true to raise it to 0x109 (which older game clients can't read). A new map's water is at -10, under the ground. One undo step.",
 			{ { "type", "object" },
 			  { "properties", {
 				{ "level", numberArg("World units, up positive") },
 				{ "type", integerArg("Texture set", 0, 99) },
 				{ "wave_height", numberArg("") }, { "wave_speed", numberArg("") }, { "wave_pitch", numberArg("") },
-				{ "anim_speed", integerArg("Texture animation speed", 0, 1000) } } } },
-			[waterJson](BrowEdit* browEdit, const json& args)
+				{ "anim_speed", integerArg("Texture animation speed", 0, 1000) },
+				{ "split", { { "type", "object" }, { "description", "Zones across (width) and down (height)" },
+					{ "properties", { { "width", integerArg("", 1, 1000) }, { "height", integerArg("", 1, 1000) } } }, { "required", { "width", "height" } } } },
+				{ "zone", { { "type", "object" }, { "description", "One zone, by its place in the grid of zones (water_get)" },
+					{ "properties", { { "x", integerArg("", 0, 1000) }, { "y", integerArg("", 0, 1000) } } }, { "required", { "x", "y" } } } },
+				{ "at", { { "type", "object" }, { "description", "The zone covering this cell" },
+					{ "properties", { { "x", integerArg("", 0, 100000) }, { "y", integerArg("", 0, 100000) } } }, { "required", { "x", "y" } } } },
+				{ "upgrade", booleanArg("Raise the ground file to version 0x109 if it's older and zones are needed (default false)") } } } },
+			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
 				auto rsw = map->rootNode->getComponent<Rsw>();
 				if (!rsw || rsw->water.zones.empty())
 					throw Error("editor", "the map has no water settings");
-				auto group = new GroupAction("remote: water");
-				for (auto& column : rsw->water.zones)
-					for (auto& w : column)
-					{
-						if (args.contains("level")) change(group, map->rootNode, &w.height, -args["level"].get<float>(), "Water level");
-						if (args.contains("type")) change(group, map->rootNode, &w.type, args["type"].get<int>(), "Water type");
-						if (args.contains("wave_height")) change(group, map->rootNode, &w.amplitude, args["wave_height"].get<float>(), "Wave height");
-						if (args.contains("wave_speed")) change(group, map->rootNode, &w.waveSpeed, args["wave_speed"].get<float>(), "Wave speed");
-						if (args.contains("wave_pitch")) change(group, map->rootNode, &w.wavePitch, args["wave_pitch"].get<float>(), "Wave pitch");
-						if (args.contains("anim_speed")) change(group, map->rootNode, &w.textureAnimSpeed, args["anim_speed"].get<int>(), "Water animation");
-					}
-				if (group->isEmpty())
+				if (args.contains("zone") && args.contains("at"))
+					throw Error("arguments", "args: zone or at, not both");
+
+				Rsw::WaterData before = rsw->water;
+				Rsw::WaterData after = rsw->water;
+				int oldVersion = gnd->version, newVersion = gnd->version;
+				if (args.contains("split"))
 				{
-					delete group;
-					throw Error("arguments", "args: nothing to change");
+					int w = args["split"]["width"], h = args["split"]["height"];
+					if (w > gnd->width || h > gnd->height)
+						throw Error("arguments", "args.split: at most one zone a ground tile (" + std::to_string(gnd->width) + " x " + std::to_string(gnd->height) + ")");
+					if ((w > 1 || h > 1) && gnd->version < 0x108)
+					{
+						if (!args.value("upgrade", false))
+							throw Error("editor", "water zones need a ground file of version 0x108 or later; this map's is 0x" + std::format("{:04x}", gnd->version) + " (upgrade: true raises it to 0x109, which older game clients can't read)");
+						newVersion = 0x109;
+					}
+					std::vector<std::vector<Rsw::Water>> zones(w, std::vector<Rsw::Water>(h));
+					for (int x = 0; x < w; x++)
+						for (int y = 0; y < h; y++)
+							zones[x][y] = before.zones[std::min(x, before.splitWidth - 1)][std::min(y, before.splitHeight - 1)];
+					after.zones = zones;
+					after.splitWidth = w;
+					after.splitHeight = h;
 				}
+				if (newVersion < 0x109 && (args.contains("zone") || args.contains("at")) && (after.splitWidth > 1 || after.splitHeight > 1)
+					&& (args.contains("type") || args.contains("wave_height") || args.contains("wave_speed") || args.contains("wave_pitch") || args.contains("anim_speed")))
+					throw Error("editor", "a ground file of version 0x108 keeps only a level per zone; type and waves are the whole map's (upgrade: true raises it to 0x109)");
+
+				int zx1 = 0, zy1 = 0, zx2 = after.splitWidth - 1, zy2 = after.splitHeight - 1;
+				if (args.contains("zone"))
+				{
+					zx1 = zx2 = args["zone"]["x"];
+					zy1 = zy2 = args["zone"]["y"];
+					if (zx1 >= after.splitWidth || zy1 >= after.splitHeight)
+						throw Error("arguments", "args.zone: the water has " + std::to_string(after.splitWidth) + " x " + std::to_string(after.splitHeight) + " zones");
+				}
+				if (args.contains("at"))
+				{
+					int cx = args["at"]["x"], cy = args["at"]["y"];
+					if (cx >= 2 * gnd->width || cy >= 2 * gnd->height)
+						throw Error("arguments", "args.at: off the map");
+					zx1 = zx2 = std::min(after.splitWidth - 1, (cx / 2) / std::max(1, gnd->width / after.splitWidth));
+					zy1 = zy2 = std::min(after.splitHeight - 1, (cy / 2) / std::max(1, gnd->height / after.splitHeight));
+				}
+				for (int x = zx1; x <= zx2; x++)
+					for (int y = zy1; y <= zy2; y++)
+					{
+						auto& w = after.zones[x][y];
+						if (args.contains("level")) w.height = -args["level"].get<float>();
+						if (args.contains("type")) w.type = args["type"];
+						if (args.contains("wave_height")) w.amplitude = args["wave_height"];
+						if (args.contains("wave_speed")) w.waveSpeed = args["wave_speed"];
+						if (args.contains("wave_pitch")) w.wavePitch = args["wave_pitch"];
+						if (args.contains("anim_speed")) w.textureAnimSpeed = args["anim_speed"];
+					}
+				if (!args.contains("split") && !args.contains("level") && !args.contains("type") && !args.contains("wave_height")
+					&& !args.contains("wave_speed") && !args.contains("wave_pitch") && !args.contains("anim_speed"))
+					throw Error("arguments", "args: nothing to change");
+
+				auto group = new GroupAction("remote: water");
+				if (newVersion != oldVersion)
+					group->addAction(new GndVersionChangeAction(oldVersion, newVersion));
+				group->addAction(new WaterAction(before, after));
 				map->doAction(group, browEdit);
-				return waterJson(rsw);
+				return waterJson(rsw, gnd);
 			});
 
 		// --- Light ---------------------------------------------------------------------
@@ -1153,6 +1251,72 @@ namespace remote
 				{ "diffuse", colorJson(rsw->light.diffuse) }, { "ambient", colorJson(rsw->light.ambient) },
 				{ "intensity", rsw->light.intensity }, { "lightmap_ambient", rsw->light.lightmapAmbient } };
 		};
+
+		auto fogJson = [](Map* map)
+		{
+			auto rsw = map->rootNode->getComponent<Rsw>();
+			std::string name = map->name; // data\\name.rsw
+			name = name.substr(name.find_last_of('\\') == std::string::npos ? 0 : name.find_last_of('\\') + 1);
+			auto byte = [](float f) { return (unsigned)std::clamp((int)std::round(f * 255), 0, 255); };
+			unsigned argb = (byte(rsw->fog.color.a) << 24) | (byte(rsw->fog.color.r) << 16) | (byte(rsw->fog.color.g) << 8) | byte(rsw->fog.color.b);
+			std::string entry = name + "#\n" + std::format("{:g}#\n{:g}#\n0x{:08x}#\n{:g}#\n", rsw->fog.nearPlane, rsw->fog.farPlane, argb, rsw->fog.factor);
+			return json{ { "near", rsw->fog.nearPlane }, { "far", rsw->fog.farPlane }, { "factor", rsw->fog.factor },
+				{ "color", { { "r", rsw->fog.color.r }, { "g", rsw->fog.color.g }, { "b", rsw->fog.color.b }, { "a", rsw->fog.color.a } } },
+				{ "table_entry", util::gameToUtf8(entry) } };
+		};
+
+		commands.add("fog.get", "The map's fog: near and far (0 to 1, fractions of the view distance where it starts and is full), factor (how thick), color (r, g, b, a, 0 to 1). The game reads fog from data\\fogParameterTable.txt, not the map: table_entry is this map's entry for that file.",
+			{ { "type", "object" } },
+			[fogJson](BrowEdit* browEdit, const json&) { return fogJson(activeMap(browEdit)); });
+
+		commands.add("fog.set", "Sets the map's fog as the editor shows it: near, far (0 to 1), factor (0 to 1), color (r, g, b, a, 0 to 1; any of them). It isn't saved with the map: the game reads fog from data\\fogParameterTable.txt; the answer's table_entry is the entry to put there. One undo step.",
+			{ { "type", "object" },
+			  { "properties", {
+				{ "near", numberArg("Where the fog starts, 0 to 1") },
+				{ "far", numberArg("Where it's full, 0 to 1") },
+				{ "factor", numberArg("How thick, 0 to 1") },
+				{ "color", { { "type", "object" }, { "properties", { { "r", numberArg("") }, { "g", numberArg("") }, { "b", numberArg("") }, { "a", numberArg("") } } } } } } } },
+			[fogJson](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				auto unit = [&](const char* name, float value)
+				{
+					if (value < 0 || value > 1)
+						throw Error("arguments", std::string("args.") + name + ": 0 to 1");
+					return value;
+				};
+				auto group = new GroupAction("remote: fog");
+				try
+				{
+					if (args.contains("near")) change(group, rsw->node, &rsw->fog.nearPlane, unit("near", args["near"]), "Fog near");
+					if (args.contains("far")) change(group, rsw->node, &rsw->fog.farPlane, unit("far", args["far"]), "Fog far");
+					if (args.contains("factor")) change(group, rsw->node, &rsw->fog.factor, unit("factor", args["factor"]), "Fog factor");
+					if (args.contains("color"))
+					{
+						glm::vec4 c = rsw->fog.color;
+						const json& a = args["color"];
+						if (a.contains("r")) c.r = unit("color.r", a["r"]);
+						if (a.contains("g")) c.g = unit("color.g", a["g"]);
+						if (a.contains("b")) c.b = unit("color.b", a["b"]);
+						if (a.contains("a")) c.a = unit("color.a", a["a"]);
+						change(group, rsw->node, &rsw->fog.color, c, "Fog color");
+					}
+				}
+				catch (...)
+				{
+					group->undo(map, browEdit);
+					delete group;
+					throw;
+				}
+				if (group->isEmpty())
+				{
+					delete group;
+					throw Error("arguments", "args: nothing to change");
+				}
+				map->doAction(group, browEdit);
+				return fogJson(map);
+			});
 
 		commands.add("light.get", "The map's sun and ambient light: longitude and latitude (degrees, where the sun is), diffuse (sunlight colour), ambient (shadow colour), intensity (shadow strength in the game), lightmap_ambient.",
 			{ { "type", "object" } },

@@ -102,6 +102,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
 | `ground.walls` | textures the walls where neighbouring tiles differ in height (cliffs), as Wall Edit mode; `width`, `offset`, `top`, `bottom`, `flip`; `remove` |
+| `fog.get`, `fog.set` | the fog as the editor shows it, with its entry for `fogParameterTable.txt` |
 | `ground.copy` | heights, textures, walls and walkability of an area of another open map, to a place on the active one; `raise` |
 | `objects.copy` | the objects standing in an area of another open map, to a place on the active one, keeping their height above the ground |
 | `ground.textures` | the textures the ground uses, with tile counts |
@@ -109,7 +110,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `walk.get` | walkability as text, one character a cell, north first |
 | `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
 | `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
-| `water.get`, `water.set` | level (up positive), type, waves, in every zone |
+| `water.get`, `water.set` | level (up positive), type, waves; in every zone or one (`zone`, `at`); `split` into zones |
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
 | `light.status` | whether a bake runs, and its progress |
@@ -253,12 +254,21 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
 - Objects keep their group, rotation, scale and properties; their height is kept above
   the ground, so they sit on whatever ground is under them on the new map.
 
-### M10: smaller
-- Water zones one at a time (`water.set {zone}`), fog (`fog.get`, `fog.set`).
-- The top-down view at short distances (thin models missing: the orthographic camera's
-  near and far planes).
-- Map resize, if the ground, walkability, water zones and objects can be moved together
-  safely; otherwise left out.
+### M10: smaller (done)
+- Water zones: `water.get` lists each zone with the cells it covers; `water.set` takes
+  `split {width, height}`, and `zone {x, y}` or `at {x, y}` (a cell) to change one zone.
+  Zones need a ground file of 0x108 or later (types and waves per zone: 0x109); a new
+  map's is 0x107, so `upgrade: true` raises it to 0x109, as one undo step with the
+  change. The game server reads one water level (the map file's), so walkability on the
+  server follows the first zone; `walk.from_ground` follows each zone's.
+- Fog: `fog.get`, `fog.set` (near, far, factor, color). The editor reads fog from
+  `data\fogParameterTable.txt` and doesn't save it: the answer's `table_entry` is the
+  map's entry for that file.
+- The top-down view at short distances: not reproduced. The orthographic camera clips at
+  ±5000, and since `view.look_at` centres on the ground's height every model shows at 60.
+- Map resize: left out. The GUI's crop has no undo, keeps objects outside the new edges
+  and leaks the tiles it cuts. The same is done safely, one undo step at a time, with
+  `map.new` at the new size, then `ground.copy` and `objects.copy` from the old map.
 
 ## Tests
 
