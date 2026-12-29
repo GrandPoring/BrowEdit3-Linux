@@ -265,7 +265,7 @@ namespace remote
 			}
 			throw;
 		}
-		if (map->undoStack.size() > before + 1)
+		if (map->undoStack.size() > before) // even one: it gets this label
 		{
 			auto group = new GroupAction(label);
 			for (size_t i = before; i < map->undoStack.size(); i++)

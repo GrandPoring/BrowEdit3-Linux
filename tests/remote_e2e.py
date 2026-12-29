@@ -274,6 +274,43 @@ def ground_and_light(editor, ro, grfs):
     editor.call("map.close")
 
 
+def ground_detail(editor, grfs):
+    """Turned textures, ground.tiles, cliffs and walls."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_detail", width=8, height=8)
+    blank = editor.call("ground.tiles", area={"x1": 0, "y1": 0, "x2": 3, "y2": 3})["result"]
+    check(blank["rows"] == ["....", "...."] and blank["legend"] == {}, "ground.tiles: a new map's tiles have no texture")
+    cliff = editor.call("ground.heights", operation="set", area={"x1": 4, "y1": 4, "x2": 11, "y2": 11}, height=15, edge="cliff")
+    check(cliff["ok"] and cliff["result"]["tiles"] == 16, "ground.heights edge cliff moves whole tiles")
+    inside, outside = editor.call("ground.at", x=4, y=4)["result"], editor.call("ground.at", x=3, y=4)["result"]
+    check(near(inside["ground_height"], 15) and near(outside["ground_height"], 0), "a cliff: a drop between neighbouring cells")
+    refused = editor.call("ground.heights", operation="smooth", all=True, edge="cliff")
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "smooth takes no edge")
+    nothing = editor.call("ground.walls", remove=True, all=True)
+    check(nothing["ok"] and nothing["result"]["walls"] == 0, "ground.walls remove with no walls: none")
+    if not grfs:
+        editor.call("map.close", discard_changes=True)
+        return
+    texture = editor.call("textures.find", map="prontera", limit=1)["result"]["textures"][0]
+    editor.call("ground.paint", texture=texture, all=True)
+    turns = [(90, "none", "1"), (180, "none", "2"), (270, "none", "3"), (0, "horizontal", "4"), (90, "vertical", "7")]
+    for i, (rotate, flip, _) in enumerate(turns):
+        editor.call("ground.paint", texture=texture, area={"x1": 2 * i, "y1": 14, "x2": 2 * i + 1, "y2": 15}, scale=1, rotate=rotate, flip=flip)
+    top = editor.call("ground.tiles", area={"x1": 0, "y1": 14, "x2": 15, "y2": 15})["result"]
+    check(top["rows"] == ["a1a2a3a4a7a0a0a0"] and list(top["legend"].values()) == [texture],
+          "ground.tiles reads back each tile's turn and flip")
+    walls = editor.call("ground.walls", texture=texture, all=True, width=2)
+    check(walls["ok"] and walls["result"]["walls"] == 16, "ground.walls: the cliff's 16 wall faces")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: walls"), "ground.walls is one undo step")
+    removed = editor.call("ground.walls", remove=True, area={"x1": 0, "y1": 0, "x2": 15, "y2": 15})
+    check(removed["ok"] and removed["result"]["walls"] == 16, "ground.walls remove takes them away")
+    editor.call("edit.undo")
+    shot = editor.call("view.look_at", x=8, y=8, distance=100, pitch=40, yaw=20)
+    image(editor.call("view.screenshot", width=480, height=320), "walls.jpg")
+    editor.call("map.close", discard_changes=True)
+
+
 def previews(editor, grfs):
     """textures.preview and models.preview: one picture for a list of names."""
     missing = editor.call("textures.preview", textures=["no\\such.bmp", "nor\\this.bmp"], size=64)
@@ -481,6 +518,7 @@ def main():
             edit_objects(editor, ro)
             ground_and_light(editor, ro, grfs)
             previews(editor, grfs)
+            ground_detail(editor, grfs)
 
             # Several clients at once, each answered.
             answers = []
