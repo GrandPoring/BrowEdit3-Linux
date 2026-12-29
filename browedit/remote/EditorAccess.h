@@ -22,6 +22,14 @@ namespace remote
 	void addGroundCommands(Commands& commands);
 	void addPreviewCommands(Commands& commands);
 	void addCopyCommands(Commands& commands);
+	void addCinematicCommands(Commands& commands);
+
+	// Pictures: the switches every picture command takes (width, height, format, quality,
+	// walk, models, icons, selection, fog) as schema properties, and a picture of the view
+	// as its camera is now, with them. The view's own switches are put back after.
+	nlohmann::json pictureProperties();
+	nlohmann::json picture(BrowEdit* browEdit, MapView* view, const nlohmann::json& args);
+	nlohmann::json cameraJson(MapView* view);
 
 	Map* activeMap(BrowEdit* browEdit);
 	MapView* activeView(BrowEdit* browEdit);

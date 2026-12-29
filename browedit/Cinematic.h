@@ -9,6 +9,7 @@
 #include <glm/gtc/quaternion.hpp>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace cinematic
 {
@@ -53,6 +54,34 @@ namespace cinematic
 	glm::vec3 forwardOf(const Orbit& orbit);
 	// The orbit whose eye is there, looking that way, with its centre that far ahead.
 	Orbit orbitFrom(const glm::vec3& eye, const glm::vec3& forward, float distance);
+
+	// Curve handles for a path through these points, when none are given: Catmull-Rom,
+	// half the way from the point before to the one after (at the ends, to the next point
+	// or from the one before). A smooth path that passes through every point.
+	std::vector<glm::vec3> smoothHandles(const std::vector<glm::vec3>& points);
+
+	// A keyframe's angle (for "fixed direction", or a turn away from the movement) from yaw
+	// and pitch in degrees, as the editor's camera (yaw 0 looks along cell y, 90 along cell
+	// x; pitch down positive), and back. Roll is dropped.
+	glm::quat angleFromYawPitch(float yaw, float pitch);
+	glm::vec2 yawPitchOfAngle(const glm::quat& angle);   // (yaw, pitch); yaw 0 to 360
+
+	// Copies of tracks (the keyframes are new), and deleting a track's keyframes: tracks
+	// own their keyframes by pointer.
+	std::vector<Rsw::Track> copyTracks(const std::vector<Rsw::Track>& tracks);
+	void freeTracks(std::vector<Rsw::Track>& tracks);
+
+	// Recording: ffmpeg reads raw RGB frames on its input and writes the video.
+	struct RecordSettings
+	{
+		std::string file;
+		float fps = 30;
+		int width = 1920, height = 1080;
+		std::string codec = "h264";   // h264 or h265
+		int quality = 23;             // ffmpeg's crf: lower is better
+		float from = 0, to = -1;      // seconds; to < 0: the shot's length
+	};
+	std::string ffmpegCommand(const std::string& ffmpeg, const RecordSettings& settings);
 
 	// A file name as one argument of a command line: through /bin/sh on Linux,
 	// CreateProcess on Windows. Upstream passed it bare, so a space split it.

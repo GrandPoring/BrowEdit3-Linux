@@ -24,7 +24,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev \
-          xvfb libgl1-mesa-dri
+          xvfb libgl1-mesa-dri ffmpeg
 
     # The runner also has GCC 14, whose standard library clang 18 picks by default and
     # crashes on (MapView.cpp). Use GCC 13's, Ubuntu 24.04's default.

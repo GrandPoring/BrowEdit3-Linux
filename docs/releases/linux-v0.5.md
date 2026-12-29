@@ -6,6 +6,15 @@
   **Add at camera** and **Go to camera**; keyframes in cells and height; the camera's
   path and position always shown; videos saved next to the map, in H.264 (plays
   everywhere) or H.265. Manual page: docs/CinematicMode.md.
+- **Recording no longer freezes the editor:** it runs in the background with a progress
+  bar and Cancel.
+- **7 more remote commands** for camera shots: `cinematic.get` and `cinematic.set` (the
+  path in cells, smooth when no curve is given; one undo step), `cinematic.frame` (a
+  picture at a time, without recording), `cinematic.check` (where the camera goes through
+  a model or under the ground), `cinematic.record`, `cinematic.status` and
+  `cinematic.cancel`.
+- `view.screenshot` leaves out the selection's outline (`selection: true` to draw it) and
+  can draw the map's fog (`fog: true`).
 
 ## Fixed
 
@@ -18,5 +27,6 @@
 - After the last keyframe the camera went back toward the first (upstream bug).
 - A video file name with a space broke the recording (upstream bug); ffmpeg's errors now
   show in the window.
+- `editor.ping` gave the editor's version as 0.3 in 0.4.
 - New keyframes from a double-click started at the map's corner; the first keyframe of a
   new shot too (upstream bugs).

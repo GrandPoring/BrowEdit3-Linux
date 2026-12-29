@@ -12,6 +12,7 @@
 #include <browedit/ModelEditor.h>
 class Action;
 class Lightmapper;
+namespace cinematic { class Recorder; }
 class ObjectPickerAll;
 class ObjectPickerStr;
 class ObjectPickerLub;
@@ -107,6 +108,7 @@ public:
 	gl::Texture* iconsTexture = nullptr;
 	gl::Texture* gatTexture = nullptr;
 	Lightmapper* lightmapper = nullptr;
+	cinematic::Recorder* recorder = nullptr;   // cinematic mode's video export, while it runs and after
 
 	struct WindowData
 	{

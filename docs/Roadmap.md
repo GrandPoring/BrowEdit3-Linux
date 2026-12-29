@@ -40,16 +40,22 @@ Found making a 55-second shot of a test map (the first real recording on Linux).
   wide, under the main one) and always ends its ImGui window.
 - Manual page: [CinematicMode.md](CinematicMode.md).
 
-### M12: cinematic remote commands
-- [ ] `cinematic.get`, `cinematic.set`: the length and both tracks, keyframes in cells and
-      height; position keyframes with their curve handle, rotation keyframes with the
-      focus type (point, movement direction, fixed), target and turn speed. One undo step.
-- [ ] `cinematic.frame {time}`: a screenshot of what the camera sees at that time, so a
-      shot can be checked without recording it.
-- [ ] `cinematic.record {file, fps, width, height, codec, quality}`: starts the export and
-      answers at once; `cinematic.status` gives progress, like `light.bake`.
-- [ ] A check that a path doesn't pass through models (the camera inside a tree), as
-      `cinematic.check` or in `cinematic.get`'s answer.
+### M12: cinematic remote commands (done)
+- [x] `cinematic.get`, `cinematic.set`: the length and both tracks, keyframes in cells and
+      height; positions with their curve handle (a smooth Catmull-Rom path when left out),
+      rotations with the focus (point, movement, fixed; directions as yaw and pitch, as
+      `view.look_at`'s), target and turn speed. One undo step (a new undo action: the GUI's
+      cinematic edits have none).
+- [x] `cinematic.frame {time}`: a picture of what the camera sees then, with its place
+      and direction.
+- [x] `cinematic.record {file, fps, width, height, codec, quality, from, to}`: answers at
+      once; `cinematic.status` gives progress and the result, `cinematic.cancel` stops it.
+      The GUI's Record uses the same recorder, so the editor no longer freezes while it
+      records, and shows a progress bar with Cancel.
+- [x] `cinematic.check`: where the path goes through a model (by the models' triangles,
+      not their boxes) or under the ground, as time ranges.
+- Also: the editor's version in `editor.ping` said 0.3 in 0.4 (now 0.5); keyframes have a
+  virtual destructor (upstream deleted them by base pointer); ffmpeg on the CI runner.
 
 ### M13: pictures for checking a map
 Pictures that scripts, tests and assistants take to see whether a map looks right.

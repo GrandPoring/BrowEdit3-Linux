@@ -1,7 +1,7 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: 0.3 released (M0 to M6) and 0.4 released (M7 to M10), both 2026-12-29. Next:
-[Roadmap.md](Roadmap.md).
+Status: 0.3 released (M0 to M6) and 0.4 released (M7 to M10), both 2026-12-29. 0.5's
+commands (M12 to M14): [Roadmap.md](Roadmap.md).
 
 ## Goal
 
@@ -98,7 +98,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
-| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets or the selection outline; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons, `selection` the selection outline, `fog` the map's fog |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
@@ -115,6 +115,10 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
 | `light.status` | whether a bake runs, and its progress |
+| `cinematic.get`, `cinematic.set` | the camera shot: length, positions (cells, height, curve handle; smooth if left out) and rotations (look at a point, where it's going, or a fixed way as yaw and pitch; turn speed); one undo step |
+| `cinematic.frame` | a picture of what the shot's camera sees at a time, with where it is |
+| `cinematic.check` | where the path goes through a model or under the ground, as time ranges |
+| `cinematic.record`, `cinematic.status`, `cinematic.cancel` | records the shot with ffmpeg (H.264 or H.265, size, fps, a part of it), in the background; progress, and what happened |
 
 Object ids are their order in the map: they change when objects are added or removed.
 Model and texture names come relative to `data\model\` and `data\texture\`, in UTF-8.
