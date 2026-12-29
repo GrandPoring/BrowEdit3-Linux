@@ -99,7 +99,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
-| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces |
+| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
 | `ground.walls` | textures the walls where neighbouring tiles differ in height (cliffs), as Wall Edit mode; `width`, `offset`, `top`, `bottom`, `flip`; `remove` |
 | `fog.get`, `fog.set` | the fog as the editor shows it, with its entry for `fogParameterTable.txt` |
