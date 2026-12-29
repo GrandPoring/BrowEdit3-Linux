@@ -490,6 +490,56 @@ def cinematic(editor, work):
     editor.call("map.close", discard_changes=True)
 
 
+def checking_pictures(editor):
+    """Pictures for checking a map: a camera at a place, many views in one sheet, fog,
+    the selection, and what's in view."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_pictures", width=20, height=20)
+    light = editor.call("objects.add_light", x=20, y=20)["result"]["id"]
+    at = editor.call("view.look_from", **{"from": {"x": 10, "y": 10, "height": 5}, "toward": {"x": 30, "y": 10}})
+    check(at["ok"], "view.look_from")
+    view = editor.call("view.get")["result"]
+    check(near(view["x"], 30) and near(view["y"], 10) and near(view["yaw"], 90) and near(view["distance"], 100.12, 0.1)
+          and near(view["pitch"], 2.86, 0.05), "view.look_from: the camera there, looking toward the point")
+    up = editor.call("view.look_from", **{"from": {"x": 10, "y": 10, "height": 2}, "toward": {"x": 12, "y": 10, "height": 40}})
+    check(up["ok"] and up["result"]["pitch"] < 0, "view.look_from may look up")
+    check(not editor.call("view.look_from", **{"from": {"x": 5, "y": 5}, "toward": {"x": 5, "y": 5}})["ok"], "view.look_from: from and toward apart")
+    check(editor.call("view.screenshot", width=200, height=150)["ok"], "a picture looking up")
+
+    editor.call("cinematic.set", positions=[{"time": 0, "x": 5, "y": 5, "height": 50}, {"time": 2, "x": 35, "y": 35, "height": 50}])
+    before = editor.call("view.get")["result"]
+    sheet = editor.call("view.screenshots", size=256, views=[
+        {"x": 20, "y": 20, "distance": 200, "pitch": 45, "label": "above"},
+        {"from": {"x": 2, "y": 2, "height": 10}, "toward": {"x": 20, "y": 20}},
+        {"time": 1}])
+    check(sheet["ok"] and len(sheet["result"]["items"]) == 3 and sheet["result"]["items"][0]["label"] == "above"
+          and sheet["result"]["width"] == 3 * 256 + 4 * 4 and sheet["result"]["height"] == 192 + 8,
+          "view.screenshots: three views in one sheet")
+    if sheet["ok"]:
+        image(sheet, "contact_sheet.jpg")
+    check(editor.call("view.get")["result"] == before, "view.screenshots puts the camera back")
+    check(not editor.call("view.screenshots", views=[])["ok"], "view.screenshots: at least one view")
+
+    editor.call("view.look_at", x=20, y=20, distance=150, pitch=40)
+    editor.call("fog.set", near=0, far=0.05, color={"r": 1, "g": 0, "b": 0, "a": 1})
+    clear = image(editor.call("view.screenshot", width=160, height=120, format="png"), "no_fog.png")
+    foggy = image(editor.call("view.screenshot", width=160, height=120, format="png", fog=True), "fog.png")
+    check(clear != foggy, "view.screenshot fog: true draws the fog")
+
+    selected = editor.call("view.select", ids=[light])
+    check(selected["ok"] and selected["result"]["selected"] == [light], "view.select")
+    check(not editor.call("view.select", ids=[9999])["ok"], "view.select of a missing id: an error")
+    check(editor.call("view.select", ids=[])["ok"], "view.select [] clears")
+
+    stats = editor.call("view.stats")
+    check(stats["ok"] and stats["result"]["models"] == 0 and stats["result"]["lights"] == 1, "view.stats: the light in view")
+    editor.call("view.look_at", x=20, y=20, distance=50, pitch=10, yaw=180)
+    away = editor.call("view.look_from", **{"from": {"x": 20, "y": 25, "height": 5}, "toward": {"x": 20, "y": 39, "height": 5}})
+    check(editor.call("view.stats")["result"]["lights"] == 0, "view.stats: not a light behind the camera")
+    editor.call("map.close", discard_changes=True)
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -552,6 +602,14 @@ def place_model(editor, ro):
     editor.call("objects.set", id=mid, properties={"gatType": 1})
     editor.call("walk.from_ground")
     check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a model's gatType sets its cells")
+    editor.call("view.look_at", object=mid, distance=150, pitch=40)
+    editor.call("view.select", ids=[mid])
+    plain = image(editor.call("view.screenshot", width=320, height=240, format="png"), "unselected.png")
+    outlined = image(editor.call("view.screenshot", width=320, height=240, format="png", selection=True), "selected.png")
+    check(plain != outlined, "view.screenshot: the selection outline only when asked")
+    stats = editor.call("view.stats")["result"]
+    check(stats["models"] == 1 and stats["triangles"] > 100 and stats["heaviest"][0]["id"] == mid, "view.stats: the fountain and its triangles")
+    editor.call("view.select", ids=[])
     middle = (box["bottom"] + box["top"]) / 2
     editor.call("cinematic.set", positions=[{"time": 0, "x": 20, "y": 40, "height": middle}, {"time": 2, "x": 60, "y": 40, "height": middle}])
     through = editor.call("cinematic.check")["result"]
@@ -643,7 +701,8 @@ def main():
                    "objects.add_effect", "objects.move", "objects.rotate", "objects.scale", "objects.set",
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
                    "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
-                   "cinematic.record", "cinematic.status", "cinematic.cancel"} <= set(names),
+                   "cinematic.record", "cinematic.status", "cinematic.cancel", "view.look_from", "view.screenshots",
+                   "view.select", "view.stats"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -685,6 +744,7 @@ def main():
             copy_between_maps(editor)
             water_and_fog(editor)
             cinematic(editor, work)
+            checking_pictures(editor)
 
             # Several clients at once, each answered.
             answers = []

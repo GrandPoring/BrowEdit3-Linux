@@ -66,27 +66,9 @@ namespace remote
 			return cell;
 		}
 
-		// The cells in a grid, gap pixels apart, as JPEG or PNG.
 		std::string sheet(const std::vector<Cell>& cells, int size, int columns, bool png, int& width, int& height)
 		{
-			const int gap = 4;
-			int rows = ((int)cells.size() + columns - 1) / columns;
-			width = columns * size + (columns + 1) * gap;
-			height = rows * size + (rows + 1) * gap;
-			std::vector<unsigned char> image(width * height * 3, 12);
-			for (size_t i = 0; i < cells.size(); i++)
-			{
-				int cx = gap + (int)(i % columns) * (size + gap), cy = gap + (int)(i / columns) * (size + gap);
-				for (int y = 0; y < size; y++)
-					std::copy(cells[i].begin() + y * size * 3, cells[i].begin() + (y + 1) * size * 3, image.begin() + ((cy + y) * width + cx) * 3);
-			}
-			std::string out;
-			auto write = [](void* context, void* data, int length) { ((std::string*)context)->append((const char*)data, length); };
-			if (png)
-				stbi_write_png_to_func(write, &out, width, height, 3, image.data(), width * 3);
-			else
-				stbi_write_jpg_to_func(write, &out, width, height, 3, image.data(), 90);
-			return out;
+			return contactSheet(cells, size, size, columns, png, width, height);
 		}
 
 		json previewArgs(const std::string& what, const std::string& example, int defaultSize)
@@ -125,6 +107,28 @@ namespace remote
 				throw Error("arguments", "args." + what + ": 1 to 64 names");
 			return list;
 		}
+	}
+
+	std::string contactSheet(const std::vector<std::vector<unsigned char>>& cells, int cellWidth, int cellHeight, int columns, bool png, int& width, int& height)
+	{
+		const int gap = 4;
+		int rows = ((int)cells.size() + columns - 1) / columns;
+		width = columns * cellWidth + (columns + 1) * gap;
+		height = rows * cellHeight + (rows + 1) * gap;
+		std::vector<unsigned char> image(width * height * 3, 12);
+		for (size_t i = 0; i < cells.size(); i++)
+		{
+			int cx = gap + (int)(i % columns) * (cellWidth + gap), cy = gap + (int)(i / columns) * (cellHeight + gap);
+			for (int y = 0; y < cellHeight; y++)
+				std::copy(cells[i].begin() + y * cellWidth * 3, cells[i].begin() + (y + 1) * cellWidth * 3, image.begin() + ((cy + y) * width + cx) * 3);
+		}
+		std::string out;
+		auto write = [](void* context, void* data, int length) { ((std::string*)context)->append((const char*)data, length); };
+		if (png)
+			stbi_write_png_to_func(write, &out, width, height, 3, image.data(), width * 3);
+		else
+			stbi_write_jpg_to_func(write, &out, width, height, 3, image.data(), 90);
+		return out;
 	}
 
 	void addPreviewCommands(Commands& commands)

@@ -13,8 +13,13 @@
   picture at a time, without recording), `cinematic.check` (where the camera goes through
   a model or under the ground), `cinematic.record`, `cinematic.status` and
   `cinematic.cancel`.
-- `view.screenshot` leaves out the selection's outline (`selection: true` to draw it) and
-  can draw the map's fog (`fog: true`).
+- **Pictures for checking a map**, 4 more remote commands: `view.look_from` (a camera at
+  a place, looking toward another, also upward: pictures from the ground),
+  `view.screenshots` (up to 36 views in one contact sheet), `view.select` (shows the
+  person at the editor which objects are meant) and `view.stats` (models, triangles,
+  lights and effects in view, to find a map's heavy spots). `view.screenshot` leaves out
+  the selection's outline (`selection: true` to draw it) and can draw the map's fog
+  (`fog: true`).
 
 ## Fixed
 
