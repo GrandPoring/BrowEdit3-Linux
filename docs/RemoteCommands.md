@@ -1,6 +1,6 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: M0 to M2 done (2026-12-28); M3 next.
+Status: M0 to M4 done (2026-12-28); M5 next.
 
 ## Goal
 
@@ -94,6 +94,16 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets |
+| `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all` |
+| `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list |
+| `ground.textures` | the textures the ground uses, with tile counts |
+| `ground.at` | one cell: ground height, texture, walkability and its height |
+| `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
+| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block, raise or ignore; `water`; `max_step` |
+| `water.get`, `water.set` | level (up positive), type, waves, in every zone |
+| `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
+| `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
+| `light.status` | whether a bake runs, and its progress |
 
 Object ids are their order in the map: they change when objects are added or removed.
 Model and texture names come relative to `data\model\` and `data\texture\`, in UTF-8.
@@ -143,14 +153,22 @@ Each is usable on its own and ends with something real made with it.
 - `edit.undo`, `edit.redo`, `map.save` (only into the RO folder's `data/`).
 
 ### M3: ground and walkability
-- `ground.heights` (raise, lower, flatten, smooth, set; over an area or with a brush).
-- `ground.paint` (a texture over tiles), `textures.add`.
-- `walk.set` (walkable, blocked, water; over cells), `walk.from_ground`.
-- `water.set` (level, type, waves).
+- `ground.heights` (raise, set, flatten, smooth, noise; over an area, a circle with a
+  soft edge, or the whole map). Corners shared by neighbouring tiles move together.
+- `ground.paint` (a texture over tiles; adding it to the map is part of the same step,
+  so no separate `textures.add`), `ground.textures`, `ground.at`.
+- `walk.set` (walkable, blocked, water, cliff; over cells), `walk.from_ground`.
+- `water.get`, `water.set` (level, type, waves).
+- Found on the way: a bare `abs()` on floats is the integer one on Linux, so rays hit
+  beside triangles (`feature/fix-float-abs`).
 
 ### M4: light
-- `light.set` (sun direction, ambient, diffuse); lights come from M2.
-- `light.bake` (CPU or GPU lightmapper); answers when done.
+- `light.get`, `light.set` (sun direction, ambient, diffuse, intensity); lights come
+  from M2.
+- `light.bake` starts the lightmapper and answers at once; `light.status` reports progress.
+  The CPU baker by default: it runs on its own thread and works under software OpenGL.
+- Done on `feature/remote-ground` with M3: the light commands share its region and
+  undo helpers.
 
 ### M5: new maps, into the game
 - `map.new` (size, base texture), `map.save_as`.
