@@ -31,6 +31,10 @@ to Wall Edit mode.
 
 ## Fixed
 
+- Remote commands placed objects on the walkability heights, which only follow the ground
+  when `walk.from_ground` runs: after reshaping the ground, models and lights added
+  without a height went in at the old height (inside a raised hill). They go on the
+  ground now.
 - Wall Edit mode lost one wall of a tile with walls on two sides: adding, re-applying or
   removing walls over a corner changed one of them only.
 - Exporting video from Cinematic mode could corrupt memory and crash when the view's
