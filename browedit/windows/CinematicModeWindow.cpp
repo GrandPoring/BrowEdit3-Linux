@@ -9,6 +9,8 @@
 #include <browedit/components/Rsw.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/Cinematic.h>
+#include <browedit/CinematicRecorder.h>
+#include <format>
 #include <browedit/remote/Coordinates.h>
 #include <browedit/util/Util.h>
 #include <imGuIZMOquat.h>
@@ -149,8 +151,6 @@ void BrowEdit::showCinematicModeWindow()
 		keyframesFromCamera(rsw, *activeMapView, 0);
 	}
 	auto gnd = activeMapView->map->rootNode->getComponent<Gnd>();
-	static std::string recordMessage;
-	static bool recordFailed = false;
 
 	// A size and place for a first run (with nothing in it, upstream's properties window came up
 	// 32 pixels wide, under this one).
@@ -248,88 +248,40 @@ void BrowEdit::showCinematicModeWindow()
 		
 		if (ImGui::Button("Record"))
 		{
-			while(true) {
-				// With no path set, use the ffmpeg on the PATH.
-				std::string path = (config.ffmpegPath.empty() ? std::string("ffmpeg") : platform::diskPath(config.ffmpegPath)) + " ";
-				path += "-y ";
-				//path += "-f image2pipe ";
-				//path += "-vcodec png ";
-				path += "-f rawvideo ";
-				path += "-s "+std::to_string(resolution[0]) + "x"+std::to_string(resolution[1]) + " -pix_fmt rgb24 ";
-				path += "-r " + std::to_string(fps) + " "; // FPS
-				path += "-i - ";
-				path += "-pix_fmt yuv420p ";
-				path += std::string("-c:v ") + (codec == 0 ? "libx264" : "libx265") + " -crf " + std::to_string(quality) + " ";
-				path += "-pix_fmt yuv420p ";
-				path += "-nostats ";
-				path += cinematic::quoteArgument(videoFile);   // upstream passed it bare: a space split it
-
-				// What ffmpeg says, kept to show if it fails (upstream: only on the console).
-				static std::string ffmpegOutput;
-				ffmpegOutput.clear();
-				platform::PipedProcess ffmpeg;
-				if (!ffmpeg.start(path, [](const char* data, size_t size) {
-						std::cout << std::string(data, size);
-						ffmpegOutput.append(data, size);
-						if (ffmpegOutput.size() > 4000)
-							ffmpegOutput.erase(0, ffmpegOutput.size() - 4000);
-					}))
-				{
-					recordMessage = "Could not start ffmpeg (" + path.substr(0, path.find(' ')) + "). Set its path in the settings, or put it on the PATH.";
-					recordFailed = true;
-					break;
-				}
-				std::this_thread::sleep_for(std::chrono::milliseconds(100));
-
-				int totalFrames = (int)(fps * rsw->cinematicLength);
-
-				auto& mv = *activeMapView;
-				mv.fbo->resize(resolution[0], resolution[1]);
-
-
-
-
-				for (int i = 0; i < totalFrames; i++)
-				{
-					float time = i * 1.0f / fps;
-					std::cout << "Frame\t" << i <<", "<< time << "s\t";
-
-					mv.cinematicPlay = true;
-					timeSelected = time;
-					int len = resolution[0] * resolution[1] * 3;
-					mv.render(this);
-					//char* frameData = mv.fbo->saveToMemoryPng(len);
-					char* frameData = mv.fbo->saveToMemoryRaw();
-					std::cout << len << " bytes" << std::endl;
-					ffmpeg.write(frameData, len);
-					delete[] frameData;
-				}
-				int exitCode = ffmpeg.finish();
-				activeMapView->cinematicPlay = false;
-				if (exitCode != 0)
-				{
-					std::string tail = ffmpegOutput.size() > 600 ? ffmpegOutput.substr(ffmpegOutput.size() - 600) : ffmpegOutput;
-					recordMessage = "ffmpeg stopped with code " + std::to_string(exitCode) + ":\n" + tail;
-					recordFailed = true;
-				}
-				else
-				{
-					recordMessage = "Saved " + videoFile;
-					recordFailed = false;
-				}
-				break;
+			cinematic::RecordSettings settings;
+			settings.file = videoFile;
+			settings.fps = fps;
+			settings.width = resolution[0];
+			settings.height = resolution[1];
+			settings.codec = codec == 0 ? "h264" : "h265";
+			settings.quality = quality;
+			if (!recorder)
+				recorder = new cinematic::Recorder();
+			std::string error;
+			if (!recorder->start(this, activeMapView, settings, error))
+			{
+				recorder->message = error;
+				recorder->failed = true;
 			}
 			ImGui::CloseCurrentPopup();
 		}
 
 		ImGui::EndPopup();
 	}
-	if (!recordMessage.empty())
+	if (recorder && recorder->running())
 	{
-		ImGui::TextColored(recordFailed ? ImVec4(1, 0.4f, 0.4f, 1) : ImVec4(0.6f, 1, 0.6f, 1), "%s", recordMessage.c_str());
+		ImGui::ProgressBar(recorder->frames > 0 ? recorder->frame / (float)recorder->frames : 0, ImVec2(300, 0),
+			std::format("Recording: frame {} of {}", recorder->frame, recorder->frames).c_str());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("Cancel"))
+			recorder->cancel();
+	}
+	else if (recorder && !recorder->message.empty())
+	{
+		ImGui::TextColored(recorder->failed ? ImVec4(1, 0.4f, 0.4f, 1) : ImVec4(0.6f, 1, 0.6f, 1), "%s", recorder->message.c_str());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("x"))
-			recordMessage.clear();
+			recorder->message.clear();
 	}
 
 

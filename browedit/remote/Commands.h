@@ -16,7 +16,7 @@ namespace remote
 	// keeps it.
 	constexpr int protocolVersion = 1;
 	// The editor's own version, for clients' logs.
-	constexpr const char* editorVersion = "BrowEdit3 for Linux 0.3 (in development)";
+	constexpr const char* editorVersion = "BrowEdit3 for Linux 0.5 (in development)";
 
 	// A failed command. layer is "protocol", "arguments" or "editor", so a client can
 	// tell where the problem is.

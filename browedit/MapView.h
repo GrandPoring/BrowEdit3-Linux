@@ -243,6 +243,7 @@ public:
 	bool viewLights = true;
 	bool viewWater = true;
 	bool viewEffectIcons = true;
+	bool viewSelectionOutline = true;   // off for pictures taken by remote commands
 
 	bool enableLightQuickPreview = false;
 	bool hideOtherLightmaps = false;

@@ -244,6 +244,7 @@ namespace remote
 		addGroundCommands(*this);
 		addPreviewCommands(*this);
 		addCopyCommands(*this);
+		addCinematicCommands(*this);
 
 		add("batch", "Runs several commands in order as one undo step, all or nothing: if one fails, the ones before it are taken back and the error says which (commands[i]). For many small changes in one call. Not for map_*, editor_*, edit_*, light_bake or batch itself. Commands in a batch see models added earlier in it, but walk_from_ground needs them drawn first: run it after the batch.",
 			{ { "type", "object" },

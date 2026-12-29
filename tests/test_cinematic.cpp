@@ -143,3 +143,71 @@ TEST_CASE("quoteArgument makes a file name one argument")
 	CHECK(cinematic::quoteArgument("it's.mp4") == "'it'\\''s.mp4'");
 #endif
 }
+
+TEST_CASE("smoothHandles: Catmull-Rom through the points")
+{
+	std::vector<glm::vec3> points = { glm::vec3(0), glm::vec3(10, 0, 0), glm::vec3(10, 0, 10) };
+	auto h = cinematic::smoothHandles(points);
+	REQUIRE(h.size() == 3);
+	CHECK(near(h[0], glm::vec3(10, 0, 0)));
+	CHECK(near(h[1], glm::vec3(5, 0, 5)));
+	CHECK(near(h[2], glm::vec3(0, 0, 10)));
+	CHECK(cinematic::smoothHandles({ glm::vec3(1) }) == std::vector<glm::vec3>{ glm::vec3(0) });
+}
+
+TEST_CASE("a fixed direction from yaw and pitch looks the way the editor's camera would")
+{
+	for (auto [yaw, pitch] : { std::pair{ 0.0f, 0.0f }, { 90.0f, 30.0f }, { 225.0f, -20.0f }, { 300.0f, 60.0f } })
+	{
+		Tracks t;
+		t.position(0, glm::vec3(100, 20, 100), glm::vec3(0, 0, -1));
+		t.rotations.frames.push_back(new RotationFrame(0, Rsw::CameraTarget(cinematic::angleFromYawPitch(yaw, pitch), 1)));
+		static_cast<RotationFrame*>(t.rotations.frames[0])->data.lookAt = Rsw::CameraTarget::LookAt::FixedDirection;
+		glm::vec3 forward = cinematic::forwardOf(cinematic::Orbit{ glm::vec3(0), 1, pitch, yaw });
+		CHECK(near(cinematic::forwardAt(t.positions, t.rotations, 0), forward));
+		glm::vec2 back = cinematic::yawPitchOfAngle(cinematic::angleFromYawPitch(yaw, pitch));
+		CHECK(back.x == doctest::Approx(yaw).epsilon(0.001));
+		CHECK(back.y == doctest::Approx(pitch).epsilon(0.001));
+	}
+	// Upstream's default angle, (-1, 0, 0, 0), is no turn: yaw 0, pitch 0.
+	glm::vec2 none = cinematic::yawPitchOfAngle(glm::quat(-1, 0, 0, 0));
+	CHECK(none.x == doctest::Approx(0));
+	CHECK(none.y == doctest::Approx(0));
+}
+
+TEST_CASE("copyTracks copies the keyframes, freeTracks deletes them")
+{
+	Tracks t;
+	t.position(1, glm::vec3(1, 2, 3), glm::vec3(4, 5, 6));
+	t.lookAt(2, glm::vec3(7, 8, 9), 0.5f);
+	std::vector<Rsw::Track> tracks = { t.positions, t.rotations };
+	auto copies = cinematic::copyTracks(tracks);
+	REQUIRE(copies.size() == 2);
+	REQUIRE(copies[0].frames.size() == 1);
+	CHECK(copies[0].name == "Camera Position");
+	CHECK(copies[0].frames[0] != t.positions.frames[0]);
+	auto p = dynamic_cast<PositionFrame*>(copies[0].frames[0]);
+	REQUIRE(p);
+	CHECK(p->time == 1);
+	CHECK(near(p->data.second, glm::vec3(4, 5, 6)));
+	auto r = dynamic_cast<RotationFrame*>(copies[1].frames[0]);
+	REQUIRE(r);
+	CHECK(r->data.turnSpeed == 0.5f);
+	cinematic::freeTracks(copies);
+	CHECK(copies.empty());
+}
+
+TEST_CASE("ffmpegCommand: raw frames in, the codec asked for, the file quoted")
+{
+	cinematic::RecordSettings s;
+	s.file = "/tmp/my shot.mp4";
+	s.width = 640;
+	s.height = 360;
+	s.fps = 24;
+	std::string c = cinematic::ffmpegCommand("ffmpeg", s);
+	CHECK(c.find("-f rawvideo -pix_fmt rgb24 -s 640x360 -r 24 -i -") != std::string::npos);
+	CHECK(c.find("libx264") != std::string::npos);
+	CHECK(c.find(cinematic::quoteArgument("/tmp/my shot.mp4")) != std::string::npos);
+	s.codec = "h265";
+	CHECK(cinematic::ffmpegCommand("ffmpeg", s).find("libx265") != std::string::npos);
+}

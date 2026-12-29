@@ -535,6 +535,8 @@ void MapView::render(BrowEdit* browEdit)
 	NodeRenderer::render(map->rootNode, nodeRenderContext);
 
 	// Draw selection outline
+	if (viewSelectionOutline)
+	{
 	outlineShader->use();
 	outlineShader->setUniform(OutlineShader::Uniforms::iResolution, glm::vec2(outlineFbo->getWidth(), outlineFbo->getHeight()));
 	outlineShader->setUniform(OutlineShader::Uniforms::selectionOverlay, glm::vec4(1, 0, 0, 0.15f));
@@ -567,6 +569,7 @@ void MapView::render(BrowEdit* browEdit)
 	glDrawArrays(GL_TRIANGLES, 0, (int)outlineVbo->size());
 	glEnable(GL_DEPTH_TEST);
 	outlineVbo->unBind();
+	}
 
 	// position and draw the new nodes
 	if (browEdit->newNodes.size() > 0 && hovered)

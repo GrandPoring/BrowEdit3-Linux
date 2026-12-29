@@ -6,6 +6,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtx/quaternion.hpp>
 #include <cmath>
+#include <format>
 
 namespace cinematic
 {
@@ -146,6 +147,73 @@ namespace cinematic
 		if (orbit.yaw < 0)
 			orbit.yaw += 360;
 		return orbit;
+	}
+
+	std::vector<glm::vec3> smoothHandles(const std::vector<glm::vec3>& points)
+	{
+		std::vector<glm::vec3> handles(points.size(), glm::vec3(0));
+		if (points.size() < 2)
+			return handles;
+		for (size_t i = 0; i < points.size(); i++)
+		{
+			if (i == 0)
+				handles[i] = points[1] - points[0];
+			else if (i + 1 == points.size())
+				handles[i] = points[i] - points[i - 1];
+			else
+				handles[i] = (points[i + 1] - points[i - 1]) * 0.5f;
+		}
+		return handles;
+	}
+
+	glm::quat angleFromYawPitch(float yaw, float pitch)
+	{
+		return looking(forwardOf(Orbit{ glm::vec3(0), 1, pitch, yaw }));
+	}
+
+	glm::vec2 yawPitchOfAngle(const glm::quat& angle)
+	{
+		Orbit o = orbitFrom(glm::vec3(0), glm::conjugate(angle) * glm::vec3(0, 0, -1), 1);
+		return glm::vec2(o.yaw, o.pitch);
+	}
+
+	std::vector<Rsw::Track> copyTracks(const std::vector<Rsw::Track>& tracks)
+	{
+		std::vector<Rsw::Track> copies;
+		for (const auto& track : tracks)
+		{
+			Rsw::Track copy{ track.name };
+			for (auto f : track.frames)
+			{
+				if (auto p = asPosition(f))
+					copy.frames.push_back(new PositionFrame(p->time, p->data));
+				else if (auto r = asRotation(f))
+					copy.frames.push_back(new RotationFrame(r->time, r->data));
+			}
+			copies.push_back(copy);
+		}
+		return copies;
+	}
+
+	void freeTracks(std::vector<Rsw::Track>& tracks)
+	{
+		for (auto& track : tracks)
+		{
+			for (auto f : track.frames)
+				delete f;
+			track.frames.clear();
+		}
+		tracks.clear();
+	}
+
+	std::string ffmpegCommand(const std::string& ffmpeg, const RecordSettings& s)
+	{
+		std::string c = quoteArgument(ffmpeg) + " -y -f rawvideo -pix_fmt rgb24";
+		c += " -s " + std::to_string(s.width) + "x" + std::to_string(s.height);
+		c += std::format(" -r {} -i -", s.fps);
+		c += std::string(" -c:v ") + (s.codec == "h265" ? "libx265" : "libx264");
+		c += " -crf " + std::to_string(s.quality) + " -pix_fmt yuv420p -nostats ";
+		return c + quoteArgument(s.file);
 	}
 
 	std::string quoteArgument(const std::string& path)

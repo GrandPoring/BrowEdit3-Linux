@@ -1,3 +1,4 @@
+#include "CinematicRecorder.h"
 #include "BrowEdit.h"
 #include <browedit/remote/Server.h>
 #include <browedit/platform/Paths.h>
@@ -163,6 +164,8 @@ void BrowEdit::run()
 			break;
 		if (remoteServer)
 			remoteServer->poll(this); // before the frame, so the GUI shows the result
+		if (recorder && recorder->running())
+			recorder->step(this, 0.1); // a few frames of a video being recorded
 		imguiLoopBegin();
 
 		if (cursor != nullptr)
@@ -414,6 +417,8 @@ void BrowEdit::run()
 		glfwLoopEnd();
 	}
 	
+	delete recorder;     // ends a recording still running
+	recorder = nullptr;
 	delete remoteServer; // stops it: clients still waiting get an error
 	remoteServer = nullptr;
 	NodeRenderer::end();

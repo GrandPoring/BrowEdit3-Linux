@@ -17,7 +17,8 @@ in the toolbar (or F9).
    there, to adjust and **Add at camera** again.
 4. **Record** (the round button): pick the file (next to the map by default), the codec
    (H.264 plays everywhere; H.265 is smaller) and the size. Needs ffmpeg, on the PATH or
-   set in the configuration.
+   set in the configuration. It records in the background: a progress bar with Cancel
+   shows in the window, and the editor keeps working.
 
 ## The two tracks
 

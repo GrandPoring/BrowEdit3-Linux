@@ -13,6 +13,7 @@ prontera and checks reading it. BROWEDIT_E2E_SHOTS=<folder> keeps the screenshot
 import base64
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -415,6 +416,80 @@ def previews(editor, grfs):
     check(odd["ok"] and editor.call("editor.ping")["ok"], "models.preview at an odd size, again and again")
 
 
+def cinematic(editor, work):
+    """A camera shot set and read back, undone, kept through a save; a frame at a time;
+    the path checked against the ground; a short recording (ffmpeg, if there is one)."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_cine", width=20, height=20)
+    empty = editor.call("cinematic.get")
+    check(empty["ok"] and empty["result"]["positions"] == [], "cinematic.get: a new map has no shot")
+    no_path = editor.call("cinematic.frame", time=1)
+    check(not no_path["ok"] and no_path["error"]["layer"] == "editor", "cinematic.frame without a path: an editor error")
+    shot = editor.call("cinematic.set",
+                       positions=[{"time": 0, "x": 5, "y": 5, "height": 40}, {"time": 2, "x": 30, "y": 30, "height": 40},
+                                  {"time": 4, "x": 35, "y": 5, "height": 60}],
+                       rotations=[{"time": 0, "focus": "point", "point": {"x": 20, "y": 20}}])
+    check(shot["ok"], "cinematic.set")
+    got = editor.call("cinematic.get")["result"]
+    p = got["positions"]
+    check(len(p) == 3 and near(p[1]["x"], 30) and near(p[1]["y"], 30) and near(p[1]["height"], 40) and "curve" in p[1],
+          "cinematic.get: the positions in cells, with curve handles")
+    check(near(p[1]["curve"]["x"], 15) and near(p[1]["curve"]["y"], 0), "positions without a curve get a smooth one")
+    check(near(got["length"], 4), "the length grows to the last keyframe")
+    r = got["rotations"]
+    check(len(r) == 1 and r[0]["focus"] == "point" and near(r[0]["point"]["x"], 20) and near(r[0]["point"]["height"], 0),
+          "a look-at point, its height from the ground")
+    editor.call("cinematic.set", rotations=[{"time": 0, "focus": "fixed", "yaw": 90, "pitch": 30, "turn_speed": 2}])
+    r = editor.call("cinematic.get")["result"]["rotations"]
+    check(r[0]["focus"] == "fixed" and near(r[0]["yaw"], 90) and near(r[0]["pitch"], 30) and near(r[0]["turn_speed"], 2),
+          "a fixed direction as yaw and pitch")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0] == "Cinematic shot", "cinematic.set is one undo step")
+    frame = editor.call("cinematic.frame", time=2, width=320, height=200)
+    check(frame["ok"] and image(frame, "cinematic_frame.jpg")[:3] == b"\xff\xd8\xff", "cinematic.frame: a picture at a time")
+    if frame["ok"]:
+        cam = frame["result"]["camera"]
+        check(near(cam["x"], 30) and near(cam["y"], 30) and near(cam["height"], 40) and near(cam["yaw"], 90) and near(cam["pitch"], 30),
+              "cinematic.frame: where the camera is and which way it looks")
+    editor.call("edit.undo")
+    check(editor.call("cinematic.get")["result"]["rotations"][0]["focus"] == "point", "edit.undo puts the shot back")
+
+    check(editor.call("cinematic.check")["result"]["ok"], "cinematic.check: a path in the air is clear")
+    editor.call("ground.heights", operation="set", all=True, height=50)
+    under = editor.call("cinematic.check")["result"]
+    check(not under["ok"] and under["problems"][0]["what"] == "ground" and near(under["problems"][0]["from"], 0),
+          "cinematic.check: the camera under the ground")
+    editor.call("edit.undo")
+
+    editor.call("map.save", **{"as": "e2e_cine"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_cine")
+    check(len(editor.call("cinematic.get")["result"]["positions"]) == 3, "the shot is kept through a save")
+
+    video = os.path.join(work, "my videos", "e2e shot.mp4")
+    os.makedirs(os.path.dirname(video))
+    # Two at once, in one batch so the first can't end before the second asks.
+    twice = editor.call("batch", commands=[{"command": "cinematic.record", "args": {"file": video + ".2.mp4", "fps": 10, "width": 320, "height": 240}},
+                                           {"command": "cinematic.record", "args": {"file": video}}])
+    check(not twice["ok"] and "already" in twice["error"]["message"], "one recording at a time")
+    editor.call("cinematic.cancel")
+    started = editor.call("cinematic.record", file=video, fps=10, width=320, height=240, to=2)
+    check(started["ok"] and started["result"]["frames"] == 20, "cinematic.record starts: 20 frames")
+    status = started.get("result", {})
+    for _ in range(600):
+        status = editor.call("cinematic.status")["result"]
+        if not status["running"]:
+            break
+        time.sleep(0.2)
+    if shutil.which("ffmpeg"):
+        check(not status["running"] and not status["failed"] and status["message"].startswith("Saved"), "the recording ends: saved")
+        with open(video, "rb") if os.path.exists(video) else open(os.devnull, "rb") as f:
+            check(f.read(12)[4:8] == b"ftyp", "an MP4, in a folder with a space in its name")
+    else:
+        check(status["failed"] and "ffmpeg" in status["message"], "without ffmpeg, the recording says so")
+    editor.call("map.close", discard_changes=True)
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -477,6 +552,10 @@ def place_model(editor, ro):
     editor.call("objects.set", id=mid, properties={"gatType": 1})
     editor.call("walk.from_ground")
     check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a model's gatType sets its cells")
+    middle = (box["bottom"] + box["top"]) / 2
+    editor.call("cinematic.set", positions=[{"time": 0, "x": 20, "y": 40, "height": middle}, {"time": 2, "x": 60, "y": 40, "height": middle}])
+    through = editor.call("cinematic.check")["result"]
+    check(any(p["what"] == "model" and p["object"] == mid for p in through["problems"]), "cinematic.check: a path through the fountain")
     shot = editor.call("view.look_at", object=models[0]["id"], distance=200, pitch=40)
     shot = editor.call("view.screenshot", width=640, height=400)
     check(shot["ok"] and len(image(shot, "placed_model.jpg")) > 5000, "a picture of the placed model")
@@ -563,7 +642,8 @@ def main():
                    "map.close", "map.save", "objects.add_model", "objects.add_light", "objects.add_sound",
                    "objects.add_effect", "objects.move", "objects.rotate", "objects.scale", "objects.set",
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
-                   "editor.quit"} <= set(names),
+                   "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
+                   "cinematic.record", "cinematic.status", "cinematic.cancel"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -604,6 +684,7 @@ def main():
             ground_detail(editor, grfs)
             copy_between_maps(editor)
             water_and_fog(editor)
+            cinematic(editor, work)
 
             # Several clients at once, each answered.
             answers = []

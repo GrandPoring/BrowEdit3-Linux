@@ -109,6 +109,7 @@ public:
 	public:
 		float time;
 		KeyFrame(float time) : time(time) {}
+		virtual ~KeyFrame() = default;   // deleted by base pointer (upstream: no virtual destructor)
 		virtual void buildEditor();
 	};
 	template<class T>

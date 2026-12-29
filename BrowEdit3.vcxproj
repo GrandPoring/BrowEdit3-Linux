@@ -77,6 +77,9 @@
     <ClCompile Include="browedit\HotkeyRegistry.cpp" />
     <ClCompile Include="browedit\Image.cpp" />
     <ClCompile Include="browedit\Lightmapper.cpp" />
+    <ClCompile Include="browedit\CinematicRecorder.cpp" />
+    <ClCompile Include="browedit\actions\CinematicChangeAction.cpp" />
+    <ClCompile Include="browedit\remote\CinematicCommands.cpp" />
     <ClCompile Include="browedit\Cinematic.cpp" />
     <ClCompile Include="browedit\LightmapperGpu.cpp" />
     <ClCompile Include="browedit\Map.cpp" />
@@ -281,6 +284,8 @@
     <ClInclude Include="browedit\Lightmapper.h" />
     <ClInclude Include="browedit\LightmapperGpu.h" />
     <ClInclude Include="browedit\Map.h" />
+    <ClInclude Include="browedit\CinematicRecorder.h" />
+    <ClInclude Include="browedit\actions\CinematicChangeAction.h" />
     <ClInclude Include="browedit\Cinematic.h" />
     <ClInclude Include="browedit\MapView.h" />
     <ClInclude Include="browedit\math\AABB.h" />
