@@ -195,9 +195,38 @@ def ground_and_light(editor, ro, grfs):
     check(cell["walk"] == "walkable" and near(cell["walk_height"], 5), "walkability follows the flat ground")
     side = editor.call("ground.at", x=8, y=4)["result"]
     check(near(side["walk_height"], side["ground_height"], 0.5), "walkability heights follow a slope")
+    rows = editor.call("walk.get", area={"x1": 0, "y1": 10, "x2": 5, "y2": 13})["result"]
+    check(len(rows["rows"]) == 4 and all(len(r) == 6 for r in rows["rows"]) and set("".join(rows["rows"])) == {"."},
+          "walk.get: rows of cells, walkable flat ground as dots")
     blocked = editor.call("walk.set", type="blocked", area={"x1": 0, "y1": 0, "x2": 1, "y2": 1})
     check(blocked["ok"] and blocked["result"]["cells"] == 4 and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked",
           "walk.set blocks cells")
+    corner = editor.call("walk.get", area={"x1": 0, "y1": 0, "x2": 2, "y2": 2})["result"]
+    check(corner["rows"] == ["...", "##.", "##."] and corner["types"] == {"blocked": 4, "walkable": 5}, "walk.get: north first, blocked as #")
+    whole = editor.call("walk.get")["result"]
+    check(len(whole["rows"]) == 16 and sum(whole["types"].values()) == 256, "walk.get of the whole map")
+    shot = editor.call("view.screenshot", width=320, height=200, walk=True, models=False)
+    check(shot["ok"], "view.screenshot with walkability drawn")
+
+    before = len(editor.call("edit.history", limit=100)["result"]["undo"])
+    batch = editor.call("batch", label="two lights", commands=[
+        {"command": "objects.add_light", "args": {"x": 3, "y": 3}},
+        {"command": "objects_add_light", "args": {"x": 5, "y": 5, "range": 30}}])
+    check(batch["ok"] and len(batch["result"]["results"]) == 2, "batch runs commands, by command or tool name")
+    history = editor.call("edit.history", limit=100)["result"]["undo"]
+    check(len(history) == before + 1 and history[0] == "remote: two lights", "batch is one undo step")
+    lights = editor.call("objects.list", type="light")["result"]["total"]
+    failed = editor.call("batch", commands=[
+        {"command": "objects.add_light", "args": {"x": 7, "y": 7}},
+        {"command": "objects.move", "args": {"id": 9999, "to": {"x": 1, "y": 1}}}])
+    check(not failed["ok"] and "commands[1]" in failed["error"]["message"] and failed["error"]["layer"] == "editor",
+          "a failing batch says which command failed")
+    check(editor.call("objects.list", type="light")["result"]["total"] == lights, "a failing batch takes back what it did")
+    check(len(editor.call("edit.history", limit=100)["result"]["undo"]) == before + 1, "a failing batch leaves no undo step")
+    refused = editor.call("batch", commands=[{"command": "map.save"}])
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "batch refuses map commands")
+    editor.call("edit.undo")
+    check(editor.call("objects.list", type="light")["result"]["total"] == lights - 2, "undoing a batch takes all of it back")
 
     water = editor.call("water.set", level=2, type=1)
     check(water["ok"] and near(water["result"]["zones"][0]["level"], 2), "water.set: the level")
@@ -268,6 +297,34 @@ def place_model(editor, ro):
     details = editor.call("objects.get", id=models[0]["id"])["result"] if models else {"rotation": {}, "scale": {}}
     check(near(details["rotation"].get("y", 0), 90) and near(details["scale"].get("x", 0), 1.5), "it kept its rotation and scale")
     mid = models[0]["id"] if models else 0
+    info = editor.call("models.info", model=model)["result"]
+    check(info["width"] > 2 and info["depth"] > 2 and info["height"] > 5, "models.info: the fountain's size")
+    box = editor.call("objects.get", id=mid)["result"].get("box", {})
+    check(box and box["x1"] < 40 < box["x2"] and box["y1"] < 40 < box["y2"] and box["bottom"] < box["top"],
+          "objects.get: a model's box around its position")
+    editor.call("objects.move", id=mid, by={"x": 4, "y": 0})
+    moved = editor.call("objects.get", id=mid)["result"]["box"]
+    check(near(moved["x1"], box["x1"] + 4, 0.1) and near(moved["width"], box["width"], 0.1), "the box follows a move at once")
+    editor.call("objects.move", id=mid, by={"x": -4, "y": 0})
+    listed = editor.call("objects.list", type="model", boxes=True)["result"]["objects"]
+    check(listed and "box" in listed[0], "objects.list with boxes")
+    scattered = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3)
+    check(scattered["ok"] and scattered["result"]["placed"] > 20, "objects.scatter fills an area")
+    if scattered["ok"]:
+        placed = [o for o in editor.call("objects.list", type="model", boxes=True, limit=1000)["result"]["objects"] if o["id"] != mid]
+        inside = [o for o in placed if box["x1"] - 0.5 <= o["position"]["x"] <= box["x2"] + 0.5 and box["y1"] - 0.5 <= o["position"]["y"] <= box["y2"] + 0.5]
+        check(not inside, "objects.scatter keeps clear of an existing model's box")
+        check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: scatter"), "objects.scatter is one undo step")
+        taken = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3)
+        check(not taken["ok"] and "no place" in taken["error"]["message"], "the same scatter again finds every place taken")
+        again = editor.call("objects.scatter", models=[model], area={"x1": 0, "y1": 0, "x2": 79, "y2": 79}, spacing=10, seed=3, avoid_models=False)
+        check(again["ok"] and again["result"]["placed"] >= scattered["result"]["placed"], "with avoid_models false it places them anyway")
+        editor.call("edit.undo")
+        editor.call("edit.undo")
+        check(editor.call("objects.list", type="model")["result"]["total"] == 1, "undo takes scattered models back")
+    in_batch = editor.call("batch", commands=[{"command": "objects.add_model", "args": {"model": model, "x": 10, "y": 10}},
+                                               {"command": "walk.from_ground"}])
+    check(not in_batch["ok"] and "drawn" in in_batch["error"]["message"], "walk.from_ground refuses models not drawn yet")
     editor.call("walk.from_ground")
     check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a fountain blocks its cells")
     check(editor.call("ground.at", x=10, y=10)["result"]["walk"] == "walkable", "walk.from_ground: open ground stays walkable")

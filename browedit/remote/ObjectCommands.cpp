@@ -30,10 +30,12 @@ namespace remote
 				{ "name", stringArg("Only objects whose name, group, model or sound contains this (case ignored)") },
 				{ "area", areaArg() },
 				{ "offset", integerArg("Skip this many matches (default 0)", 0, 1000000) },
-				{ "limit", integerArg("At most this many (default 100)", 1, 100000) } } } },
+				{ "limit", integerArg("At most this many (default 100)", 1, 100000) },
+				{ "boxes", booleanArg("Give each model's box too (what it covers in cells, its bottom and top), as objects.get") } } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
+				bool boxes = args.value("boxes", false);
 				std::string type = args.value("type", std::string());
 				std::string name = util::tolower(args.value("name", std::string()));
 				int offset = args.value("offset", 0), limit = args.value("limit", 100);
@@ -61,12 +63,17 @@ namespace remote
 							continue;
 					}
 					if (matches++ >= offset && (int)list.size() < limit)
+					{
+						ModelBox box;
+						if (boxes && modelBox(map, ref.node, box))
+							summary["box"] = boxJson(box);
 						list.push_back(summary);
+					}
 				}
 				return json{ { "objects", list }, { "total", matches } };
 			});
 
-		commands.add("objects.get", "Everything about one or more objects: position (with the ground's height there), rotation in degrees, scale, and the type's properties (a light's colour and range, a model's animation, a sound's volume...).",
+		commands.add("objects.get", "Everything about one or more objects: position (with the ground's height there), rotation in degrees, scale, the type's properties (a light's colour and range, a model's animation, a sound's volume...), and for a model its box: x1, y1 to x2, y2 in the same cell coordinates as positions (a model just covering cells 10 to 12 spans 9.5 to 12.5), width and depth in cells, bottom and top heights.",
 			{ { "type", "object" },
 			  { "properties", {
 				{ "id", integerArg("An object id from objects.list", 0, 10000000) },

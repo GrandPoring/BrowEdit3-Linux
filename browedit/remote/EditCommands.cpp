@@ -24,6 +24,7 @@
 #include <browedit/util/Util.h>
 
 #include <filesystem>
+#include <functional>
 
 using nlohmann::json;
 
@@ -241,6 +242,38 @@ namespace remote
 						" (models: animSpeed, animType, blockType, shadowStrength, gatCollision, gatType, gatStraightType; lights: color, range, intensity, cutOff, enabled, givesShadow, affectLightmap; sounds: fileName, vol, range, cycle; effects: loop, param1-4; all: name)");
 			}
 		}
+	}
+
+	json asOneStep(BrowEdit* browEdit, Map* map, const std::string& label, const std::function<json()>& fn)
+	{
+		size_t before = map->undoStack.size();
+		json result;
+		try { result = fn(); }
+		catch (...)
+		{
+			// All or nothing: take back what was done, and drop it from redo too.
+			size_t undone = 0;
+			while (map->undoStack.size() > before)
+			{
+				map->undo(browEdit);
+				undone++;
+			}
+			for (size_t i = 0; i < undone && !map->redoStack.empty(); i++)
+			{
+				delete map->redoStack.front();
+				map->redoStack.erase(map->redoStack.begin());
+			}
+			throw;
+		}
+		if (map->undoStack.size() > before + 1)
+		{
+			auto group = new GroupAction(label);
+			for (size_t i = before; i < map->undoStack.size(); i++)
+				group->addAction(map->undoStack[i]); // already done: kept, not done again
+			map->undoStack.resize(before);
+			map->undoStack.push_back(group);
+		}
+		return result;
 	}
 
 	void addEditCommands(Commands& commands)

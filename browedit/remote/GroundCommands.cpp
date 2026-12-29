@@ -23,6 +23,7 @@
 #include <browedit/components/Gat.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/Rsw.h>
+#include <browedit/components/RsmRenderer.h>
 #include <browedit/math/Ray.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
@@ -31,6 +32,7 @@
 #include <array>
 #include <cmath>
 #include <mutex>
+#include <random>
 #include <set>
 
 using nlohmann::json;
@@ -200,6 +202,140 @@ namespace remote
 
 	void addGroundCommands(Commands& commands)
 	{
+		Commands* registry = &commands;
+
+		// --- Scattering models ---------------------------------------------------------
+
+		commands.add("objects.scatter", "Places many models over a region (area, circle or all) on a jittered grid: one every spacing cells (default 5), each a random pick from models (repeat a name to make it likelier), turned at random (turn, default true), scaled between scale.min and scale.max. Keeps clear of avoid (a list of {area} or {circle}), of existing models' boxes unless avoid_models is false (except_models: names containing these don't count, e.g. trees), and of water unless on_water. A circle's falloff thins the edge. chance (0 to 1) thins everywhere. The same seed gives the same result. One undo step. Answers how many of each were placed and their group.",
+			{ { "type", "object" },
+			  { "properties", regionProperties({
+				{ "models", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Model names from models_find" } } },
+				{ "spacing", numberArg("Cells between objects (default 5)") },
+				{ "jitter", numberArg("0 (a neat grid) to 0.5 (default 0.35), as a part of spacing") },
+				{ "chance", numberArg("0 to 1: the share of grid points that get a model (default 1)") },
+				{ "turn", booleanArg("Random rotation around y (default true)") },
+				{ "scale", { { "type", "object" }, { "properties", { { "min", numberArg("") }, { "max", numberArg("") } } }, { "description", "Random scale range (default 1 to 1)" } } },
+				{ "avoid", { { "type", "array" }, { "description", "Places to keep clear: each {area: {x1, y1, x2, y2}} or {circle: {x, y, radius}}" },
+					{ "items", { { "type", "object" }, { "properties", regionProperties({}) } } } } },
+				{ "avoid_models", booleanArg("Keep clear of existing models' boxes (default true)") },
+				{ "except_models", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Existing models whose name contains one of these don't count for avoid_models" } } },
+				{ "margin", numberArg("Cells kept clear around avoided models' boxes (default 0.5)") },
+				{ "on_water", booleanArg("Also where the ground is under the water level (default false)") },
+				{ "seed", integerArg("Default 1", 0, 1000000) },
+				{ "max", integerArg("At most this many (default 500)", 1, 5000) },
+				{ "group", stringArg("Group (folder) for them, no backslashes (default from the model)") } }) },
+			  { "required", { "models" } } },
+			[registry](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				json regionArgs = args;
+				if (!args.contains("area") && !args.contains("circle"))
+					regionArgs["all"] = true;
+				Region region = regionFrom(regionArgs);
+				std::vector<std::string> models = args["models"];
+				if (models.empty())
+					throw Error("arguments", "args.models: at least one");
+				float spacing = args.value("spacing", 5.0f);
+				if (spacing < 0.5f)
+					throw Error("arguments", "args.spacing: at least 0.5");
+				float jitter = std::clamp(args.value("jitter", 0.35f), 0.0f, 0.5f) * spacing;
+				float chance = std::clamp(args.value("chance", 1.0f), 0.0f, 1.0f);
+				float scaleMin = 1, scaleMax = 1;
+				if (args.contains("scale"))
+				{
+					scaleMin = args["scale"].value("min", 1.0f);
+					scaleMax = args["scale"].value("max", scaleMin);
+					if (scaleMin <= 0 || scaleMax < scaleMin)
+						throw Error("arguments", "args.scale: 0 < min <= max");
+				}
+				std::vector<Region> avoid;
+				for (const auto& a : args.value("avoid", json::array()))
+					avoid.push_back(regionFrom(a));
+				float margin = args.value("margin", 0.5f);
+				std::vector<ModelBox> boxes;
+				if (args.value("avoid_models", true))
+				{
+					std::vector<std::string> except = args.value("except_models", std::vector<std::string>());
+					for (const auto& ref : listObjects(map))
+					{
+						auto model = ref.node->getComponent<RswModel>();
+						if (!model)
+							continue;
+						bool skip = false;
+						for (const auto& e : except)
+							skip = skip || model->fileName.find(e) != std::string::npos;
+						ModelBox box;
+						if (!skip && modelBox(map, ref.node, box))
+							boxes.push_back(box);
+					}
+				}
+				bool onWater = args.value("on_water", false);
+				int maxCount = args.value("max", 500);
+
+				// The region's bounds, in cells.
+				float bx1 = 0, by1 = 0, bx2 = 2.0f * gnd->width - 1, by2 = 2.0f * gnd->height - 1;
+				if (region.kind == Region::Kind::Rect) { bx1 = region.x1; by1 = region.y1; bx2 = region.x2; by2 = region.y2; }
+				if (region.kind == Region::Kind::Circle)
+				{
+					bx1 = region.cx - region.radius; bx2 = region.cx + region.radius;
+					by1 = region.cy - region.radius; by2 = region.cy + region.radius;
+				}
+				bx1 = std::max(bx1, 0.0f); by1 = std::max(by1, 0.0f);
+				bx2 = std::min(bx2, 2.0f * gnd->width - 1); by2 = std::min(by2, 2.0f * gnd->height - 1);
+
+				std::mt19937 rng(args.value("seed", 1));
+				auto uniform = [&](float a, float b) { return std::uniform_real_distribution<float>(a, b)(rng); };
+				std::vector<json> placements;
+				for (float gy = by1 + spacing / 2; gy <= by2 + 0.01f; gy += spacing)
+					for (float gx = bx1 + spacing / 2; gx <= bx2 + 0.01f; gx += spacing)
+					{
+						// Draw every random number for every point, so changing a filter doesn't move the rest.
+						float x = gx + uniform(-jitter, jitter), y = gy + uniform(-jitter, jitter);
+						float keep = uniform(0, 1), turn = uniform(0, 360), scale = uniform(scaleMin, std::max(scaleMin, scaleMax));
+						size_t pick = (size_t)(uniform(0, 1) * models.size()) % models.size();
+						if (x < 0 || y < 0 || x > 2.0f * gnd->width - 1 || y > 2.0f * gnd->height - 1)
+							continue;
+						if (keep >= region.weight(x, y) * chance)
+							continue;
+						bool clear = true;
+						for (const auto& a : avoid)
+							clear = clear && a.weight(x, y) <= 0;
+						for (const auto& b : boxes)
+							clear = clear && !(x >= b.x1 - margin && x <= b.x2 + margin && y >= b.y1 - margin && y <= b.y2 + margin);
+						if (clear && !onWater && rsw && !rsw->water.zones.empty())
+						{
+							auto w = rsw->water.getFromGat((int)std::round(x), (int)std::round(y), gnd);
+							clear = surfaceAt(gnd, (int)std::round(x), (int)std::round(y)) > -w->height;
+						}
+						if (!clear || (int)placements.size() >= maxCount)
+							continue;
+						json place = { { "model", models[pick] }, { "x", std::round(x * 100) / 100 }, { "y", std::round(y * 100) / 100 },
+							{ "scale", { { "x", scale }, { "y", scale }, { "z", scale } } } };
+						if (args.value("turn", true))
+							place["rotation"] = { { "y", std::round(turn) } };
+						if (args.contains("group"))
+							place["group"] = args["group"];
+						placements.push_back(place);
+					}
+				if (placements.empty())
+					throw Error("editor", "no place in the region is clear: try a smaller spacing, fewer things to avoid, or avoid_models false");
+
+				return asOneStep(browEdit, map, "remote: scatter " + std::to_string(placements.size()) + " models", [&]()
+				{
+					std::map<std::string, int> placed;
+					std::set<std::string> groups;
+					for (const auto& place : placements)
+					{
+						json added = registry->run(browEdit, "objects.add_model", place);
+						placed[place["model"]]++;
+						groups.insert(added.value("group", std::string()));
+					}
+					return json{ { "placed", placements.size() }, { "models", placed }, { "groups", groups } };
+				});
+			});
+
 		// --- Heights -------------------------------------------------------------------
 
 		commands.add("ground.heights", "Shapes the ground over a region (area, circle with falloff, or all): raise (by amount, negative lowers), set (to height), flatten (to height, or the region's average), smooth (iterations), noise (hills: amplitude, scale in cells, seed). Heights are world units, up positive; a cell is 5 wide. Walkability doesn't follow by itself: run walk_from_ground after shaping. One undo step.",
@@ -502,6 +638,44 @@ namespace remote
 				return json{ { "cells", count } };
 			});
 
+		commands.add("walk.get", "Walkability as text: one row a cell row, north (higher y) first, one character a cell: . walkable, # blocked, ~ water, ^ cliff (blocked, can be shot over), digits for other types. Over an area (default the whole map); at most 40000 cells a call. With the type counts.",
+			{ { "type", "object" },
+			  { "properties", { { "area", { { "type", "object" }, { "description", "A rectangle of cells, inclusive" },
+				{ "properties", { { "x1", integerArg("", 0, 100000) }, { "y1", integerArg("", 0, 100000) }, { "x2", integerArg("", 0, 100000) }, { "y2", integerArg("", 0, 100000) } } },
+				{ "required", { "x1", "y1", "x2", "y2" } } } } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Gat* gat = walkOf(activeMap(browEdit));
+				int x1 = 0, y1 = 0, x2 = gat->width - 1, y2 = gat->height - 1;
+				if (args.contains("area"))
+				{
+					const json& a = args["area"];
+					x1 = std::max(0, std::min(a["x1"].get<int>(), a["x2"].get<int>()));
+					x2 = std::min(gat->width - 1, std::max(a["x1"].get<int>(), a["x2"].get<int>()));
+					y1 = std::max(0, std::min(a["y1"].get<int>(), a["y2"].get<int>()));
+					y2 = std::min(gat->height - 1, std::max(a["y1"].get<int>(), a["y2"].get<int>()));
+				}
+				if (x1 > x2 || y1 > y2)
+					throw Error("editor", "the area is off the map");
+				if ((x2 - x1 + 1) * (y2 - y1 + 1) > 40000)
+					throw Error("arguments", "args.area: at most 40000 cells a call (this is " + std::to_string((x2 - x1 + 1) * (y2 - y1 + 1)) + ")");
+				json rows = json::array();
+				std::map<std::string, int> counts;
+				for (int y = y2; y >= y1; y--)
+				{
+					std::string row;
+					for (int x = x1; x <= x2; x++)
+					{
+						int type = gat->cubes[x][y]->gatType;
+						counts[walkName(type)]++;
+						row += type == 0 ? '.' : type == 1 ? '#' : type == 3 ? '~' : type == 5 ? '^' : (char)('0' + std::clamp(type, 0, 9));
+					}
+					rows.push_back(row);
+				}
+				return json{ { "area", { { "x1", x1 }, { "y1", y1 }, { "x2", x2 }, { "y2", y2 } } }, { "rows", rows }, { "types", counts },
+					{ "legend", ". walkable  # blocked  ~ water  ^ cliff; first row is y2 (north), first column x1" } };
+			});
+
 		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; a model with gatCollision blocks the cells where it comes lower than clearance above the ground, so trunks and walls block and canopies, roofs and arches don't), raise (AutoGat's way: heights follow the model's top), ignore. A model's gatType (0 or more; objects_set) sets the type of every cell it covers, at any height: gatType 1 on a building keeps its inside blocked. Set gatCollision false on models that shouldn't count at all. Over the whole map unless a region is given. One undo step.",
 			{ { "type", "object" },
 			  { "properties", regionProperties({
@@ -542,6 +716,21 @@ namespace remote
 						if (model && collider && (model->gatCollision || model->gatType > -1))
 							colliders.push_back({ model, collider });
 					});
+				// The rays need each model's place (worked out here if it moved) and its meshes,
+				// which come from its first drawing: a model added in this frame (earlier in a
+				// batch) has none yet.
+				int undrawn = 0;
+				for (const auto& m : colliders)
+				{
+					auto renderer = m.model->node->getComponent<RsmRenderer>();
+					if (!renderer)
+						continue;
+					renderer->calculateMatrix();
+					if (!renderer->hasMeshInfo())
+						undrawn++;
+				}
+				if (undrawn > 0)
+					throw Error("editor", std::to_string(undrawn) + " models haven't been drawn yet (added or moved in this batch?): run walk_from_ground on its own, after it");
 				std::map<std::pair<int, int>, int> modelType; // cells a model with a gatType covers
 
 				auto heights = new CubeHeightChangeAction<Gat, Gat::Cube>(gat, cells);

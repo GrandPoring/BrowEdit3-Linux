@@ -3,9 +3,13 @@
 #include "EditorAccess.h"
 
 #include <browedit/BrowEdit.h>
+#include <browedit/components/Rsm.h>
+#include <browedit/util/ResourceManager.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
 
+#include <algorithm>
+#include <cmath>
 #include <map>
 
 using nlohmann::json;
@@ -80,6 +84,23 @@ namespace remote
 		commands.add("models.find", "Finds models (.rsm, .rsm2) to place. Names are relative to data\\model\\, as objects.add_model takes them; many are Korean. Filter by part of the name, by folder, or by a game map that uses them.",
 			findArgs("tree", "prontera"),
 			[](BrowEdit* browEdit, const json& args) { return find(browEdit, args, "model", { ".rsm", ".rsm2" }); });
+
+		commands.add("models.info", "A model's own size before placing it: width and depth in cells, height in world units, at rotation 0 and scale 1; and its version. Turned 90 degrees, width and depth swap.",
+			{ { "type", "object" }, { "properties", { { "model", stringArg("A name from models_find") } } }, { "required", { "model" } } },
+			[](BrowEdit*, const json& args)
+			{
+				std::string model = util::utf8ToGame(args["model"].get<std::string>());
+				std::replace(model.begin(), model.end(), '/', '\\');
+				if (!util::FileIO::exists("data\\model\\" + model))
+					throw Error("editor", "no model " + args["model"].get<std::string>() + " under data\\model\\ (models_find finds them)");
+				Rsm* rsm = util::ResourceManager<Rsm>::load("data\\model\\" + model);
+				if (!rsm || !rsm->loaded)
+					throw Error("editor", "the editor couldn't read " + args["model"].get<std::string>());
+				glm::vec3 size = rsm->realbbmax - rsm->realbbmin;
+				auto r = [](float v) { return std::round(v * 10) / 10; };
+				return json{ { "model", args["model"] }, { "width", r(std::abs(size.x) / 5) }, { "depth", r(std::abs(size.z) / 5) },
+					{ "height", r(std::abs(size.y)) }, { "version", rsm->version } };
+			});
 
 		commands.add("textures.find", "Finds ground textures (.bmp, .tga, .jpg, .png). Names are relative to data\\texture\\, as the ground refers to them. Filter by part of the name, by folder, or by a game map that uses them.",
 			findArgs("grass", "prontera"),

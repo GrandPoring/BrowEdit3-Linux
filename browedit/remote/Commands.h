@@ -48,6 +48,9 @@ namespace remote
 		// Runs one request line, returns one answer line (without the newline). Call on the
 		// main thread: handlers change the editor.
 		std::string handle(BrowEdit* browEdit, const std::string& line) const;
+		// Runs one command by name, as handle does for a request: checks the arguments,
+		// calls it, throws Error (with its layer) if it fails.
+		nlohmann::json run(BrowEdit* browEdit, const std::string& name, const nlohmann::json& args) const;
 	};
 
 	// Checks a value against the subset of JSON Schema commands use: type (object, string,
