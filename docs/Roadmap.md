@@ -18,27 +18,27 @@ The pictures a script takes to check a map show the editor's selection outline a
 fog, so they aren't what a player sees. And resizing a map still means building a new one
 and copying.
 
-### M11: cinematic mode in the GUI
+### M11: cinematic mode in the GUI (done)
 Found making a 55-second shot of a test map (the first real recording on Linux).
-- [ ] Keyframes that can be found: a new map's first keyframe is put at (50, 50, 50) in
-      world units, a corner of the map, and with one keyframe there's no path to see.
-      Put it at the current camera; add **Add keyframe at the camera** and **Go to
-      keyframe** buttons. Check the report that keyframes and the camera didn't show at all
-      (the path isn't drawn while the preview box is ticked).
-- [ ] Positions in cells and height, as the rest of the editor and the remote commands
-      use, instead of world units with Z running north to south (world units in a tooltip).
-- [ ] "Look in movement direction" as the keyframe *before* a stretch is unfinished
-      (a TODO upstream: the camera keeps its last direction).
-- [ ] Turning: the turn rate grows with the time since the last rotation keyframe, so a
-      long stretch whips round at its end. A rate that doesn't depend on how long the
-      stretch is.
-- [ ] Past the last keyframe the camera jumps back to the first (the tracks wrap). Stop at
-      the last keyframe, or make the length follow it.
-- [ ] Video export: the file name is relative to the folder BrowEdit was started from
-      (a recording landed in the source checkout). Default next to the map, with a save
-      dialog. A codec choice: H.264 (plays everywhere) besides H.265; ffmpeg's errors shown
-      in the editor, not only on the console.
-- Upstream bugs among these are noted as upstream bugs in the release notes.
+- [x] Keyframes that can be found. The reported "nothing shows" was upstream's time
+      becoming NaN on a map with no length (`fmod` by 0), for good: no camera, no path,
+      even after a length was set. Fixed; a new shot starts with a keyframe where the
+      camera is (upstream: world 50, 50, 50, a corner of the map); **Add at camera** and
+      **Go to camera** buttons; the path over the shot's real length (upstream: 0 to 20 s)
+      and a camera marker that stays visible at any distance, with a line the way it looks.
+- [x] Positions in cells and height, world units in a tooltip.
+- [x] The camera as a function of time (`browedit/Cinematic.h`), the same for preview,
+      playback and recording: "look in movement direction" as the keyframe before works
+      (upstream: a TODO, the camera kept its last direction), the turn no longer depends
+      on the frame rate or what was played before, and turn speed is in radians a second
+      (upstream turned twice as fast as its number).
+- [x] Past the last keyframe the camera stays there (upstream went round to the first).
+- [x] Video export: next to the map by default with a file dialog; H.264 or H.265; the file
+      name quoted (upstream: a space split it); ffmpeg's errors shown in the window.
+- Also: new keyframes from a double-click start where the path is (upstream: world 0, 0, 0);
+  the properties window has a first-use size (with nothing selected it came up 32 pixels
+  wide, under the main one) and always ends its ImGui window.
+- Manual page: [CinematicMode.md](CinematicMode.md).
 
 ### M12: cinematic remote commands
 - [ ] `cinematic.get`, `cinematic.set`: the length and both tracks, keyframes in cells and

@@ -34,6 +34,7 @@ Browedit uses a simple camera system that rotates around a point that can be mov
 * [Height Edit (todo)]()
 * [Wall Edit (todo)]()
 * [Gat Edit (todo)]()
+* [Cinematic Mode](CinematicMode.md)
 
 ## Lightmapping
 see [Lightmapping](Lightmapping.md)

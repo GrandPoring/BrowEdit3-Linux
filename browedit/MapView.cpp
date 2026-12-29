@@ -1,5 +1,6 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "MapView.h"
+#include "Cinematic.h"
 #include <browedit/util/Util.h>
 #include "Map.h"
 #include "BrowEdit.h"
@@ -403,60 +404,8 @@ void MapView::render(BrowEdit* browEdit)
 			nearPlane = 1.0f;
 		nodeRenderContext.projectionMatrix = glm::perspective(glm::radians(browEdit->config.fov), ratio, nearPlane, farPlane);
 	}
-	if (cinematicPlay && rsw->cinematicTracks.size() > 0)
-	{
-		auto beforePos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getBeforeFrame(timeSelected);
-		auto afterPos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getAfterFrame(timeSelected);
-		float frameTime = afterPos->time - beforePos->time;
-		float mixFactor = (timeSelected - beforePos->time) / frameTime;
-		float segmentLength = math::HermiteCurve::getLength(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second);
-		glm::vec3 pos = math::HermiteCurve::getPointAtDistance(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second, mixFactor * segmentLength);
-		auto afterRot = (Rsw::KeyFrameData<Rsw::CameraTarget>*)rsw->cinematicTracks[1].getAfterFrame(timeSelected);
-		auto beforeRot = (Rsw::KeyFrameData<Rsw::CameraTarget>*)rsw->cinematicTracks[1].getBeforeFrame(timeSelected);
-
-		nodeRenderContext.viewMatrix = glm::mat4(1.0f);
-		glm::quat targetRot = cinematicCameraDirection;
-		glm::quat lastRot = cinematicCameraDirection;
-		if (afterRot->data.lookAt == Rsw::CameraTarget::LookAt::Point)
-		{
-			glm::vec3 direction(afterRot->data.point - pos);
-			targetRot = glm::conjugate(glm::quatLookAt(glm::normalize(direction), glm::vec3(0, 1, 0)));
-		}
-		else if (afterRot->data.lookAt == Rsw::CameraTarget::LookAt::Direction)
-		{
-			glm::vec3 forward = math::HermiteCurve::getPointAtDistance(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second, (mixFactor+0.01f) * segmentLength);
-			if (glm::distance(forward, pos) > 0)
-			{
-				forward = glm::normalize(forward - pos);
-				targetRot = afterRot->data.angle * glm::conjugate(glm::quatLookAt(glm::normalize(forward), glm::vec3(0, 1, 0)));
-			}
-		}
-		else if (afterRot->data.lookAt == Rsw::CameraTarget::LookAt::FixedDirection)
-		{
-			targetRot = afterRot->data.angle;
-		}
-
-		if (beforeRot->data.lookAt == Rsw::CameraTarget::LookAt::Point)
-		{
-			glm::vec3 direction(beforeRot->data.point - pos);
-			lastRot = glm::conjugate(glm::quatLookAt(glm::normalize(direction), glm::vec3(0, 1, 0)));
-		}
-		else if (beforeRot->data.lookAt == Rsw::CameraTarget::LookAt::Direction)
-		{
-			//TODO
-		}
-		else if (beforeRot->data.lookAt == Rsw::CameraTarget::LookAt::FixedDirection)
-		{
-			lastRot = beforeRot->data.angle;
-		}
-		if (glm::distance(cinematicLastCameraPosition, pos) > 5)
-			cinematicCameraDirection = targetRot;
-		else
-			cinematicCameraDirection = util::RotateTowards(lastRot, targetRot, afterRot->data.turnSpeed * (timeSelected - beforeRot->time));
-		nodeRenderContext.viewMatrix = nodeRenderContext.viewMatrix * glm::toMat4(cinematicCameraDirection);
-		nodeRenderContext.viewMatrix = glm::translate(nodeRenderContext.viewMatrix, -pos);
-		cinematicLastCameraPosition = pos;
-	}
+	if (cinematicPlay && rsw->cinematicTracks.size() > 1)
+		nodeRenderContext.viewMatrix = cinematic::viewAt(rsw->cinematicTracks[0], rsw->cinematicTracks[1], timeSelected);
 	else
 	{
 		if (browEdit->config.cameraSmoothing) {

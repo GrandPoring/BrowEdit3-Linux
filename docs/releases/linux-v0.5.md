@@ -1,0 +1,22 @@
+(Draft, filled in milestone by milestone.)
+
+## New
+
+- **Cinematic mode you can work with:** a new shot starts where the editor's camera is;
+  **Add at camera** and **Go to camera**; keyframes in cells and height; the camera's
+  path and position always shown; videos saved next to the map, in H.264 (plays
+  everywhere) or H.265. Manual page: docs/CinematicMode.md.
+
+## Fixed
+
+- Cinematic mode showed no camera and no path on a map without a length, even after one
+  was set: the time became NaN (upstream bug).
+- The camera turned by how the previous frame looked, so turns depended on the frame
+  rate, and "look in movement direction" didn't work as the keyframe before (upstream
+  TODO). The camera is now a function of time. Turn speed is now radians a second:
+  upstream turned twice as fast as the number said, so saved shots turn half as fast.
+- After the last keyframe the camera went back toward the first (upstream bug).
+- A video file name with a space broke the recording (upstream bug); ffmpeg's errors now
+  show in the window.
+- New keyframes from a double-click started at the map's corner; the first keyframe of a
+  new shot too (upstream bugs).

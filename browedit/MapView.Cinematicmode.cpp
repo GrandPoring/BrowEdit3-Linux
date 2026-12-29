@@ -1,4 +1,5 @@
 #include "MapView.h"
+#include "Cinematic.h"
 #include <browedit/BrowEdit.h>
 #include <browedit/shaders/SimpleShader.h>
 #include <browedit/gl/FBO.h>
@@ -11,6 +12,7 @@
 #include <browedit/math/HermiteCurve.h>
 #include <glm/gtc/type_ptr.hpp>
 #include <GLFW/glfw3.h>
+#include <cmath>
 
 extern float timeSelected;
 extern int selectedKeyFrame;
@@ -54,35 +56,31 @@ void MapView::postRenderCinematicMode(BrowEdit* browEdit)
 	ImGui::SameLine();
 	ImGui::End();
 
+	// The path over the whole shot, and the camera at the current time: a block that stays a
+	// few pixels big at any distance, and a line the way it looks (upstream drew the path from
+	// 0 to 20 s whatever the length, and a 2-unit block, lost at a normal viewing distance).
 	std::vector<VertexP3T2N3> verts;
-	for (float t = 0; t < 20; t += 0.05f)
+	const auto& positions = rsw->cinematicTracks[0];
+	const auto& rotations = rsw->cinematicTracks.size() > 1 ? rsw->cinematicTracks[1] : rsw->cinematicTracks[0];
+	float length = rsw->cinematicLength;
+	if (!positions.frames.empty())
+		length = glm::max(length, positions.frames.back()->time);
+	for (float t = 0; t <= length; t += 0.05f)
+		verts.push_back(VertexP3T2N3(cinematic::positionAt(positions, t), glm::vec2(0), glm::vec3(1, 1, 1)));
+	if (!positions.frames.empty() && std::isfinite(timeSelected))
 	{
-		auto beforePos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getBeforeFrame(t);
-		auto afterPos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getAfterFrame(t);
-		//assert(beforePos->time <= time);
-
-		float frameTime = afterPos->time - beforePos->time;
-		float mixFactor = (t - beforePos->time) / frameTime;
-
-		//TODO: cache this!!!
-		float segmentLength = math::HermiteCurve::getLength(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second);
-		glm::vec3 pos = math::HermiteCurve::getPointAtDistance(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second, mixFactor * segmentLength);
-		verts.push_back(VertexP3T2N3(pos, glm::vec2(0), glm::vec3(1,1,1)));
-	}
-
-	{
-		auto beforePos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getBeforeFrame(timeSelected);
-		auto afterPos = (Rsw::KeyFrameData<std::pair<glm::vec3, glm::vec3>>*)rsw->cinematicTracks[0].getAfterFrame(timeSelected);
-		float frameTime = afterPos->time - beforePos->time;
-		float mixFactor = (timeSelected - beforePos->time) / frameTime;
-		float segmentLength = math::HermiteCurve::getLength(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second);
-		glm::vec3 pos = math::HermiteCurve::getPointAtDistance(beforePos->data.first, beforePos->data.second, afterPos->data.first, afterPos->data.second, mixFactor * segmentLength);
-
-		for (float x = -1; x <= 1; x += 0.1f)
-			for (float y = -1; y <= 1; y += 0.1f)
-				for (float z = -1; z <= 1; z += 0.1f)
-					verts.push_back(VertexP3T2N3(pos+glm::vec3(x,y,z), glm::vec2(0), glm::vec3(1, 1, 1)));
-
+		glm::vec3 pos = cinematic::positionAt(positions, timeSelected);
+		float size = glm::max(2.0f, cameraDistance * 0.01f);
+		for (float x = -1; x <= 1; x += 0.2f)
+			for (float y = -1; y <= 1; y += 0.2f)
+				for (float z = -1; z <= 1; z += 0.2f)
+					verts.push_back(VertexP3T2N3(pos + glm::vec3(x, y, z) * size, glm::vec2(0), glm::vec3(1, 1, 1)));
+		if (rsw->cinematicTracks.size() > 1)
+		{
+			glm::vec3 forward = cinematic::forwardAt(positions, rotations, timeSelected);
+			for (float d = 0; d < size * 12; d += size * 0.25f)
+				verts.push_back(VertexP3T2N3(pos + forward * d, glm::vec2(0), glm::vec3(1, 1, 1)));
+		}
 	}
 
 	if (verts.size() > 0)
