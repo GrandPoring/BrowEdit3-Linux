@@ -188,3 +188,11 @@ TEST_CASE("real maps load and save unchanged (with BROWEDIT_TEST_GRF)")
 		}
 	}
 }
+
+TEST_CASE("a new map has no cinematic, so saving it writes a number")
+{
+	// cinematicLength started unset: a new map saved NaN into .extra.json, as null, and the
+	// map then failed to load ("type must be number, but is null").
+	Rsw rsw;
+	CHECK(rsw.cinematicLength == 0.0f);
+}
