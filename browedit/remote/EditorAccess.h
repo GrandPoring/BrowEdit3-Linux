@@ -21,6 +21,7 @@ namespace remote
 	void addEditCommands(Commands& commands);
 	void addGroundCommands(Commands& commands);
 	void addPreviewCommands(Commands& commands);
+	void addCopyCommands(Commands& commands);
 
 	Map* activeMap(BrowEdit* browEdit);
 	MapView* activeView(BrowEdit* browEdit);
@@ -39,6 +40,8 @@ namespace remote
 	std::string objectType(Node* node);      // model, light, sound, effect
 	nlohmann::json objectSummary(Map* map, const ObjectRef& ref);
 	nlohmann::json objectDetails(Map* map, const ObjectRef& ref);
+	std::string groupOf(Node* node); // the object's group (folder) in the tree, "" at the top
+	Map* openMap(BrowEdit* browEdit, const std::string& name); // an open map by name; throws Error("editor") if it isn't
 
 	// A placed model's box, in the same cell coordinates as positions (a cell's centre is
 	// a whole number, so a model just covering cells 10 to 12 spans 9.5 to 12.5) and
