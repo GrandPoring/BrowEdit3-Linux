@@ -2,7 +2,7 @@
 
 #include <cctype>
 #include <cmath>
-#include <cstdio>
+#include <format>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -138,9 +138,7 @@ namespace util
 				}
 				else if (c < 32 || c == 127)
 				{
-					char b[8];
-					std::snprintf(b, sizeof(b), "\\%03d", c);
-					out += b;
+					out += std::format("\\{:03d}", int(c));
 				}
 				else
 					out += char(c);   // Korean (CP949) bytes pass through as they are
@@ -158,16 +156,14 @@ namespace util
 				out += *b ? "true" : "false";
 			else if (auto d = std::get_if<double>(&v))
 			{
-				char b[40];
 				if (std::isfinite(*d) && *d == std::floor(*d) && std::abs(*d) < 1e15)
-					std::snprintf(b, sizeof(b), "%.0f", *d);
+					out += std::format("{:.0f}", *d);
 				else if (std::isnan(*d))
-					std::snprintf(b, sizeof(b), "(0/0)");
+					out += "(0/0)";
 				else if (std::isinf(*d))
-					std::snprintf(b, sizeof(b), *d > 0 ? "math.huge" : "-math.huge");
+					out += *d > 0 ? "math.huge" : "-math.huge";
 				else
-					std::snprintf(b, sizeof(b), "%.17g", *d);
-				out += b;
+					out += std::format("{:.17g}", *d);
 			}
 			else if (auto s = std::get_if<std::string>(&v))
 				writeString(out, *s);

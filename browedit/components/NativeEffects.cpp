@@ -1046,6 +1046,7 @@ namespace native_effects
 				return false;
 			}
 			for (auto& [key, value] : j["effects"].items())
+			try
 			{
 				Definition d;
 				d.lifetime = value.value("lifetime", 100);
@@ -1217,6 +1218,11 @@ namespace native_effects
 					d.parts.push_back(part);
 				}
 				engine->definitions[std::stoi(key)] = d;
+			}
+			catch (const std::exception& e)
+			{
+				// One bad definition (a wrong type, a bad colour) leaves that effect a marker.
+				std::cerr << "Native effects: effect " << key << " in " << file << " not read: " << e.what() << std::endl;
 			}
 			return true;
 		}

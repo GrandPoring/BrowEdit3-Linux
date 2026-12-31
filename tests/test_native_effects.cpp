@@ -435,3 +435,18 @@ TEST_CASE("native procedural effects: waterfall curtain, light beam, rising ring
 	}
 	native_effects::reset();
 }
+
+TEST_CASE("a bad native effect definition is skipped, the others load")
+{
+	files.clear();
+	auto fx = start(R"({"effects": {
+		"920": {"parts": [{"type": "billboards", "textures": ["effect\\a.tga"], "color": "not a colour"}]},
+		"921": {"parts": [{"type": "beam", "textures": ["effect\\a.tga"], "radius": "four"}]},
+		"922": {"lifetime": 77, "parts": [{"type": "beam", "textures": ["effect\\a.tga"]}]}
+	}})", 1);
+	auto ids = native_effects::definedIds();
+	CHECK(std::find(ids.begin(), ids.end(), 920) == ids.end());
+	CHECK(std::find(ids.begin(), ids.end(), 921) == ids.end());
+	CHECK(fx.GetDefaultLifetime(922) == 77);
+	native_effects::reset();
+}
