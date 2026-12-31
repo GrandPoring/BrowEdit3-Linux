@@ -66,7 +66,11 @@ namespace native_effects
 
 		struct Part
 		{
-			enum class Type { Sprite, Str, Curtain, Billboards } type = Type::Sprite;
+			enum class Type { Sprite, Str, Curtain, Billboards, Beam } type = Type::Sprite;
+			glm::vec3 beamTop{ 0, 100, 0 };   // beam: where it ends, from the effect (x, up, z)
+			float beamRadius = 4;
+			int beamSides = 5;
+			std::vector<glm::vec2> beamTubes{ { 1, 0 } };   // nested tubes: [part of the radius, turn in degrees]
 			// Curtain and billboards: textures under data\texture\ (game encoding), colour, blend.
 			std::vector<std::string> textures;
 			uint32_t color = 0xffffffff;   // ARGB
@@ -621,6 +625,38 @@ namespace native_effects
 			}
 		}
 
+		// A beam of light: a tube of quads from the effect to a point, as the forest lights.
+		void drawBeam(GameMode& mode, const Instance& instance, const Part& part, Queue& queue)
+		{
+			if (part.textures.empty())
+				return;
+			int tex = fileTexture(mode, part.textures[0]);
+			if (tex < 0)
+				return;
+			glm::vec3 base(instance.position.x, -instance.position.y + part.lift, instance.position.z);
+			for (const auto& tube : part.beamTubes)
+			for (int k = 0; k < part.beamSides; k++)
+			{
+				float turn = glm::radians(tube.y), radius = part.beamRadius * tube.x;
+				float a0 = turn + 6.2832f * k / part.beamSides, a1 = turn + 6.2832f * (k + 1) / part.beamSides;
+				glm::vec3 r0(std::cos(a0) * radius, 0, std::sin(a0) * radius);
+				glm::vec3 r1(std::cos(a1) * radius, 0, std::sin(a1) * radius);
+				glm::vec3 corners[4] = { base + r0, base + r1, base + part.beamTop + r1, base + part.beamTop + r0 };
+				const float uvs[4][2] = { { 0, 1 }, { 1, 1 }, { 1, 0 }, { 0, 0 } };
+				RagEffects::RenderVertex q[4]{};
+				bool visible = true;
+				for (int n = 0; n < 4; n++)
+				{
+					visible = visible && project(mode, corners[n], q[n]);
+					q[n].diffuse = part.color;
+					q[n].u = uvs[n][0];
+					q[n].v = uvs[n][1];
+				}
+				if (visible)
+					addTriangles(queue, q, tex, part.blendSrc, part.blendDst);
+			}
+		}
+
 		float particleAlpha(const Motion& m, uint32_t seed, int i, float t, float life)
 		{
 			float f = t / life, alpha = m.alpha;
@@ -744,6 +780,8 @@ namespace native_effects
 						drawCurtain(*mode, *it, part, age, strs);
 					else if (part.type == Part::Type::Billboards)
 						drawBillboards(*mode, *it, part, age, strs);
+					else if (part.type == Part::Type::Beam)
+						drawBeam(*mode, *it, part, strs);
 				++it;
 			}
 			using R = RagEffects::GL_RenderFlags;
@@ -952,6 +990,24 @@ namespace native_effects
 						for (auto& l : p.value("layers", json::array()))
 							if (l.is_array() && l.size() == 3)
 								part.layers.push_back({ l[0].get<float>(), l[1].get<float>(), l[2].get<float>() });
+						d.parts.push_back(part);
+						continue;
+					}
+					if (type == "beam")
+					{
+						part.type = Part::Type::Beam;
+						readCommon();
+						if (p.contains("top") && p["top"].is_array() && p["top"].size() == 3)
+							part.beamTop = { p["top"][0].get<float>(), p["top"][1].get<float>(), p["top"][2].get<float>() };
+						part.beamRadius = p.value("radius", 4.0f);
+						part.beamSides = std::clamp(p.value("sides", 5), 3, 64);
+						if (p.contains("tubes") && p["tubes"].is_array())
+						{
+							part.beamTubes.clear();
+							for (auto& t : p["tubes"])
+								if (t.is_array() && t.size() == 2)
+									part.beamTubes.push_back({ t[0].get<float>(), t[1].get<float>() });
+						}
 						d.parts.push_back(part);
 						continue;
 					}
