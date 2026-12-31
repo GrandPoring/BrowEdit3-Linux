@@ -277,6 +277,9 @@
     <ClCompile Include="browedit\util\Util.cpp">
       <Filter>browedit\util</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\util\LuaBytecode.cpp">
+      <Filter>browedit\util</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\util\Sprite.cpp">
       <Filter>browedit\util</Filter>
     </ClCompile>
@@ -874,6 +877,9 @@
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\util\Util.h">
+      <Filter>browedit\util</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\util\LuaBytecode.h">
       <Filter>browedit\util</Filter>
     </ClInclude>
     <ClInclude Include="browedit\util\Sprite.h">

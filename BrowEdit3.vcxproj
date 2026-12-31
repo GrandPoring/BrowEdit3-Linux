@@ -126,6 +126,7 @@
     <ClCompile Include="browedit\util\Console.cpp" />
     <ClCompile Include="browedit\util\FileIO.cpp" />
     <ClCompile Include="browedit\util\Util.cpp" />
+    <ClCompile Include="browedit\util\LuaBytecode.cpp" />
     <ClCompile Include="browedit\util\Sprite.cpp" />
     <ClCompile Include="browedit\windows\CinematicModeWindow.cpp" />
     <ClCompile Include="browedit\windows\ColorEditWindow.cpp" />
@@ -332,6 +333,7 @@
     <ClInclude Include="browedit\platform\Sound.h" />
     <ClInclude Include="browedit\util\Tree.h" />
     <ClInclude Include="browedit\util\Util.h" />
+    <ClInclude Include="browedit\util\LuaBytecode.h" />
     <ClInclude Include="browedit\util\Sprite.h" />
     <ClInclude Include="browedit\windows\ObjectPicker.h" />
     <ClInclude Include="browedit\windows\ObjectPickerAll.h" />
