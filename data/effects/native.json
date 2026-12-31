@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture, emitted at a rate. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture, emitted at a rate. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -874,6 +874,68 @@
 							0.5,
 							0
 						]
+					]
+				}
+			]
+		},
+		"231": {
+			"name": "EF_MAPPILLAR",
+			"lifetime": 999,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\ring_blue.tga"
+					],
+					"radii": [
+						3.5,
+						3,
+						2.5,
+						2
+					],
+					"height": 120,
+					"flare": 2.1,
+					"sides": 20,
+					"riseStart": 110,
+					"riseFrames": 90,
+					"stagger": 30,
+					"fallStart": 709,
+					"fallSpeed": 1,
+					"color": "326464ff",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"247": {
+			"name": "EF_MAPPILLAR2",
+			"lifetime": 999,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\ring_blue.tga"
+					],
+					"radii": [
+						12.5,
+						12,
+						11.5,
+						11
+					],
+					"height": 120,
+					"flare": 2.1,
+					"sides": 20,
+					"riseStart": 110,
+					"riseFrames": 90,
+					"stagger": 30,
+					"fallStart": 709,
+					"fallSpeed": 1,
+					"color": "466464ff",
+					"blend": [
+						5,
+						2
 					]
 				}
 			]

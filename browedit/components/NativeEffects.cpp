@@ -66,7 +66,12 @@ namespace native_effects
 
 		struct Part
 		{
-			enum class Type { Sprite, Str, Curtain, Billboards, Beam } type = Type::Sprite;
+			enum class Type { Sprite, Str, Curtain, Billboards, Beam, Rings } type = Type::Sprite;
+			// Rings: cones of light rising from the ground one after another, then sinking.
+			std::vector<float> ringRadii;
+			float ringFlare = 2.1f;        // the top's radius grows this much at full height
+			int riseStart = 110, riseFrames = 90, stagger = 30, fallStart = 709;
+			float fallSpeed = 1;
 			glm::vec3 beamTop{ 0, 100, 0 };   // beam: where it ends, from the effect (x, up, z)
 			float beamRadius = 4;
 			int beamSides = 5;
@@ -657,6 +662,44 @@ namespace native_effects
 			}
 		}
 
+		void drawRings(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			if (part.textures.empty())
+				return;
+			int tex = fileTexture(mode, part.textures[0]);
+			if (tex < 0)
+				return;
+			glm::vec3 base(instance.position.x, -instance.position.y + part.lift, instance.position.z);
+			for (size_t i = 0; i < part.ringRadii.size(); i++)
+			{
+				float t = float(age - part.riseStart - part.stagger * (long long)i);
+				float h = t <= 0 ? 0 : t >= part.riseFrames ? part.height : part.height * std::sin(1.5708f * t / part.riseFrames);
+				float fall = float(age - part.fallStart - part.stagger * (long long)i);
+				if (fall > 0)
+					h = std::max(0.0f, std::min(h, part.height - fall * part.fallSpeed));
+				float bottom = part.ringRadii[i], top = bottom + part.ringFlare * h / part.height;
+				for (int k = 0; k < part.beamSides; k++)
+				{
+					float a0 = 6.2832f * k / part.beamSides, a1 = 6.2832f * (k + 1) / part.beamSides;
+					glm::vec3 d0(std::cos(a0), 0, std::sin(a0)), d1(std::cos(a1), 0, std::sin(a1));
+					glm::vec3 corners[4] = { base + d0 * bottom, base + d1 * bottom, base + d1 * top + glm::vec3(0, h, 0), base + d0 * top + glm::vec3(0, h, 0) };
+					float u0 = float(k) / (part.beamSides + 1), u1 = float(k + 1) / (part.beamSides + 1);
+					const float uvs[4][2] = { { u0, 1 }, { u1, 1 }, { u1, 0 }, { u0, 0 } };
+					RagEffects::RenderVertex q[4]{};
+					bool visible = true;
+					for (int n = 0; n < 4; n++)
+					{
+						visible = visible && project(mode, corners[n], q[n]);
+						q[n].diffuse = part.color;
+						q[n].u = uvs[n][0];
+						q[n].v = uvs[n][1];
+					}
+					if (visible)
+						addTriangles(queue, q, tex, part.blendSrc, part.blendDst);
+				}
+			}
+		}
+
 		float particleAlpha(const Motion& m, uint32_t seed, int i, float t, float life)
 		{
 			float f = t / life, alpha = m.alpha;
@@ -782,6 +825,8 @@ namespace native_effects
 						drawBillboards(*mode, *it, part, age, strs);
 					else if (part.type == Part::Type::Beam)
 						drawBeam(*mode, *it, part, strs);
+					else if (part.type == Part::Type::Rings)
+						drawRings(*mode, *it, part, age, strs);
 				++it;
 			}
 			using R = RagEffects::GL_RenderFlags;
@@ -1008,6 +1053,23 @@ namespace native_effects
 								if (t.is_array() && t.size() == 2)
 									part.beamTubes.push_back({ t[0].get<float>(), t[1].get<float>() });
 						}
+						d.parts.push_back(part);
+						continue;
+					}
+					if (type == "rings")
+					{
+						part.type = Part::Type::Rings;
+						readCommon();
+						for (auto& r : p.value("radii", json::array()))
+							part.ringRadii.push_back(r.get<float>());
+						part.height = p.value("height", 120.0f);
+						part.ringFlare = p.value("flare", 2.1f);
+						part.beamSides = std::clamp(p.value("sides", 20), 3, 64);
+						part.riseStart = p.value("riseStart", 110);
+						part.riseFrames = std::max(1, p.value("riseFrames", 90));
+						part.stagger = p.value("stagger", 30);
+						part.fallStart = p.value("fallStart", 709);
+						part.fallSpeed = p.value("fallSpeed", 1.0f);
 						d.parts.push_back(part);
 						continue;
 					}
