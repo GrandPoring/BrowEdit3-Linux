@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture, emitted at a rate. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -203,6 +203,510 @@
 						"pong3.str"
 					],
 					"lift": 16
+				}
+			]
+		},
+		"349": {
+			"name": "EF_WATERFALL",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							0,
+							18.5,
+							0.597
+						],
+						[
+							1,
+							19.0,
+							0.741
+						],
+						[
+							2,
+							19.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 1.5,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.05,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				}
+			]
+		},
+		"350": {
+			"name": "EF_WATERFALL_90",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							0,
+							18.5,
+							0.597
+						],
+						[
+							1,
+							19.0,
+							0.741
+						],
+						[
+							2,
+							19.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 1.5,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-20,
+							20
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.05,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-20,
+							20
+						]
+					}
+				}
+			]
+		},
+		"351": {
+			"name": "EF_WATERFALL_SMALL",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							9.0,
+							0.5
+						],
+						[
+							0,
+							9.5,
+							0.597
+						],
+						[
+							1,
+							10.0,
+							0.741
+						],
+						[
+							2,
+							10.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 0.8,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-10,
+							10
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.02666666666666667,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-10,
+							10
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				}
+			]
+		},
+		"352": {
+			"name": "EF_WATERFALL_SMALL_90",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							9.0,
+							0.5
+						],
+						[
+							0,
+							9.5,
+							0.597
+						],
+						[
+							1,
+							10.0,
+							0.741
+						],
+						[
+							2,
+							10.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 0.8,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-10,
+							10
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.02666666666666667,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-10,
+							10
+						]
+					}
 				}
 			]
 		}

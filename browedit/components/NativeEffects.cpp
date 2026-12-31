@@ -57,11 +57,24 @@ namespace native_effects
 			int trail = 0;                 // copies drawn at earlier places, fading
 			float trailAlpha = 1;          // the first copy's alpha factor (later ones less)
 			int directions = 0;            // actions chosen by heading (8 for 8 directions)
+			float rate = 0;                // > 0: particles keep coming, this many a frame, each living the part's duration
+			int delay = 0;                 // frames before the first
 		};
+
+		// A waterfall's curtain: layers of segments scrolling down a plane, textures in turn.
+		struct CurtainLayer { float offset = 0, halfWidth = 10, speed = 0.5f; };
 
 		struct Part
 		{
-			enum class Type { Sprite, Str } type = Type::Sprite;
+			enum class Type { Sprite, Str, Curtain, Billboards } type = Type::Sprite;
+			// Curtain and billboards: textures under data\texture\ (game encoding), colour, blend.
+			std::vector<std::string> textures;
+			uint32_t color = 0xffffffff;   // ARGB
+			uint32_t blendSrc = 5, blendDst = 6;
+			bool alongX = false;           // curtain: the plane spans x (else z)
+			float height = 160, segment = 40;
+			std::vector<CurtainLayer> layers;
+			float size = 1;                // billboards: world units at scale 1
 			std::vector<std::string> files;   // STR: one picked per launch (data\texture\effect\...)
 			std::string file;      // game encoding, without data\ and extension: sprite\...\torch_01
 			int action = 0;
@@ -121,6 +134,7 @@ namespace native_effects
 			std::vector<Instance> instances;
 			std::map<std::string, std::unique_ptr<Sprite>> sprites;
 			std::map<std::string, std::unique_ptr<StrAsset>> strs;
+			std::map<std::string, int> fileTextures;   // data\texture\ path -> id
 		};
 
 		struct Engine
@@ -234,6 +248,7 @@ namespace native_effects
 		}
 
 		int instanceDuration(GameMode& mode, const Instance& instance);
+		float particleAlpha(const Motion& m, uint32_t seed, int i, float t, float life);
 
 		// Draws one frame of a sprite's action at a place (RSW coordinates, up positive).
 		void drawSpriteAt(GameMode& mode, Sprite& s, const util::ActFile::Frame& frame, glm::vec3 place, float scale, float alphaFactor, Queue& queue)
@@ -355,16 +370,7 @@ namespace native_effects
 				if (t > life)
 					continue;
 				float f = t / life;
-				float alpha = m.alpha;
-				if (m.fadeIn > 0 && f < m.fadeIn)
-					alpha *= f / m.fadeIn;
-				if (f > m.fadeOut)
-					alpha *= std::max(0.0f, 1 - (f - m.fadeOut) / std::max(0.001f, 1 - m.fadeOut));
-				if (m.pulseDepth > 0)
-				{
-					float period = std::max(1.0f, m.pulsePeriod.pick(random(instance.seed, i, 13)));
-					alpha *= 1 - m.pulseDepth * (0.5f + 0.5f * std::sin(random(instance.seed, i, 14) * 6.2832f + t * 6.2832f / period));
-				}
+				float alpha = particleAlpha(m, instance.seed, i, t, life);
 				float scale = part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f);
 				for (int k = m.trail; k >= 0; k--)
 				{
@@ -529,6 +535,168 @@ namespace native_effects
 			}
 		}
 
+		int fileTexture(GameMode& mode, const std::string& path)
+		{
+			auto it = mode.fileTextures.find(path);
+			if (it != mode.fileTextures.end())
+				return it->second;
+			int id = -1;
+			uint32_t w = 0, h = 0, tw = 0, th = 0;
+			if (mode.callbacks && mode.callbacks->CreateTexture)
+				id = mode.callbacks->CreateTexture(path.c_str(), &w, &h, &tw, &th);
+			mode.fileTextures[path] = id;
+			return id;
+		}
+
+		// A point in RSW coordinates (up positive) on screen: false if behind the camera.
+		bool project(GameMode& mode, glm::vec3 p, RagEffects::RenderVertex& v)
+		{
+			glm::vec4 clip = mode.viewProjection * glm::vec4(mode.centre.x + p.x, -p.y, mode.centre.z - p.z, 1);
+			if (clip.w <= 0.1f)
+				return false;
+			v.x = (clip.x / clip.w + 1) * mode.viewport[0] / 2.0f;
+			v.y = (1 - clip.y / clip.w) * mode.viewport[1] / 2.0f;
+			v.z = (clip.z / clip.w + 1) / 2;
+			v.rhw = 1 / clip.w;
+			return true;
+		}
+
+		void addTriangles(Queue& queue, const RagEffects::RenderVertex q[4], int texture, uint32_t src, uint32_t dst)
+		{
+			// Two triangles, as the DLL sends world-space quads.
+			const int order[2][3] = { { 0, 1, 2 }, { 2, 3, 0 } };
+			for (const auto& t : order)
+			{
+				for (int k : t)
+					queue.vertices.push_back(q[k]);
+				RagEffects::RenderCommandData command{};
+				command.vertexCount = 3;
+				command.depthFlags = 1;
+				command.sourceBlend = src;
+				command.destinationBlend = dst;
+				command.textureId = uint32_t(texture);
+				command.primitiveType = 4;
+				queue.commands.push_back(command);
+			}
+		}
+
+		void drawCurtain(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			if (part.textures.empty())
+				return;
+			glm::vec3 base(instance.position.x, -instance.position.y, instance.position.z);
+			for (const auto& layer : part.layers)
+			{
+				float shift = std::fmod(layer.speed * float(age), part.segment * part.textures.size() * 1000.0f);
+				int first = int(std::floor(shift / part.segment)) - 1;
+				for (int k = std::max(0, first); ; k++)
+				{
+					float bottom = k * part.segment - shift, top = bottom + part.segment;
+					if (bottom >= part.height)
+						break;
+					if (top <= 0)
+						continue;
+					float b = std::max(bottom, 0.0f), t = std::min(top, part.height);
+					float vb = (b - bottom) / part.segment, vt = (t - bottom) / part.segment;
+					int tex = fileTexture(mode, part.textures[size_t(k) % part.textures.size()]);
+					if (tex < 0)
+						continue;
+					auto at = [&](float across, float up) {
+						return part.alongX ? base + glm::vec3(across, up, layer.offset) : base + glm::vec3(layer.offset, up, across);
+					};
+					RagEffects::RenderVertex q[4]{};
+					glm::vec3 corners[4] = { at(-layer.halfWidth, t), at(layer.halfWidth, t), at(layer.halfWidth, b), at(-layer.halfWidth, b) };
+					float uvs[4][2] = { { 0, vt }, { 1, vt }, { 1, vb }, { 0, vb } };
+					bool visible = true;
+					for (int n = 0; n < 4; n++)
+					{
+						visible = visible && project(mode, corners[n], q[n]);
+						q[n].diffuse = part.color;
+						q[n].u = uvs[n][0];
+						q[n].v = uvs[n][1];
+					}
+					if (visible)
+						addTriangles(queue, q, tex, part.blendSrc, part.blendDst);
+				}
+			}
+		}
+
+		float particleAlpha(const Motion& m, uint32_t seed, int i, float t, float life)
+		{
+			float f = t / life, alpha = m.alpha;
+			if (m.fadeIn > 0 && f < m.fadeIn)
+				alpha *= f / m.fadeIn;
+			if (f > m.fadeOut)
+				alpha *= std::max(0.0f, 1 - (f - m.fadeOut) / std::max(0.001f, 1 - m.fadeOut));
+			if (m.pulseDepth > 0)
+			{
+				float period = std::max(1.0f, m.pulsePeriod.pick(random(seed, i, 13)));
+				alpha *= 1 - m.pulseDepth * (0.5f + 0.5f * std::sin(random(seed, i, 14) * 6.2832f + t * 6.2832f / period));
+			}
+			return alpha;
+		}
+
+		glm::vec3 particlePlace(const Motion& m, uint32_t seed, int i, float age, float& heading);
+
+		void drawBillboards(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			if (part.textures.empty())
+				return;
+			int tex = fileTexture(mode, part.textures[0]);
+			if (tex < 0)
+				return;
+			const Motion& m = part.motion;
+			float life = float(std::max(1, part.duration));
+			glm::vec3 base(instance.position.x, -instance.position.y + part.lift, instance.position.z);
+			// Which particles are alive: a burst of `count` at the start, or a stream at `rate`.
+			int firstParticle = 0, lastParticle = m.count - 1;
+			if (m.rate > 0)
+			{
+				float t = float(age - m.delay);
+				if (t < 0)
+					return;
+				firstParticle = std::max(0, int(std::floor((t - life) * m.rate)));
+				lastParticle = int(std::floor(t * m.rate));
+			}
+			float halfW = mode.viewport[0] / 2.0f, halfH = mode.viewport[1] / 2.0f;
+			for (int i = firstParticle; i <= lastParticle; i++)
+			{
+				float born = m.rate > 0 ? m.delay + i / m.rate : 0;
+				float t = float(age) - born;
+				if (t < 0 || t > life)
+					continue;
+				float f = t / life, heading;
+				float alpha = particleAlpha(m, instance.seed, i, t, life);
+				glm::vec3 place = base + particlePlace(m, instance.seed, i, t, heading);
+				RagEffects::RenderVertex centre{};
+				if (!project(mode, place, centre) || alpha <= 0)
+					continue;
+				float pixelsPerUnit = glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1])) * halfH * centre.rhw;
+				float half = part.size * part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f) * pixelsPerUnit / 2;
+				uint32_t a = uint32_t(std::clamp(float(part.color >> 24) * alpha, 0.0f, 255.0f));
+				uint32_t color = (a << 24) | (part.color & 0xffffff);
+				const float corners[4][4] = { { -half, -half, 0, 0 }, { -half, half, 0, 1 }, { half, half, 1, 1 }, { half, -half, 1, 0 } };
+				for (const auto& k : corners)
+				{
+					RagEffects::RenderVertex v = centre;
+					v.x += k[0];
+					v.y += k[1];
+					v.diffuse = color;
+					v.u = k[2];
+					v.v = k[3];
+					queue.vertices.push_back(v);
+				}
+				RagEffects::RenderCommandData command{};
+				command.vertexCount = 4;
+				command.depthFlags = 1;
+				command.sourceBlend = part.blendSrc;
+				command.destinationBlend = part.blendDst;
+				command.textureId = uint32_t(tex);
+				command.primitiveType = 5;
+				queue.commands.push_back(command);
+			}
+		}
+
 		int instanceDuration(GameMode& mode, const Instance& instance)
 		{
 			if (instance.definition->duration > 0)
@@ -572,6 +740,10 @@ namespace native_effects
 						drawSprite(*mode, *it, part, age, part.noDepthTest ? overAll : depthTested);
 					else if (part.type == Part::Type::Str)
 						drawStr(*mode, *it, part, age, strs);
+					else if (part.type == Part::Type::Curtain)
+						drawCurtain(*mode, *it, part, age, strs);
+					else if (part.type == Part::Type::Billboards)
+						drawBillboards(*mode, *it, part, age, strs);
 				++it;
 			}
 			using R = RagEffects::GL_RenderFlags;
@@ -756,9 +928,44 @@ namespace native_effects
 						d.parts.push_back(part);
 						continue;
 					}
-					if (type != "sprite")
+					auto readCommon = [&]() {
+						for (auto& f : p.value("textures", json::array()))
+							part.textures.push_back(util::utf8ToGame(f.get<std::string>()));
+						std::string color = p.value("color", "ffffffff");
+						part.color = uint32_t(std::stoul(color, nullptr, 16));
+						if (p.contains("blend") && p["blend"].is_array() && p["blend"].size() == 2)
+						{
+							part.blendSrc = p["blend"][0].get<uint32_t>();
+							part.blendDst = p["blend"][1].get<uint32_t>();
+						}
+						part.lift = p.value("lift", 0.0f);
+						part.scale = p.value("scale", 1.0f);
+						part.duration = p.value("duration", 0);
+					};
+					if (type == "curtain")
+					{
+						part.type = Part::Type::Curtain;
+						readCommon();
+						part.alongX = p.value("along", "z") == "x";
+						part.height = p.value("height", 160.0f);
+						part.segment = std::max(1.0f, p.value("segment", 40.0f));
+						for (auto& l : p.value("layers", json::array()))
+							if (l.is_array() && l.size() == 3)
+								part.layers.push_back({ l[0].get<float>(), l[1].get<float>(), l[2].get<float>() });
+						d.parts.push_back(part);
 						continue;
-					part.type = Part::Type::Sprite;
+					}
+					bool billboards = type == "billboards";
+					if (billboards)
+					{
+						part.type = Part::Type::Billboards;
+						readCommon();
+						part.size = p.value("size", 1.0f);
+					}
+					else if (type != "sprite")
+						continue;
+					else
+						part.type = Part::Type::Sprite;
 					part.file = util::utf8ToGame(p.value("file", ""));
 					part.action = p.value("action", 0);
 					part.lift = p.value("lift", 0.0f);
@@ -797,6 +1004,13 @@ namespace native_effects
 						mo.trail = m.value("trail", 0);
 						mo.trailAlpha = m.value("trailAlpha", 1.0f);
 						mo.directions = m.value("directions", 0);
+						mo.rate = m.value("rate", 0.0f);
+						mo.delay = m.value("delay", 0);
+					}
+					if (billboards)
+					{
+						d.parts.push_back(part);
+						continue;
 					}
 					d.parts.push_back(part);
 				}
