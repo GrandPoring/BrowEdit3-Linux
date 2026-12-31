@@ -192,6 +192,23 @@ target_link_libraries(browedit_editor PUBLIC browedit_settings)
 add_executable(browedit3 browedit/main.cpp)
 target_link_libraries(browedit3 PRIVATE browedit_editor)
 
+# ragfx-host.exe: runs RagEffects.dll under Wine for effect previews on Linux
+# (docs/adr/0020-rageffects-under-wine.md). Built when MinGW-w64 is installed; the editor
+# finds it next to itself.
+if(NOT WIN32)
+	find_program(MINGW_CXX x86_64-w64-mingw32-g++)
+	if(MINGW_CXX)
+		add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/ragfx-host.exe"
+			COMMAND "${MINGW_CXX}" -O2 -std=c++17 -Wall -Wextra -static
+				-o "${CMAKE_BINARY_DIR}/ragfx-host.exe" "${CMAKE_CURRENT_SOURCE_DIR}/tools/ragfx-host/host.cpp"
+			DEPENDS tools/ragfx-host/host.cpp browedit/platform/RagfxProtocol.h
+			COMMENT "Building ragfx-host.exe with MinGW-w64")
+		add_custom_target(ragfx_host ALL DEPENDS "${CMAKE_BINARY_DIR}/ragfx-host.exe")
+	else()
+		message(STATUS "MinGW-w64 (x86_64-w64-mingw32-g++) not found: ragfx-host.exe isn't built, so no effect previews under Wine")
+	endif()
+endif()
+
 # --- Tests ----------------------------------------------------------------------
 
 if(BROWEDIT_BUILD_TESTS)
@@ -212,11 +229,12 @@ if(BROWEDIT_BUILD_TESTS)
 	target_link_libraries(browedit_tests PRIVATE browedit_editor)
 	if(NOT WIN32)
 		# Tests the Linux side of the platform layer (fork, pipes, dlopen).
-		target_sources(browedit_tests PRIVATE tests/test_platform.cpp tests/test_paths.cpp)
+		target_sources(browedit_tests PRIVATE tests/test_platform.cpp tests/test_paths.cpp tests/test_ragfx.cpp)
 	endif()
 	target_compile_definitions(browedit_tests PRIVATE
 		BROWEDIT_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/data"
-		BROWEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+		BROWEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+		BROWEDIT_BINARY_DIR="${CMAKE_BINARY_DIR}")
 	target_compile_options(browedit_tests PRIVATE $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra>)
 	add_test(NAME browedit_tests COMMAND browedit_tests)
 endif()

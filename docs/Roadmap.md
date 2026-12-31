@@ -1,7 +1,7 @@
 # Roadmap
 
-Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 planned below, not
-started. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16 done
+on `feature/ragfx-host`. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
 with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
@@ -124,7 +124,7 @@ What there is: effects as markers; `objects.add_effect` by id; particle emitters
 in `data/EffectTable.json` and `data/effects/effects.json` (id, name, description: 47
 torch, 44 and 373 smoke, 349 to 356 waterfalls, 333 autumn leaves, 163 sakura, 233 fog).
 
-### M16: the game's effects on Linux (RagEffects under Wine)
+### M16: the game's effects on Linux (RagEffects under Wine) (done)
 
 `RagEffects.dll` (64-bit) draws nothing itself: it imports no OpenGL, takes commands
 (camera, viewport, launch an effect at a place), asks the editor for heights and files
@@ -144,7 +144,15 @@ editor draws. So it can run in another process.
   effects stay markers, as now, and the log says why once.
 - Fallback if Wine fails: draw the effects maps use most (torch, smoke, waterfalls,
   leaves, fog) with the editor's own emitter and STR code, from a table of what each
-  looks like.
+  looks like. (Not needed.)
+- Done: `tools/ragfx-host/host.cpp`, `platform/HostProcess`, the shared
+  `platform/RagfxProtocol.h`, the hosted path in `RagEffects.cpp`
+  (`BROWEDIT_RAGFX=off` turns it off, `BROWEDIT_WINEPREFIX` picks the prefix,
+  `BROWEDIT_RAGFX_DEBUG=1` counts messages); tests in `tests/test_ragfx.cpp`, the last one
+  the DLL drawing waterfall 349 under Wine. On the way: `objects.add_effect` never
+  registered the effect with the map's effect renderer, so it stayed a marker, and its
+  repeat time 0 started it again every frame; now registered, and the effect's own repeat
+  time by default, as the object picker.
 
 ### M17: effects over remote commands
 

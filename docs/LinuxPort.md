@@ -245,6 +245,8 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] The callers (`RswEffectRenderer`, the effect picker) already check
       `IsLoaded()` before each use; `getResourceNames` now checks too.
 - [x] On Linux it looks for `./libRagEffects.so`, then `data/libRagEffects.so`.
+- (0.6: effect previews on Linux run the DLL under Wine through `ragfx-host.exe`,
+      [ADR 0020](adr/0020-rageffects-under-wine.md).) Before that:
 - Linux has no effect previews until a Linux build of RagEffects exists (it's closed
       source). Effects still show as markers and can be placed and edited.
 - [x] Manual: on Linux, the start-up log says the library wasn't found once, and maps

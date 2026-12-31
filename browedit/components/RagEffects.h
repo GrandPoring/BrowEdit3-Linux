@@ -120,8 +120,9 @@ public:
 	RagEffects(const RagEffects&) = delete;
 	RagEffects& operator=(const RagEffects&) = delete;
 
+	// The DLL in this process, or (Linux) in ragfx-host.exe under Wine (docs/adr/0020-rageffects-under-wine.md).
 	bool IsLoaded() const {
-		return _library.isOpen();
+		return _library.isOpen() || _hosted;
 	}
 
 	GetObjectCount_t GetObjectCount = nullptr;
@@ -153,4 +154,9 @@ private:
 
 	platform::Library _library;
 	EngineCallbacks _engineCallbacks;
+	bool _hosted = false;
+#ifndef _WIN32
+	bool startHost();   // RagEffects.dll under Wine, through ragfx-host.exe
+	void stopHost();
+#endif
 };

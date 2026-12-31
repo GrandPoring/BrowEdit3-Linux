@@ -21,6 +21,11 @@ tar -xzf browedit3-linux-x86_64.tar.gz
 cd browedit3 && ./browedit3
 ```
 
+Effect previews (torches, smoke, waterfalls) come from `RagEffects.dll`, a closed Windows
+library: with Wine installed (`sudo apt install wine64`), the editor runs it through
+`ragfx-host.exe`, which comes with the build; without Wine, effects show as markers
+([ADR 0020](docs/adr/0020-rageffects-under-wine.md)).
+
 ## Build it
 
 In a container, with only Docker on the host (or VS Code's "Reopen in Container"):
@@ -39,6 +44,7 @@ Or on the host (Ubuntu 24.04; clang only, GCC can't build the editor):
 
 ```sh
 sudo apt install build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev zenity
+sudo apt install g++-mingw-w64-x86-64 wine64   # optional: builds and tests ragfx-host.exe (effect previews)
 CC=clang CXX=clang++ cmake -B build
 cmake --build build -j
 ctest --test-dir build --output-on-failure
