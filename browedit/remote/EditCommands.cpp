@@ -237,6 +237,13 @@ namespace remote
 				else if (sound && key == "range") change(group, node, &sound->range, number(), "remote: set range");
 				else if (sound && key == "cycle") change(group, node, &sound->cycle, number(), "remote: set cycle");
 				else if (effect && key == "loop") change(group, node, &effect->loop, number(), "remote: set loop");
+				else if (effect && key == "emitter")
+				{
+					auto lub = node->getComponent<LubEffect>();
+					if (!lub)
+						throw Error("editor", node->name + " isn't a particle emitter (effect 974): it has no emitter settings");
+					setEmitter(group, node, lub, value);
+				}
 				else if (effect && (key == "param1" || key == "param2" || key == "param3" || key == "param4"))
 					change(group, node, &effect->params[key[5] - '1'], number(), "remote: set " + key);
 				else
@@ -276,6 +283,76 @@ namespace remote
 			map->undoStack.push_back(group);
 		}
 		return result;
+	}
+
+	// An emitter's settings (effect 974), as the GUI's emitter panel has them; saved in the
+	// map's effect .lub. With a group, each change is an undo step in it; without, they're
+	// set directly (a new emitter). Throws on unknown settings or wrong values.
+	void setEmitter(GroupAction* group, Node* node, LubEffect* e, const json& settings)
+	{
+		if (!settings.is_object())
+			throw Error("arguments", "emitter: an object of settings");
+		auto set = [&](auto* field, auto value, const std::string& key) {
+			if (group)
+				change(group, node, field, value, "remote: set emitter " + key);
+			else
+				*field = value;
+		};
+		for (const auto& [key, value] : settings.items())
+		{
+			auto numbers = [&](size_t n) {
+				std::vector<float> v;
+				if (value.is_array() && value.size() == n)
+					for (const auto& x : value)
+						if (x.is_number())
+							v.push_back(x.get<float>());
+				if (v.size() != n)
+					throw Error("arguments", "emitter." + key + ": " + std::to_string(n) + " numbers");
+				return v;
+			};
+			auto integer = [&]() { if (!value.is_number_integer()) throw Error("arguments", "emitter." + key + ": an integer"); return value.get<int>(); };
+			if (key == "texture")
+			{
+				if (!value.is_string() || value.get<std::string>().empty())
+					throw Error("arguments", "emitter.texture: a texture under data\\texture\\, e.g. effect\\smoke2.bmp");
+				set(&e->texture, value.get<std::string>(), key);
+			}
+			else if (key == "color")
+			{
+				auto v = numbers(4);
+				for (float c : v)
+					if (c < 0 || c > 1)
+						throw Error("arguments", "emitter.color: r, g, b, a from 0 to 1");
+				set(&e->color, glm::vec4(v[0], v[1], v[2], v[3]), key);
+			}
+			else if (key == "rate" || key == "size" || key == "life" || key == "scale")
+			{
+				auto v = numbers(2);
+				glm::vec2* field = key == "rate" ? &e->rate : key == "size" ? &e->size : key == "life" ? &e->life : &e->scale;
+				set(field, glm::vec2(v[0], v[1]), key);
+			}
+			else if (key == "gravity" || key == "dir1" || key == "dir2" || key == "radius" || key == "rotate_angle")
+			{
+				auto v = numbers(3);
+				glm::vec3* field = key == "gravity" ? &e->gravity : key == "dir1" ? &e->dir1 : key == "dir2" ? &e->dir2 : key == "radius" ? &e->radius : &e->rotate_angle;
+				set(field, glm::vec3(v[0], v[1], v[2]), key);
+			}
+			else if (key == "speed")
+			{
+				if (!value.is_number())
+					throw Error("arguments", "emitter.speed: a number");
+				set(&e->speed, value.get<float>(), key);
+			}
+			else if (key == "srcmode") set(&e->srcmode, integer(), key);
+			else if (key == "destmode") set(&e->destmode, integer(), key);
+			else if (key == "maxcount") set(&e->maxcount, integer(), key);
+			else if (key == "zenable") set(&e->zenable, integer(), key);
+			else if (key == "billboard_off") set(&e->billboard_off, integer(), key);
+			else if (key == "eternity") set(&e->eternity, integer(), key);
+			else
+				throw Error("arguments", "emitter." + key + ": not an emitter setting (texture, color, rate, size, life, scale, gravity, dir1, dir2, radius, rotate_angle, speed, srcmode, destmode, maxcount, zenable, billboard_off, eternity)");
+		}
+		e->dirty = true;
 	}
 
 	void addEditCommands(Commands& commands)
@@ -371,10 +448,11 @@ namespace remote
 				return addNode(browEdit, map, node, "add sound");
 			});
 
-		commands.add("objects.add_effect", "Places an effect by its id (the game's effect list, e.g. 47 torch) at a cell. The editor shows effects as markers. One undo step.",
+		commands.add("objects.add_effect", "Places an effect by its id (the game's effect list, effects_find; e.g. 47 torch) at a cell. A particle emitter (974) takes its settings in emitter; they're saved in the map's effect .lub. One undo step.",
 			{ { "type", "object" },
 			  { "properties", placeProperties({
 				{ "effect_id", integerArg("Effect id", 0, 100000) },
+				{ "emitter", { { "type", "object" }, { "additionalProperties", true }, { "description", "Effect 974 only: texture (under data\\texture\\, e.g. effect\\smoke2.bmp), color [r, g, b, a] 0 to 1, rate, size, life, scale [min, max], gravity, dir1, dir2, radius, rotate_angle [x, y, z], speed, srcmode, destmode (blend modes), maxcount, zenable, billboard_off, eternity. Unset ones keep the editor's defaults (white smoke)." } } },
 				{ "loop", numberArg("Frames between repeats (default: the effect's own, as the object picker sets it)") } }) },
 			  { "required", { "effect_id", "x", "y" } } },
 			[](BrowEdit* browEdit, const json& args)
@@ -412,7 +490,17 @@ namespace remote
 					lubEffect->maxcount = 30;
 					lubEffect->zenable = 1;
 					lubEffect->eternity = 0;
+					if (args.contains("emitter"))
+					{
+						try { setEmitter(nullptr, node, lubEffect, args["emitter"]); }
+						catch (...) { delete node; throw; }
+					}
 					node->addComponent(new LubRenderer());
+				}
+				else if (args.contains("emitter"))
+				{
+					delete node;
+					throw Error("arguments", "args.emitter: only a particle emitter (effect_id 974) has emitter settings");
 				}
 				// As loading a map and the object picker do: the map's effect renderer draws it
 				// (with RagEffects); without this the effect stayed a marker.
@@ -509,7 +597,7 @@ namespace remote
 				return json{ { "objects", result } };
 			});
 
-		commands.add("objects.set", "Changes properties of objects (objects_get shows them). Models: animSpeed, animType, blockType, shadowStrength, gatCollision, gatType (the walkability walk_from_ground gives the cells it covers; -1 none), gatStraightType. Lights: color {r, g, b}, range, intensity, cutOff, enabled, givesShadow, affectLightmap. Sounds: fileName, vol, range, cycle. Effects: loop, param1 to param4. All: name. One undo step.",
+		commands.add("objects.set", "Changes properties of objects (objects_get shows them). Models: animSpeed, animType, blockType, shadowStrength, gatCollision, gatType (the walkability walk_from_ground gives the cells it covers; -1 none), gatStraightType. Lights: color {r, g, b}, range, intensity, cutOff, enabled, givesShadow, affectLightmap. Sounds: fileName, vol, range, cycle. Effects: loop, param1 to param4; an emitter (974): emitter {settings, as objects_add_effect}. All: name. One undo step.",
 			{ { "type", "object" },
 			  { "properties", idsProperties({ { "properties", { { "type", "object" }, { "additionalProperties", true }, { "description", "Property names and new values" } } } }) },
 			  { "required", { "properties" } } },

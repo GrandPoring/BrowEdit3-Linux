@@ -11,6 +11,8 @@ class Map;
 class MapView;
 class Node;
 class RswObject;
+class GroupAction;
+class LubEffect;
 
 namespace remote
 {
@@ -18,6 +20,9 @@ namespace remote
 	void addObjectCommands(Commands& commands);
 	void addResourceCommands(Commands& commands);
 	void addEffectCommands(Commands& commands);
+
+	// An emitter's settings (objects.add_effect's emitter), on a LubEffect; with a group, as undo steps.
+	void setEmitter(GroupAction* group, Node* node, LubEffect* e, const nlohmann::json& settings);
 	void addViewCommands(Commands& commands);
 	void addEditCommands(Commands& commands);
 	void addGroundCommands(Commands& commands);
