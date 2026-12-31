@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cstdlib>
 #include <filesystem>
 #include <mutex>
 #include <unordered_map>
@@ -176,5 +177,11 @@ namespace platform
 		if (!std::filesystem::is_regular_file(disk, error))
 			return "";
 		return internalPath(disk.string());
+	}
+
+	std::string environment(const char* name)
+	{
+		const char* value = std::getenv(name);
+		return value ? value : "";
 	}
 }
