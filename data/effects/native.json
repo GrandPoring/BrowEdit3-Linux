@@ -1420,6 +1420,691 @@
 					]
 				}
 			]
+		},
+		"557": {
+			"name": "blue waterfall",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "783737ff",
+					"blend": [
+						5,
+						2
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							-0.75,
+							18.5,
+							0.597
+						],
+						[
+							-0.5,
+							19.0,
+							0.741
+						],
+						[
+							-0.25,
+							19.5,
+							0.976
+						]
+					]
+				}
+			]
+		},
+		"559": {
+			"name": "blue waterfall",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "783737ff",
+					"blend": [
+						5,
+						2
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							-0.75,
+							18.5,
+							0.597
+						],
+						[
+							-0.5,
+							19.0,
+							0.741
+						],
+						[
+							-0.25,
+							19.5,
+							0.976
+						]
+					]
+				}
+			]
+		},
+		"558": {
+			"name": "blue waterfall",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "783737ff",
+					"blend": [
+						5,
+						2
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							-0.75,
+							18.5,
+							0.597
+						],
+						[
+							-0.5,
+							19.0,
+							0.741
+						],
+						[
+							-0.25,
+							19.5,
+							0.976
+						]
+					]
+				}
+			]
+		},
+		"560": {
+			"name": "blue waterfall",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall11.tga",
+						"effect\\waterfall12.tga",
+						"effect\\waterfall13.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "783737ff",
+					"blend": [
+						5,
+						2
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							-0.75,
+							18.5,
+							0.597
+						],
+						[
+							-0.5,
+							19.0,
+							0.741
+						],
+						[
+							-0.25,
+							19.5,
+							0.976
+						]
+					]
+				}
+			]
+		},
+		"353": {
+			"name": "waterfall (3x textures)",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall31.tga",
+						"effect\\waterfall32.tga",
+						"effect\\waterfall33.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							0,
+							18.5,
+							0.597
+						],
+						[
+							1,
+							19.0,
+							0.741
+						],
+						[
+							2,
+							19.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 1.5,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.05,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				}
+			]
+		},
+		"354": {
+			"name": "waterfall (3x textures)",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall31.tga",
+						"effect\\waterfall32.tga",
+						"effect\\waterfall33.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							18.0,
+							0.5
+						],
+						[
+							0,
+							18.5,
+							0.597
+						],
+						[
+							1,
+							19.0,
+							0.741
+						],
+						[
+							2,
+							19.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 1.5,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-20,
+							20
+						]
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\waterp1.tga"
+					],
+					"size": 9.9,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 60,
+					"motion": {
+						"rate": 0.05,
+						"delay": 40,
+						"startUp": [
+							0,
+							1
+						],
+						"speedUp": [
+							0.1,
+							0.2
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.5,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-20,
+							20
+						]
+					}
+				}
+			]
+		},
+		"355": {
+			"name": "waterfall (3x textures)",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall31.tga",
+						"effect\\waterfall32.tga",
+						"effect\\waterfall33.tga"
+					],
+					"along": "x",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							9.0,
+							0.5
+						],
+						[
+							0,
+							9.5,
+							0.597
+						],
+						[
+							1,
+							10.0,
+							0.741
+						],
+						[
+							2,
+							10.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 0.8,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-10,
+							10
+						],
+						"startZ": [
+							-4,
+							4
+						]
+					}
+				}
+			]
+		},
+		"356": {
+			"name": "waterfall (3x textures)",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "curtain",
+					"textures": [
+						"effect\\waterfall31.tga",
+						"effect\\waterfall32.tga",
+						"effect\\waterfall33.tga"
+					],
+					"along": "z",
+					"height": 160,
+					"segment": 40,
+					"color": "50ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"layers": [
+						[
+							-1,
+							9.0,
+							0.5
+						],
+						[
+							0,
+							9.5,
+							0.597
+						],
+						[
+							1,
+							10.0,
+							0.741
+						],
+						[
+							2,
+							10.5,
+							0.976
+						]
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\freeze_a_small.bmp"
+					],
+					"size": 6.4,
+					"color": "2a467864",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 110,
+					"motion": {
+						"rate": 0.8,
+						"delay": 40,
+						"startUp": [
+							0,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.08
+						],
+						"speedX": [
+							-0.03,
+							0.03
+						],
+						"speedZ": [
+							-0.03,
+							0.03
+						],
+						"scale": [
+							0.8,
+							1.5
+						],
+						"fadeIn": 0.2,
+						"fadeOut": 0.6,
+						"startX": [
+							-4,
+							4
+						],
+						"startZ": [
+							-10,
+							10
+						]
+					}
+				}
+			]
+		},
+		"259": {
+			"name": "light pillar (magic_green)",
+			"lifetime": 999,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\magic_green.tga"
+					],
+					"radii": [
+						3.5,
+						3,
+						2.5,
+						2
+					],
+					"height": 120,
+					"flare": 2.1,
+					"sides": 20,
+					"riseStart": 110,
+					"riseFrames": 90,
+					"stagger": 30,
+					"fallStart": 709,
+					"fallSpeed": 1,
+					"color": "3264ff64",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"260": {
+			"name": "light pillar (ring_red)",
+			"lifetime": 999,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\ring_red.tga"
+					],
+					"radii": [
+						3.5,
+						3,
+						2.5,
+						2
+					],
+					"height": 120,
+					"flare": 2.1,
+					"sides": 20,
+					"riseStart": 110,
+					"riseFrames": 90,
+					"stagger": 30,
+					"fallStart": 709,
+					"fallSpeed": 1,
+					"color": "32ff6464",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"110": {
+			"name": "gas push",
+			"lifetime": 9999,
+			"parts": [
+				{
+					"type": "str",
+					"files": [
+						"gaspush.str"
+					],
+					"lift": 0
+				}
+			]
 		}
 	}
 }
