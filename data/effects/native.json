@@ -1,0 +1,6 @@
+{
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture.",
+	"effects": {
+		"47": { "name": "EF_TORCH", "lifetime": 250, "parts": [ { "type": "sprite", "file": "sprite\\이팩트\\torch_01", "lift": 9.7 } ] }
+	}
+}
