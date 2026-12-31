@@ -59,6 +59,10 @@ namespace native_effects
 			int directions = 0;            // actions chosen by heading (8 for 8 directions)
 			float rate = 0;                // > 0: particles keep coming, this many a frame, each living the part's duration
 			bool respawn = false;          // a burst's particles come back elsewhere when their life ends (lives 0.8-1.2 of it)
+			Range driftRadius, driftPeriod;  // a smooth loop around the start (closed form, for long lives)
+			// Blinking: a first fade in, then hold, fade out, off, fade in, again (frames).
+			int blinkFirstUp = 0, blinkDown = 30, blinkUp = 25;
+			Range blinkHold, blinkOff;
 			int delay = 0;                 // frames before the first
 		};
 
@@ -86,6 +90,10 @@ namespace native_effects
 			std::vector<CurtainLayer> layers;
 			float size = 1;                // billboards: world units at scale 1
 			Range sizeRange;               // billboards: a size picked per particle, if set
+			int frameTime = 0;             // billboards: > 0, the textures in turn, this many frames each (else one per particle)
+			std::vector<uint32_t> colorLayers;  // billboards: each particle drawn once per colour (ARGB), added
+			float spin = 0;                // billboards: degrees a frame
+			float pulseSize = 0, pulseSizePeriod = 180;   // billboards: size + this * sin(2 pi t / period)
 			std::vector<std::string> files;   // STR: one picked per launch (data\texture\effect\...)
 			std::string file;      // game encoding, without data\ and extension: sprite\...\torch_01
 			int action = 0;
@@ -347,6 +355,14 @@ namespace native_effects
 				p.x += r * std::cos(a);
 				p.z += r * std::sin(a);
 				heading = a + 1.5708f;
+			}
+			if (m.driftPeriod.max > 0)
+			{
+				float r = m.driftRadius.pick(random(seed, i, 23));
+				float px = std::max(1.0f, m.driftPeriod.pick(random(seed, i, 24))), pz = std::max(1.0f, m.driftPeriod.pick(random(seed, i, 25)));
+				float ax = random(seed, i, 26) * 6.2832f, az = random(seed, i, 27) * 6.2832f;
+				p.x += r * (std::sin(ax + age * 6.2832f / px) - std::sin(ax));
+				p.z += r * (std::cos(az + age * 6.2832f / pz) - std::cos(az));
 			}
 			if (m.bob.max > m.bob.min)
 				p.y += m.bob.pick(0.5f + 0.5f * std::sin(random(seed, i, 12) * 6.2832f + age * 6.2832f / m.bobPeriod)) - m.bob.min;
@@ -704,6 +720,23 @@ namespace native_effects
 
 		float particleAlpha(const Motion& m, uint32_t seed, int i, float t, float life)
 		{
+			if (m.blinkFirstUp > 0)
+			{
+				if (t < m.blinkFirstUp)
+					return m.alpha * t / m.blinkFirstUp;
+				float hold = m.blinkHold.pick(random(seed, i, 28)), off = m.blinkOff.pick(random(seed, i, 29));
+				float cycle = hold + m.blinkDown + off + m.blinkUp;
+				float c = std::fmod(t - m.blinkFirstUp, std::max(1.0f, cycle));
+				if (c < hold)
+					return m.alpha;
+				c -= hold;
+				if (c < m.blinkDown)
+					return m.alpha * (1 - c / m.blinkDown);
+				c -= m.blinkDown;
+				if (c < off)
+					return 0;
+				return m.alpha * (c - off) / std::max(1, m.blinkUp);
+			}
 			float f = t / life, alpha = m.alpha;
 			if (m.fadeIn > 0 && f < m.fadeIn)
 				alpha *= f / m.fadeIn;
@@ -724,7 +757,7 @@ namespace native_effects
 			if (part.textures.empty())
 				return;
 			const Motion& m = part.motion;
-			float life = float(std::max(1, part.duration));
+			float life = part.duration > 0 ? float(part.duration) : 1e9f;   // no duration: as long as the effect
 			glm::vec3 base(instance.position.x, -instance.position.y + part.lift, instance.position.z);
 			// Which particles are alive: a burst of `count` at the start, or a stream at `rate`.
 			int firstParticle = 0, lastParticle = m.count - 1;
@@ -754,36 +787,46 @@ namespace native_effects
 				float f = t / myLife, heading;
 				float alpha = particleAlpha(m, seed, i, t, myLife);
 				glm::vec3 place = base + particlePlace(m, seed, i, t, heading);
-				int tex = fileTexture(mode, part.textures[std::min(part.textures.size() - 1, size_t(random(seed, i, 22) * part.textures.size()))]);
+				size_t textureIndex = part.frameTime > 0 ? size_t(age / part.frameTime) % part.textures.size()
+					: std::min(part.textures.size() - 1, size_t(random(seed, i, 22) * part.textures.size()));
+				int tex = fileTexture(mode, part.textures[textureIndex]);
 				if (tex < 0)
 					continue;
 				float size = part.sizeRange.max > 0 ? part.sizeRange.pick(random(seed, i, 21)) : part.size;
+				if (part.pulseSize != 0)
+					size += part.pulseSize * std::sin(6.2832f * t / part.pulseSizePeriod);
 				RagEffects::RenderVertex centre{};
 				if (!project(mode, place, centre) || alpha <= 0)
 					continue;
 				float pixelsPerUnit = glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1])) * halfH * centre.rhw;
 				float half = size * part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f) * pixelsPerUnit / 2;
-				uint32_t a = uint32_t(std::clamp(float(part.color >> 24) * alpha, 0.0f, 255.0f));
-				uint32_t color = (a << 24) | (part.color & 0xffffff);
+				float angle = glm::radians(part.spin * t + random(seed, i, 30) * (part.spin != 0 ? 360.0f : 0.0f));
+				float cs = std::cos(angle), sn = std::sin(angle);
 				const float corners[4][4] = { { -half, -half, 0, 0 }, { -half, half, 0, 1 }, { half, half, 1, 1 }, { half, -half, 1, 0 } };
-				for (const auto& k : corners)
+				const std::vector<uint32_t> single{ part.color };
+				for (uint32_t layer : part.colorLayers.empty() ? single : part.colorLayers)
 				{
-					RagEffects::RenderVertex v = centre;
-					v.x += k[0];
-					v.y += k[1];
-					v.diffuse = color;
-					v.u = k[2];
-					v.v = k[3];
-					queue.vertices.push_back(v);
+					uint32_t a = uint32_t(std::clamp(float(layer >> 24) * alpha, 0.0f, 255.0f));
+					uint32_t color = (a << 24) | (layer & 0xffffff);
+					for (const auto& k : corners)
+					{
+						RagEffects::RenderVertex v = centre;
+						v.x += k[0] * cs - k[1] * sn;
+						v.y += k[0] * sn + k[1] * cs;
+						v.diffuse = color;
+						v.u = k[2];
+						v.v = k[3];
+						queue.vertices.push_back(v);
+					}
+					RagEffects::RenderCommandData command{};
+					command.vertexCount = 4;
+					command.depthFlags = 1;
+					command.sourceBlend = part.blendSrc;
+					command.destinationBlend = part.blendDst;
+					command.textureId = uint32_t(tex);
+					command.primitiveType = 5;
+					queue.commands.push_back(command);
 				}
-				RagEffects::RenderCommandData command{};
-				command.vertexCount = 4;
-				command.depthFlags = 1;
-				command.sourceBlend = part.blendSrc;
-				command.destinationBlend = part.blendDst;
-				command.textureId = uint32_t(tex);
-				command.primitiveType = 5;
-				queue.commands.push_back(command);
 			}
 		}
 
@@ -1089,6 +1132,15 @@ namespace native_effects
 					{
 						part.type = Part::Type::Billboards;
 						readCommon();
+						part.frameTime = p.value("frameTime", 0);
+						for (auto& l : p.value("layers", json::array()))
+							part.colorLayers.push_back(uint32_t(std::stoul(l.get<std::string>(), nullptr, 16)));
+						part.spin = p.value("spin", 0.0f);
+						if (p.contains("pulse") && p["pulse"].is_array() && p["pulse"].size() == 2)
+						{
+							part.pulseSize = p["pulse"][0].get<float>();
+							part.pulseSizePeriod = std::max(1.0f, p["pulse"][1].get<float>());
+						}
 						if (p.contains("size") && p["size"].is_array() && p["size"].size() == 2)
 							part.sizeRange = { p["size"][0].get<float>(), p["size"][1].get<float>() };
 						else
@@ -1138,6 +1190,23 @@ namespace native_effects
 						mo.directions = m.value("directions", 0);
 						mo.rate = m.value("rate", 0.0f);
 						mo.respawn = m.value("respawn", false);
+						auto pair = [&](const char* name, Range& r) {
+							if (m.contains(name) && m[name].is_array() && m[name].size() == 2)
+								r = { m[name][0].get<float>(), m[name][1].get<float>() };
+						};
+						pair("driftRadius", mo.driftRadius);
+						pair("driftPeriod", mo.driftPeriod);
+						if (m.contains("blink") && m["blink"].is_object())
+						{
+							auto& b = m["blink"];
+							mo.blinkFirstUp = std::max(1, b.value("firstUp", 120));
+							mo.blinkDown = std::max(1, b.value("down", 30));
+							mo.blinkUp = std::max(1, b.value("up", 25));
+							if (b.contains("hold") && b["hold"].is_array() && b["hold"].size() == 2)
+								mo.blinkHold = { b["hold"][0].get<float>(), b["hold"][1].get<float>() };
+							if (b.contains("off") && b["off"].is_array() && b["off"].size() == 2)
+								mo.blinkOff = { b["off"][0].get<float>(), b["off"][1].get<float>() };
+						}
 						mo.delay = m.value("delay", 0);
 					}
 					if (billboards)

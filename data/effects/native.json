@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate; frameTime cycles the textures, layers draws each once per colour, spin and pulse turn and size them; motion drift and blink move and light them over long lives. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -981,6 +981,443 @@
 						"fadeIn": 0.16,
 						"fadeOut": 0.75
 					}
+				}
+			]
+		},
+		"946": {
+			"name": "white lights",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 3.4,
+					"color": "f0fafafa",
+					"motion": {
+						"count": 16,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-20,
+							20
+						],
+						"driftRadius": [
+							1.5,
+							3
+						],
+						"driftPeriod": [
+							150,
+							260
+						],
+						"blink": {
+							"firstUp": 120,
+							"hold": [
+								20,
+								120
+							],
+							"down": 30,
+							"off": [
+								30,
+								120
+							],
+							"up": 25
+						}
+					}
+				}
+			]
+		},
+		"713": {
+			"name": "yellow lights",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 3.4,
+					"color": "f0fafa0a",
+					"motion": {
+						"count": 16,
+						"startX": [
+							-20,
+							20
+						],
+						"startZ": [
+							-20,
+							20
+						],
+						"driftRadius": [
+							1.5,
+							3
+						],
+						"driftPeriod": [
+							150,
+							260
+						],
+						"blink": {
+							"firstUp": 120,
+							"hold": [
+								20,
+								120
+							],
+							"down": 30,
+							"off": [
+								30,
+								120
+							],
+							"up": 25
+						}
+					}
+				}
+			]
+		},
+		"714": {
+			"name": "yellow light",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 3.4,
+					"color": "f0fafa0a",
+					"motion": {
+						"count": 1,
+						"startX": [
+							0,
+							0
+						],
+						"startZ": [
+							0,
+							0
+						],
+						"driftRadius": [
+							1.5,
+							3
+						],
+						"driftPeriod": [
+							150,
+							260
+						],
+						"blink": {
+							"firstUp": 120,
+							"hold": [
+								20,
+								120
+							],
+							"down": 30,
+							"off": [
+								30,
+								120
+							],
+							"up": 25
+						},
+						"bob": [
+							-2.9,
+							0
+						],
+						"bobPeriod": 300
+					}
+				}
+			]
+		},
+		"690": {
+			"name": "red torch flame",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\torch_red01.bmp",
+						"effect\\torch_red02.bmp",
+						"effect\\torch_red03.bmp",
+						"effect\\torch_red04.bmp",
+						"effect\\torch_red05.bmp",
+						"effect\\torch_red06.bmp",
+						"effect\\torch_red07.bmp",
+						"effect\\torch_red08.bmp",
+						"effect\\torch_red09.bmp",
+						"effect\\torch_red10.bmp",
+						"effect\\torch_red11.bmp",
+						"effect\\torch_red12.bmp",
+						"effect\\torch_red13.bmp"
+					],
+					"size": 28.3,
+					"lift": 10,
+					"frameTime": 6,
+					"layers": [
+						"82ffffff",
+						"827dff7d",
+						"82969696",
+						"82323232",
+						"82339999"
+					],
+					"motion": {
+						"count": 1
+					}
+				}
+			]
+		},
+		"691": {
+			"name": "green torch flame",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\torch_green01.bmp",
+						"effect\\torch_green02.bmp",
+						"effect\\torch_green03.bmp",
+						"effect\\torch_green04.bmp",
+						"effect\\torch_green05.bmp",
+						"effect\\torch_green06.bmp",
+						"effect\\torch_green07.bmp",
+						"effect\\torch_green08.bmp",
+						"effect\\torch_green09.bmp",
+						"effect\\torch_green10.bmp",
+						"effect\\torch_green11.bmp",
+						"effect\\torch_green12.bmp",
+						"effect\\torch_green13.bmp"
+					],
+					"size": 28.3,
+					"lift": 10,
+					"frameTime": 6,
+					"layers": [
+						"82ffffff",
+						"827dff7d",
+						"82969696",
+						"82323232",
+						"82339999"
+					],
+					"motion": {
+						"count": 1
+					}
+				}
+			]
+		},
+		"696": {
+			"name": "violet torch flame",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\torch_violet01.bmp",
+						"effect\\torch_violet02.bmp",
+						"effect\\torch_violet03.bmp",
+						"effect\\torch_violet04.bmp",
+						"effect\\torch_violet05.bmp",
+						"effect\\torch_violet06.bmp",
+						"effect\\torch_violet07.bmp",
+						"effect\\torch_violet08.bmp",
+						"effect\\torch_violet09.bmp",
+						"effect\\torch_violet10.bmp",
+						"effect\\torch_violet11.bmp",
+						"effect\\torch_violet12.bmp",
+						"effect\\torch_violet13.bmp"
+					],
+					"size": 28.3,
+					"lift": 10,
+					"frameTime": 6,
+					"layers": [
+						"82ffffff",
+						"827dff7d",
+						"82969696",
+						"82323232",
+						"82339999"
+					],
+					"motion": {
+						"count": 1
+					}
+				}
+			]
+		},
+		"689": {
+			"name": "dust",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\dust01.bmp",
+						"effect\\dust02.bmp",
+						"effect\\dust03.bmp",
+						"effect\\dust04.bmp",
+						"effect\\dust05.bmp",
+						"effect\\dust06.bmp",
+						"effect\\dust07.bmp",
+						"effect\\dust08.bmp",
+						"effect\\dust09.bmp"
+					],
+					"size": 28.3,
+					"lift": 10,
+					"frameTime": 8,
+					"layers": [
+						"64ffffff",
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"motion": {
+						"count": 1
+					}
+				}
+			]
+		},
+		"693": {
+			"name": "glow",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\glow01.bmp"
+					],
+					"size": 42.4,
+					"pulse": [
+						2.1,
+						180
+					],
+					"spin": 0.5,
+					"motion": {
+						"count": 1
+					},
+					"layers": [
+						"32ffffff",
+						"327dff7d",
+						"32969696",
+						"32323232",
+						"32339999"
+					]
+				}
+			]
+		},
+		"694": {
+			"name": "glow 2",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\glow02.bmp"
+					],
+					"size": 42.4,
+					"pulse": [
+						2.1,
+						180
+					],
+					"spin": 0.5,
+					"motion": {
+						"count": 1
+					},
+					"layers": [
+						"32ffffff",
+						"327dff7d",
+						"32969696",
+						"32323232",
+						"32339999"
+					]
+				}
+			]
+		},
+		"701": {
+			"name": "glow 11",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\glow11.bmp"
+					],
+					"size": 42.4,
+					"pulse": [
+						2.1,
+						180
+					],
+					"spin": 0.5,
+					"motion": {
+						"count": 1
+					},
+					"color": "fa339999"
+				}
+			]
+		},
+		"702": {
+			"name": "glow 12",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"blend": [
+						5,
+						2
+					],
+					"textures": [
+						"effect\\glow12b .bmp"
+					],
+					"size": 42.4,
+					"pulse": [
+						2.1,
+						180
+					],
+					"spin": 0.5,
+					"motion": {
+						"count": 1
+					},
+					"layers": [
+						"32ffffff",
+						"327dff7d",
+						"32969696",
+						"32323232",
+						"32339999"
+					]
 				}
 			]
 		}
