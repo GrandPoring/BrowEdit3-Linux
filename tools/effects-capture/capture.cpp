@@ -2,13 +2,17 @@
 // from a fixed camera and writes what the DLL asked for and drew as JSON: the files and
 // textures it loaded, and for chosen frames its render queues (flags, commands, vertices).
 // The yardstick for the editor's own map effects (docs/adr/0021-native-map-effects.md).
+// With --native it runs the editor's own effects (data/effects/native.json) instead and
+// writes the same JSON, for compare.py to set the two side by side.
 //
 //   browedit_effects_capture --grf /path/data.grf [--grf ...] --effect 47 [--frames 90]
 //       [--dump 10,30,60] [--distance 80] [--pitch 45] [--out capture.json]
-//       [--dll data/RagEffects.dll] [--host build/ragfx-host.exe]
+//       [--dll data/RagEffects.dll] [--host build/ragfx-host.exe] [--native data/effects/native.json]
 //
 // The camera looks at the map's origin (0, 0, 0 in RSW coordinates, the centre of a
 // 40 x 40 tile map) from `distance` away at `pitch` degrees, 800 x 600, 45 degree view.
+#include <browedit/components/NativeEffects.h>
+#include <browedit/components/RagEffects.h>
 #include <browedit/platform/HostProcess.h>
 #include <browedit/platform/RagfxProtocol.h>
 #include <browedit/util/FileIO.h>
@@ -71,6 +75,118 @@ namespace
 		std::snprintf(b, sizeof(b), "%08x", v);
 		return b;
 	}
+
+	// What the editor's own effects asked for and drew (--native), in the DLL capture's shape.
+	struct NativeCapture
+	{
+		json files = json::array(), textures = json::array(), queues = json::array();
+		int textureIds = 100;
+		bool keepVertices = false;
+	};
+	NativeCapture native;
+
+	uint8_t* nativeGetData(int mode, const char* path, uint32_t* size)
+	{
+		std::istream* is = util::FileIO::open(std::string("data\\") + path);
+		native.files.push_back({ { "mode", mode }, { "path", util::gameToUtf8(path) }, { "found", is != nullptr } });
+		if (!is)
+			return nullptr;
+		std::stringstream ss;
+		ss << is->rdbuf();
+		delete is;
+		std::string data = ss.str();
+		*size = uint32_t(data.size());
+		auto* out = new uint8_t[data.size()];
+		std::memcpy(out, data.data(), data.size());
+		return out;
+	}
+	void nativeFreeData(uint8_t* data) { delete[] data; }
+	int nativeSpriteTexture(unsigned char*, int w, int h, int pixelSize, unsigned char*)
+	{
+		native.textures.push_back({ { "id", ++native.textureIds }, { "kind", "sprite" }, { "width", w }, { "height", h }, { "pixels", pixelSize } });
+		return native.textureIds;
+	}
+	int nativeTexture(const char* path, uint32_t* w, uint32_t* h, uint32_t* tw, uint32_t* th)
+	{
+		*w = *h = *tw = *th = 64;
+		native.textures.push_back({ { "id", ++native.textureIds }, { "path", util::gameToUtf8(path) }, { "kind", "file" } });
+		return native.textureIds;
+	}
+	bool nativeRequestInfo(int, char*, char*) { return false; }
+	void nativeRenderCompleted(RagEffects::RenderQueue* q, RagEffects::RenderCommandData* c, RagEffects::RenderVertex* v)
+	{
+		json queue = { { "type", q->type }, { "flags", q->flags }, { "discard", q->discardValue }, { "comparison", q->comparisonFunc },
+			{ "commands", json::array() }, { "vertexCount", q->numVertices } };
+		for (uint32_t i = 0; i < q->commandCount; i++)
+			queue["commands"].push_back({ { "vertices", c[i].vertexCount }, { "depth", c[i].depthFlags }, { "src", c[i].sourceBlend },
+				{ "dst", c[i].destinationBlend }, { "texture", (int32_t)c[i].textureId }, { "primitive", c[i].primitiveType } });
+		if (native.keepVertices)
+		{
+			queue["vertices"] = json::array();
+			for (uint32_t i = 0; i < q->numVertices && i < 4000; i++)
+				queue["vertices"].push_back({ v[i].x, v[i].y, v[i].z, v[i].rhw, hex(v[i].diffuse), v[i].u, v[i].v });
+		}
+		native.queues.push_back(queue);
+	}
+
+	int captureNative(const std::string& definitions, int effect, int frames, float distance, float pitch, const std::set<int>& dump, const std::string& out)
+	{
+		if (!native_effects::load(definitions))
+			return 1;
+		native_effects::setManualClock(true);
+		auto fx = native_effects::functions();
+		RagEffects::EngineCallbacks engine{ nativeFreeData, nativeGetData };
+		RagEffects::GameModeCallbacks callbacks{ nativeSpriteTexture, nativeTexture, nativeRenderCompleted, nativeRequestInfo };
+		int64_t gameMode = 1;
+		fx.SendCommand(RagEffects::C_INIT, nullptr);
+		fx.RegisterEngineCallbacks(&engine);
+		fx.SendCommand(RagEffects::C_CREATE_GAMEMODE, &gameMode);
+		fx.SendCommand(RagEffects::C_SET_ACTIVE_GAMEMODE, &gameMode);
+		fx.RegisterGameModeCallbacks(&callbacks);
+
+		json result, dumps = json::array(), stats = json::array();
+		result["effect"] = effect;
+		result["native"] = true;
+		result["camera"] = { { "distance", distance }, { "pitch", pitch }, { "width", Width }, { "height", Height }, { "fov", 45 } };
+		result["defaultLifetime"] = fx.GetDefaultLifetime(effect);
+		float matrix[16];
+		viewProjection(distance, pitch, matrix);
+		result["matrix"] = std::vector<float>(matrix, matrix + 16);
+		float centre[3] = { MapCentreX, 0, MapCentreZ };
+		int viewport[2] = { Width, Height };
+		bool launched = false;
+		for (int frame = 0; frame < frames; frame++)
+		{
+			fx.SendCommand(RagEffects::C_SET_ACTIVE_GAMEMODE, &gameMode);
+			fx.SendCommand(RagEffects::C_SET_BROWEDIT_CENTER, centre);
+			fx.SendCommand(RagEffects::C_SET_VIEW_PROJECTION_MAT, matrix);
+			fx.SendCommand(RagEffects::C_SET_VIEWPORT_SIZE, viewport);
+			native_effects::stepFrames(1);
+			int mode = 0;
+			fx.SendCommand(RagEffects::C_ON_PROGRESS, &mode);
+			if (!launched)
+			{
+				float params[4] = {};
+				fx.LaunchEffect(effect, 1, glm::vec3(0, 0, 0), params);
+				launched = true;
+			}
+			native.queues = json::array();
+			native.keepVertices = dump.count(frame) > 0;
+			fx.SendCommand(RagEffects::C_RENDER, nullptr);
+			stats.push_back({ { "frame", frame }, { "objects", fx.GetObjectCount() }, { "queues", native.queues.size() } });
+			if (dump.count(frame))
+				dumps.push_back({ { "frame", frame }, { "queues", native.queues } });
+		}
+		result["files"] = native.files;
+		result["textures"] = native.textures;
+		result["requests"] = json::array();
+		result["frames"] = stats;
+		result["dumps"] = dumps;
+		std::ofstream(out) << result.dump(1);
+		std::cout << "wrote " << out << " (native): " << native.files.size() << " files, " << native.textures.size() << " textures, " << dumps.size() << " dumped frames" << std::endl;
+		native_effects::reset();
+		return 0;
+	}
 }
 
 int main(int argc, char** argv)
@@ -79,7 +195,7 @@ int main(int argc, char** argv)
 	int effect = 47, frames = 90;
 	float distance = 80, pitch = 45;
 	std::set<int> dump = { 10, 30, 60 };
-	std::string out = "capture.json", dll = "data/RagEffects.dll", hostExe = "build/ragfx-host.exe";
+	std::string out = "capture.json", dll = "data/RagEffects.dll", hostExe = "build/ragfx-host.exe", nativeDefinitions;
 	for (int i = 1; i + 1 < argc; i += 2)
 	{
 		std::string a = argv[i], v = argv[i + 1];
@@ -91,6 +207,7 @@ int main(int argc, char** argv)
 		else if (a == "--out") out = v;
 		else if (a == "--dll") dll = v;
 		else if (a == "--host") hostExe = v;
+		else if (a == "--native") nativeDefinitions = v;
 		else if (a == "--dump")
 		{
 			dump.clear();
@@ -105,6 +222,8 @@ int main(int argc, char** argv)
 	for (auto& g : grfs)
 		util::FileIO::addGrf(g);
 	util::FileIO::end();
+	if (!nativeDefinitions.empty())
+		return captureNative(nativeDefinitions, effect, frames, distance, pitch, dump, out);
 
 	namespace fs = std::filesystem;
 	std::string wine = platform::HostProcess::findInPath("wine");

@@ -247,6 +247,8 @@ namespace native_effects
 					longest = std::max(longest, strAsset(mode, f).str->maxKeyFrame + 1);
 				return longest;
 			}
+			if (part.type != Part::Type::Sprite)
+				return 0;   // procedural parts last as long as the effect
 			Sprite& s = sprite(mode, part.file);
 			if (!s.loaded || s.act.actions.empty())
 				return 0;
