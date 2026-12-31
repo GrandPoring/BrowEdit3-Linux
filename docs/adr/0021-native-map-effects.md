@@ -69,4 +69,18 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
   its own size, one of its five colours per launch (`actions`).
 - 846 draws only black with additive blending in the DLL, so nothing shows: its
   definition has no parts.
+
+## Notes on closing 0.6
+
+- The last ids maps use: 0 and 9 (a hit's ring and sparkles, a cylinder of light), 4
+  (a lens flare a fraction of a unit wide in the DLL: no parts, like 846), and leaves
+  (333) and sakura (163), which no game map uses but maps can. All 38,674 effect objects
+  in the game's maps now draw natively; 64 ids.
+- Leaves and petals keep a fixed number falling, each at its own speed, and start again
+  at the top somewhere else when they reach `fallTo` (closed form, so any frame can be
+  drawn on its own); `spread` starts a burst's particles one after another. Moving
+  sprites pick one of `actions` per particle. The DLL places them around the camera's
+  view; the editor around the effect.
+- 946's lights now blink as the DLL's: lit about 60% of the time on average, dark about
+  28% (measured over 30 seconds; before, lit 46%).
 - Windows: native drawing is `BROWEDIT_RAGFX=native` for now, not a setting yet.

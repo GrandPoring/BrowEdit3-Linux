@@ -64,6 +64,11 @@ namespace native_effects
 			int blinkFirstUp = 0, blinkDown = 30, blinkUp = 25;
 			Range blinkHold, blinkOff;
 			int delay = 0;                 // frames before the first
+			float spread = 0;              // a burst's particles start one after another over this many frames
+			// Falling leaves: each falls at its speedUp (< 0) from startUp to this height, then
+			// starts again at the top somewhere else (startX, startZ picked anew). Off if unset.
+			bool hasFallTo = false;
+			float fallTo = 0;
 		};
 
 		// A waterfall's curtain: layers of segments scrolling down a plane, textures in turn.
@@ -347,9 +352,24 @@ namespace native_effects
 		// Where a moving particle is after `age` frames, and which way it heads (radians).
 		glm::vec3 particlePlace(const Motion& m, uint32_t seed, int i, float age, float& heading)
 		{
-			glm::vec3 p(m.startX.pick(random(seed, i, 1)), m.startUp.pick(random(seed, i, 2)), m.startZ.pick(random(seed, i, 3)));
+			// Falling to fallTo and starting again at the top: which fall this is, and how far
+			// into it (closed form, so any frame can be drawn on its own).
+			uint32_t placeSeed = seed;
+			float moving = age;
+			if (m.hasFallTo)
+			{
+				float top = m.startUp.pick(random(seed, i, 2)), speed = -m.speedUp.pick(random(seed, i, 5));
+				float span = std::max(1.0f, top - m.fallTo);
+				if (speed > 0)
+				{
+					float fall = std::floor(speed * age / span);
+					moving = age - fall * span / speed;
+					placeSeed = seed ^ (uint32_t(fall + 1) * 0x9E3779B1u);
+				}
+			}
+			glm::vec3 p(m.startX.pick(random(placeSeed, i, 1)), m.startUp.pick(random(seed, i, 2)), m.startZ.pick(random(placeSeed, i, 3)));
 			glm::vec3 v(m.speedX.pick(random(seed, i, 4)), m.speedUp.pick(random(seed, i, 5)), m.speedZ.pick(random(seed, i, 6)));
-			p += v * age;
+			p += v * moving;
 			heading = std::atan2(v.z, v.x);
 			if (m.wanderSpeed > 0)
 			{
@@ -411,8 +431,8 @@ namespace native_effects
 			int duration = part.duration > 0 ? part.duration : instanceDuration(mode, instance);
 			for (int i = 0; i < m.count; i++)
 			{
-				float t = float(age), life = float(std::max(1, duration));
-				if (t > life)
+				float t = float(age) - m.delay - (m.count > 0 ? m.spread * i / m.count : 0), life = float(std::max(1, duration));
+				if (t < 0 || t > life)
 					continue;
 				float f = t / life;
 				float alpha = particleAlpha(m, instance.seed, i, t, life);
@@ -424,7 +444,8 @@ namespace native_effects
 						continue;
 					float heading;
 					glm::vec3 place = base + glm::vec3(0, part.lift, 0) + particlePlace(m, instance.seed, i, tk, heading);
-					int action = launchAction;
+					int action = part.actions.empty() ? launchAction   // moving sprites: one of actions each
+						: part.actions[std::min(part.actions.size() - 1, size_t(random(instance.seed, i, 40) * part.actions.size()))];
 					if (m.directions > 0)
 						action = int(std::floor((heading / 6.2832f + 1.0f / (2 * m.directions)) * m.directions)) % m.directions;
 					if (action < 0)
@@ -799,7 +820,7 @@ namespace native_effects
 			float halfW = mode.viewport[0] / 2.0f, halfH = mode.viewport[1] / 2.0f;
 			for (int i = firstParticle; i <= lastParticle; i++)
 			{
-				float born = m.rate > 0 ? m.delay + i / m.rate : 0;
+				float born = m.rate > 0 ? m.delay + i / m.rate : m.spread * i / std::max(1, m.count);
 				float t = float(age) - born, myLife = life;
 				uint32_t seed = instance.seed;
 				if (m.respawn && m.rate <= 0)
@@ -1316,6 +1337,12 @@ namespace native_effects
 								mo.blinkOff = { b["off"][0].get<float>(), b["off"][1].get<float>() };
 						}
 						mo.delay = m.value("delay", 0);
+						mo.spread = m.value("spread", 0.0f);
+						if (m.contains("fallTo") && m["fallTo"].is_number())
+						{
+							mo.hasFallTo = true;
+							mo.fallTo = m["fallTo"].get<float>();
+						}
 					}
 					if (billboards)
 					{

@@ -162,8 +162,8 @@ RagEffects' own interface that draws from `data/effects/native.json`: sprites (t
 smoke, fireflies, ghost, bats), STR animations (bubbles), and procedural parts measured
 from the DLL's output (waterfall curtains, light beams, rising rings, billboards with
 texture cycling, colour layers, spin, drift and blinking; planes for magic circles and
-small cascades). 59 ids: with the `.lub` emitters of M18, 99.97% of the effect objects in
-the game's maps (all but 12, three skill-hit effects placed on maps); the rest stay markers.
+small cascades; falling leaves and petals). 64 ids: with the `.lub` emitters of M18, every
+effect object in the game's maps (38,674); other ids stay markers.
 Maps keep the game's effect ids and files: native drawing is only the editor's preview.
 The yardstick is `browedit_effects_capture --native` with `tools/effects-capture/compare.py`
 rather than a separate tool. EffectTable.json's parts weren't needed: the ids maps use
