@@ -2105,6 +2105,307 @@
 					"lift": 0
 				}
 			]
+		},
+		"703": {
+			"name": "light fountain",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\alpha_upper.tga"
+					],
+					"radii": [
+						11.8
+					],
+					"height": 40,
+					"flare": -9,
+					"sides": 10,
+					"riseStart": 0,
+					"riseFrames": 1,
+					"stagger": 0,
+					"fallStart": 2000000000,
+					"color": "1ee6ffe6",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\alpha_upper.tga"
+					],
+					"radii": [
+						13.8
+					],
+					"height": 40,
+					"flare": -10.7,
+					"sides": 10,
+					"riseStart": 0,
+					"riseFrames": 1,
+					"stagger": 0,
+					"fallStart": 2000000000,
+					"color": "1ee6ffe6",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\alpha_upper.tga"
+					],
+					"radii": [
+						15.5
+					],
+					"height": 40,
+					"flare": -12.1,
+					"sides": 10,
+					"riseStart": 0,
+					"riseFrames": 1,
+					"stagger": 0,
+					"fallStart": 2000000000,
+					"color": "1ee6ffe6",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 3.4,
+					"color": "64ffffff",
+					"blend": [
+						5,
+						2
+					],
+					"duration": 90,
+					"motion": {
+						"rate": 0.18,
+						"startUp": [
+							28,
+							38
+						],
+						"startX": [
+							-5,
+							5
+						],
+						"startZ": [
+							-5,
+							5
+						],
+						"speedUp": [
+							-0.15,
+							-0.05
+						],
+						"fadeIn": 0.1,
+						"fadeOut": 0.5
+					}
+				}
+			]
+		},
+		"710": {
+			"name": "green orb",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\b.bmp"
+					],
+					"size": 13.3,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\glow02.bmp"
+					],
+					"size": 14.0,
+					"spin": 0.5,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\glow02.bmp"
+					],
+					"size": 11.9,
+					"spin": -0.5,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 3.4,
+					"color": "ff467864",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 16,
+						"startX": [
+							-3,
+							3
+						],
+						"startZ": [
+							-3,
+							3
+						],
+						"driftRadius": [
+							0.5,
+							1.5
+						],
+						"driftPeriod": [
+							100,
+							200
+						]
+					}
+				}
+			]
+		},
+		"712": {
+			"name": "red orb",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\b.bmp"
+					],
+					"size": 13.3,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\glow03.bmp"
+					],
+					"size": 14.0,
+					"spin": 0.5,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\glow03.bmp"
+					],
+					"size": 11.9,
+					"spin": -0.5,
+					"layers": [
+						"647dff7d",
+						"64969696",
+						"64323232",
+						"64339999"
+					],
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\whitelight.tga"
+					],
+					"size": 1.1,
+					"color": "fffa4664",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 8,
+						"startX": [
+							-3,
+							3
+						],
+						"startZ": [
+							-3,
+							3
+						],
+						"driftRadius": [
+							0.5,
+							1.5
+						],
+						"driftPeriod": [
+							100,
+							200
+						]
+					}
+				}
+			]
 		}
 	}
 }
