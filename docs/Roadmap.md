@@ -147,12 +147,15 @@ editor draws. So it can run in another process.
   looks like. (Not needed.)
 - Done: `tools/ragfx-host/host.cpp`, `platform/HostProcess`, the shared
   `platform/RagfxProtocol.h`, the hosted path in `RagEffects.cpp`
-  (`BROWEDIT_RAGFX=off` turns it off, `BROWEDIT_WINEPREFIX` picks the prefix,
+  (optional, off by default: the settings' "Effect previews under Wine", or
+  `BROWEDIT_RAGFX=wine` / `off` for one run; `BROWEDIT_WINEPREFIX` picks the prefix,
   `BROWEDIT_RAGFX_DEBUG=1` counts messages); tests in `tests/test_ragfx.cpp`, the last one
   the DLL drawing waterfall 349 under Wine. On the way: `objects.add_effect` never
   registered the effect with the map's effect renderer, so it stayed a marker, and its
   repeat time 0 started it again every frame; now registered, and the effect's own repeat
-  time by default, as the object picker.
+  time by default, as the object picker. After the first try by hand: one game mode per
+  id in the host (all maps shared one, and closing the picker's preview crashed the DLL),
+  a crash report instead of Wine's dialog, and Wine made opt-in.
 
 ### M17: effects over remote commands
 

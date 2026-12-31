@@ -141,128 +141,201 @@ TEST_CASE("HostProcess passes environment variables and finds programs in PATH")
 	CHECK(std::string(payload.begin(), payload.end()) == "abcd");
 }
 
-// The real thing: data/RagEffects.dll in ragfx-host.exe under Wine, launching waterfall 349
-// (it needs no game files), until a frame with vertices comes back. Skipped without Wine
-// or the host (built only when MinGW-w64 is installed).
-TEST_CASE("RagEffects.dll draws an effect through ragfx-host.exe under Wine")
+// The real thing: data/RagEffects.dll in ragfx-host.exe under Wine, answering its callbacks
+// as the editor would (no files, textures 64 x 64). Skipped without Wine or the host (built
+// only when MinGW-w64 is installed). Waterfall 349 needs no game files.
+namespace
 {
-	namespace fs = std::filesystem;
-	std::string wine = platform::HostProcess::findInPath("wine");
-	fs::path exe = fs::path(BROWEDIT_BINARY_DIR) / "ragfx-host.exe";
-	fs::path dll = fs::path(BROWEDIT_SOURCE_DIR) / "data" / "RagEffects.dll";
-	if (wine.empty() || !fs::exists(exe) || !fs::exists(dll))
+	struct WineRagEffects
+	{
+		platform::HostProcess host;
+		bool ready = false;
+		int textures = 0, frames = 0, vertices = 0;   // vertices: in the frames since the last count reset
+
+		WineRagEffects()
+		{
+			namespace fs = std::filesystem;
+			std::string wine = platform::HostProcess::findInPath("wine");
+			fs::path exe = fs::path(BROWEDIT_BINARY_DIR) / "ragfx-host.exe";
+			fs::path dll = fs::path(BROWEDIT_SOURCE_DIR) / "data" / "RagEffects.dll";
+			if (wine.empty() || !fs::exists(exe) || !fs::exists(dll))
+				return;
+			std::string windowsDll = "Z:" + dll.string();
+			for (char& c : windowsDll)
+				if (c == '/')
+					c = '\\';
+			std::string prefix = (fs::path(BROWEDIT_BINARY_DIR) / "wineprefix").string();
+			fs::create_directories(prefix);
+			REQUIRE(host.start({ wine, exe.string(), windowsDll }, { { "WINEPREFIX", prefix }, { "WINEDEBUG", "-all" }, { "WINEDLLOVERRIDES", "mscoree=;mshtml=" } }));
+			uint32_t type;
+			std::vector<uint8_t> payload;
+			REQUIRE(host.receive(type, payload, 180000));
+			REQUIRE(type == static_cast<uint32_t>(Msg::Hello));
+			ragfx::Reader r(payload);
+			CHECK(r.get<uint32_t>() == ragfx::ProtocolVersion);
+			bool loaded = r.get<uint8_t>() != 0;
+			std::string error = r.getString();
+			INFO(error);
+			REQUIRE(loaded);
+			ready = true;
+		}
+		~WineRagEffects()
+		{
+			if (ready)
+				call(Msg::Quit, {});
+		}
+
+		int32_t call(Msg msg, const ragfx::Writer& args)
+		{
+			uint32_t type;
+			std::vector<uint8_t> payload;
+			REQUIRE(host.send(args.message(msg)));
+			for (;;)
+			{
+				REQUIRE(host.receive(type, payload, 20000));
+				ragfx::Reader r(payload);
+				switch (static_cast<Msg>(type))
+				{
+				case Msg::Return: return r.get<int32_t>();
+				case Msg::GetData: REQUIRE(host.send(ragfx::Writer().put<uint8_t>(0).putBlob(nullptr, 0).message(Msg::ReplyGetData))); break;
+				case Msg::CreateTexture:
+					textures++;
+					REQUIRE(host.send(ragfx::Writer().put<int32_t>(textures).put<uint32_t>(64).put<uint32_t>(64).put<uint32_t>(64).put<uint32_t>(64).message(Msg::ReplyCreateTexture)));
+					break;
+				case Msg::CreateSpriteTexture: REQUIRE(host.send(ragfx::Writer().put<int32_t>(++textures).message(Msg::ReplyCreateSpriteTexture))); break;
+				case Msg::RequestInfo: {
+					int requestType = r.get<int32_t>();
+					std::vector<uint8_t> zeros(ragfx::requestInfoOutputSize(requestType));
+					REQUIRE(host.send(ragfx::Writer().put<uint8_t>(1).putBytes(zeros.data(), zeros.size()).message(Msg::ReplyRequestInfo)));
+					break;
+				}
+				case Msg::RenderCompleted: {
+					REQUIRE(payload.size() >= ragfx::QueueHeaderSize);
+					uint32_t counts[2];
+					std::memcpy(counts, payload.data() + 16, sizeof(counts));
+					CHECK(payload.size() == ragfx::QueueHeaderSize + counts[0] * ragfx::CommandSize + counts[1] * ragfx::VertexSize);
+					frames++;
+					vertices += static_cast<int>(counts[1]);
+					break;
+				}
+				default: FAIL("unexpected message " << type);
+				}
+			}
+		}
+		int32_t command(int c, const void* data, size_t size) { return call(Msg::SendCommand, ragfx::Writer().put<int32_t>(c).putBytes(data, size)); }
+
+		// What the editor's effect renderer does for a map: its own game mode, with callbacks.
+		void createGameMode(int64_t id)
+		{
+			command(16, &id, 8);
+			command(17, &id, 8);
+			call(Msg::RegisterGameModeCallbacks, {});
+		}
+		// One frame of a game mode, as the renderer draws a map: launching effect 349 as uid
+		// `launch` if given; true if the DLL stepped.
+		bool frame(int64_t gameMode, int launch = 0)
+		{
+			// A camera 80 up and 80 back from the origin, looking at it: perspective (45 degrees,
+			// 4:3) times look-at times a flip of y, column-major, as the editor sends it.
+			float matrix[16];
+			float ex = 0, ey = 80, ez = -80, f = 1.0f / std::tan(0.3927f), aspect = 800.0f / 600, n = 1, far = 5000;
+			float fx = -ex, fy = -ey, fz = -ez, l = std::sqrt(fx * fx + fy * fy + fz * fz);
+			fx /= l; fy /= l; fz /= l;
+			float sx = -fz, sy = 0, sz = fx;
+			l = std::sqrt(sx * sx + sy * sy + sz * sz);
+			sx /= l; sy /= l; sz /= l;
+			float ux = sy * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sy * fx;
+			float view[16] = { sx, ux, -fx, 0,  -sy, -uy, fy, 0,  sz, uz, -fz, 0,
+				-(sx * ex + sy * ey + sz * ez), -(ux * ex + uy * ey + uz * ez), fx * ex + fy * ey + fz * ez, 1 };
+			float projection[16] = { f / aspect, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0 };
+			for (int c = 0; c < 4; c++)
+				for (int r = 0; r < 4; r++)
+				{
+					float sum = 0;
+					for (int k = 0; k < 4; k++)
+						sum += projection[k * 4 + r] * view[c * 4 + k];
+					matrix[c * 4 + r] = sum;
+				}
+			float camera[6] = { 0, -45, 0.785f, 0.49f, 5000, 50 };
+			float centre[3] = { 0, 0, 0 };
+			int viewport[2] = { 800, 600 };
+			command(17, &gameMode, 8);
+			command(4, centre, sizeof(centre));
+			command(1, camera, sizeof(camera));
+			command(2, matrix, sizeof(matrix));
+			command(5, viewport, sizeof(viewport));
+			int mode = 0;
+			bool stepped = command(14, &mode, 4) != 0;
+			if (stepped && launch)
+				call(Msg::LaunchEffect, ragfx::Writer().put<int32_t>(349).put<int32_t>(launch).put<float>(0).put<float>(0).put<float>(0)
+					.put<float>(0).put<float>(0).put<float>(0).put<float>(0));
+			command(13, nullptr, 0);
+			std::this_thread::sleep_for(std::chrono::milliseconds(16));   // the DLL steps by the clock
+			return stepped;
+		}
+	};
+}
+
+TEST_CASE("RagEffects.dll draws an effect through ragfx-host.exe under Wine, each map's in its own game mode")
+{
+	WineRagEffects fx;
+	if (!fx.ready)
 	{
 		MESSAGE("skipped: needs wine, ragfx-host.exe in the build folder and data/RagEffects.dll");
 		return;
 	}
-	std::string windowsDll = "Z:" + dll.string();
-	for (char& c : windowsDll)
-		if (c == '/')
-			c = '\\';
-	std::string prefix = (fs::path(BROWEDIT_BINARY_DIR) / "wineprefix").string();
-	fs::create_directories(prefix);
+	fx.command(8, nullptr, 0);   // C_INIT
+	fx.call(Msg::RegisterEngineCallbacks, {});
+	// Two maps open, as two effect renderers: the waterfall only on the first.
+	fx.createGameMode(1111);
+	fx.createGameMode(2222);
+	bool launched = false;
+	for (int i = 0; i < 240 && fx.vertices == 0; i++)
+		if (fx.frame(1111, launched ? 0 : 1))
+			launched = true;
+	CHECK(fx.textures > 0);
+	CHECK(fx.frames > 0);
+	CHECK(fx.vertices > 0);
 
-	platform::HostProcess host;
-	REQUIRE(host.start({ wine, exe.string(), windowsDll }, { { "WINEPREFIX", prefix }, { "WINEDEBUG", "-all" }, { "WINEDLLOVERRIDES", "mscoree=;mshtml=" } }));
-	uint32_t type;
-	std::vector<uint8_t> payload;
-	REQUIRE(host.receive(type, payload, 180000));
-	REQUIRE(type == static_cast<uint32_t>(Msg::Hello));
-	{
-		ragfx::Reader r(payload);
-		CHECK(r.get<uint32_t>() == ragfx::ProtocolVersion);
-		bool loaded = r.get<uint8_t>() != 0;
-		std::string error = r.getString();
-		INFO(error);
-		REQUIRE(loaded);
-	}
+	// The second map has no effects: nothing of the first's may show there.
+	fx.vertices = 0;
+	for (int i = 0; i < 30; i++)
+		fx.frame(2222);
+	CHECK(fx.vertices == 0);
+	fx.vertices = 0;
+	for (int i = 0; i < 30; i++)
+		fx.frame(1111);
+	CHECK(fx.vertices > 0);
+}
 
-	int frames = 0, vertices = 0, textures = 0;
-	// A call, answering callbacks as the editor would (no files, textures 64 x 64).
-	auto call = [&](Msg msg, const ragfx::Writer& args) -> int32_t {
-		REQUIRE(host.send(args.message(msg)));
-		for (;;)
-		{
-			REQUIRE(host.receive(type, payload, 20000));
-			ragfx::Reader r(payload);
-			switch (static_cast<Msg>(type))
-			{
-			case Msg::Return: return r.get<int32_t>();
-			case Msg::GetData: REQUIRE(host.send(ragfx::Writer().put<uint8_t>(0).putBlob(nullptr, 0).message(Msg::ReplyGetData))); break;
-			case Msg::CreateTexture:
-				textures++;
-				REQUIRE(host.send(ragfx::Writer().put<int32_t>(textures).put<uint32_t>(64).put<uint32_t>(64).put<uint32_t>(64).put<uint32_t>(64).message(Msg::ReplyCreateTexture)));
-				break;
-			case Msg::CreateSpriteTexture: REQUIRE(host.send(ragfx::Writer().put<int32_t>(++textures).message(Msg::ReplyCreateSpriteTexture))); break;
-			case Msg::RequestInfo: {
-				int requestType = r.get<int32_t>();
-				std::vector<uint8_t> zeros(ragfx::requestInfoOutputSize(requestType));
-				REQUIRE(host.send(ragfx::Writer().put<uint8_t>(1).putBytes(zeros.data(), zeros.size()).message(Msg::ReplyRequestInfo)));
-				break;
-			}
-			case Msg::RenderCompleted: {
-				REQUIRE(payload.size() >= ragfx::QueueHeaderSize);
-				uint32_t counts[2];
-				std::memcpy(counts, payload.data() + 16, sizeof(counts));
-				CHECK(payload.size() == ragfx::QueueHeaderSize + counts[0] * ragfx::CommandSize + counts[1] * ragfx::VertexSize);
-				frames++;
-				vertices += static_cast<int>(counts[1]);
-				break;
-			}
-			default: FAIL("unexpected message " << type);
-			}
-		}
-	};
-	auto command = [&](int c, const void* data, size_t size) { return call(Msg::SendCommand, ragfx::Writer().put<int32_t>(c).putBytes(data, size)); };
+// The object picker's effect preview makes a game mode of its own and destroys it when it
+// closes; the map's game mode, and its effects, must live on.
+TEST_CASE("destroying one game mode under Wine leaves the others drawing")
+{
+	WineRagEffects fx;
+	if (!fx.ready)
+	{
+		MESSAGE("skipped: needs wine, ragfx-host.exe in the build folder and data/RagEffects.dll");
+		return;
+	}
+	fx.command(8, nullptr, 0);
+	fx.call(Msg::RegisterEngineCallbacks, {});
+	fx.createGameMode(1111);
+	bool launched = false;
+	for (int i = 0; i < 240 && fx.vertices == 0; i++)
+		if (fx.frame(1111, launched ? 0 : 1))
+			launched = true;
+	REQUIRE(fx.vertices > 0);
 
-	command(8, nullptr, 0);                                    // C_INIT
-	call(Msg::RegisterEngineCallbacks, {});
-	int64_t gameMode = 1234;
-	command(16, &gameMode, 8);                                 // create and activate a game mode
-	command(17, &gameMode, 8);
-	call(Msg::RegisterGameModeCallbacks, {});
-	// A camera 80 up and 80 back from the origin, looking at it: perspective (45 degrees, 4:3)
-	// times look-at times a flip of y, column-major, as the editor sends it.
-	float matrix[16];
-	{
-		float ex = 0, ey = 80, ez = -80, f = 1.0f / std::tan(0.3927f), aspect = 800.0f / 600, n = 1, far = 5000;
-		float fx = -ex, fy = -ey, fz = -ez, l = std::sqrt(fx * fx + fy * fy + fz * fz);
-		fx /= l; fy /= l; fz /= l;
-		float sx = -fz, sy = 0, sz = fx;
-		l = std::sqrt(sx * sx + sy * sy + sz * sz);
-		sx /= l; sy /= l; sz /= l;
-		float ux = sy * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sy * fx;
-		float view[16] = { sx, ux, -fx, 0,  -sy, -uy, fy, 0,  sz, uz, -fz, 0,
-			-(sx * ex + sy * ey + sz * ez), -(ux * ex + uy * ey + uz * ez), fx * ex + fy * ey + fz * ez, 1 };
-		float projection[16] = { f / aspect, 0, 0, 0,  0, f, 0, 0,  0, 0, (far + n) / (n - far), -1,  0, 0, 2 * far * n / (n - far), 0 };
-		for (int c = 0; c < 4; c++)
-			for (int r = 0; r < 4; r++)
-			{
-				float sum = 0;
-				for (int k = 0; k < 4; k++)
-					sum += projection[k * 4 + r] * view[c * 4 + k];
-				matrix[c * 4 + r] = sum;
-			}
-	}
-	float camera[6] = { 0, -45, 0.785f, 0.49f, 5000, 50 };
-	float centre[3] = { 0, 0, 0 };
-	int viewport[2] = { 800, 600 };
-	for (int frame = 0; frame < 240 && vertices == 0; frame++)
-	{
-		command(17, &gameMode, 8);
-		command(4, centre, sizeof(centre));
-		command(1, camera, sizeof(camera));
-		command(2, matrix, sizeof(matrix));
-		command(5, viewport, sizeof(viewport));
-		int mode = 0;
-		if (command(14, &mode, 4) && frame % 60 == 0)        // C_ON_PROGRESS, then launch every second
-			call(Msg::LaunchEffect, ragfx::Writer().put<int32_t>(349).put<int32_t>(1).put<float>(0).put<float>(0).put<float>(0)
-				.put<float>(0).put<float>(0).put<float>(0).put<float>(0));
-		command(13, nullptr, 0);                               // C_RENDER
-		std::this_thread::sleep_for(std::chrono::milliseconds(16));   // the DLL steps by the clock
-	}
-	CHECK(textures > 0);
-	CHECK(frames > 0);
-	CHECK(vertices > 0);
-	call(Msg::Quit, {});
+	int64_t preview = 3333;
+	fx.createGameMode(preview);
+	for (int i = 0; i < 10; i++)
+		fx.frame(preview);
+	fx.command(17, &preview, 8);
+	fx.command(18, &preview, 8);   // C_DESTROY_GAMEMODE
+
+	fx.vertices = 0;
+	for (int i = 0; i < 60; i++)
+		fx.frame(1111);
+	CHECK(fx.vertices > 0);
 }

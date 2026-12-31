@@ -32,6 +32,7 @@
 #include <browedit/components/Rsw.h>
 #include <browedit/components/Gat.h>
 #include <browedit/components/Gnd.h>
+#include <browedit/components/RagEffects.h>
 #include <browedit/components/RsmRenderer.h>
 #include <browedit/components/LubSkyMap.h>
 #include <browedit/util/FileIO.h>
@@ -469,6 +470,7 @@ void BrowEdit::configBegin()
 	}
 
 	gl::Texture::defaultEnableMipmap = config.enableMipmaping;
+	RagEffects::wineAllowed = config.effectsUnderWine;
 }
 
 

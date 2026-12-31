@@ -10,6 +10,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <map>
+#include <memory>
 #include <vector>
 
 #include "../../browedit/platform/RagfxProtocol.h"
@@ -37,6 +39,7 @@ namespace
 	int (*GetResourceNames)(unsigned char*) = nullptr;
 
 	HANDLE in, out;
+	std::map<int64_t, std::unique_ptr<int64_t>> gameModeIds;   // see SendCommand below
 
 	bool readAll(void* data, DWORD size)
 	{
@@ -179,8 +182,30 @@ namespace
 	}
 }
 
+namespace
+{
+	HMODULE effectsDll = nullptr;
+
+	// A crash in the DLL: say where on stderr (the editor's log) and end, instead of Wine's
+	// crash dialog, which would keep the host alive while the editor waits for an answer.
+	LONG WINAPI crashed(EXCEPTION_POINTERS* info)
+	{
+		auto* record = info->ExceptionRecord;
+		auto address = reinterpret_cast<uintptr_t>(record->ExceptionAddress);
+		auto base = reinterpret_cast<uintptr_t>(effectsDll);
+		std::fprintf(stderr, "ragfx-host: crashed, exception %08lx at %p (RagEffects.dll+%llx)\n",
+			static_cast<unsigned long>(record->ExceptionCode), record->ExceptionAddress,
+			static_cast<unsigned long long>(address >= base ? address - base : 0));
+		std::fflush(stderr);
+		ExitProcess(4);
+		return EXCEPTION_EXECUTE_HANDLER;
+	}
+}
+
 int main(int argc, char** argv)
 {
+	SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+	SetUnhandledExceptionFilter(crashed);
 	in = GetStdHandle(STD_INPUT_HANDLE);
 	out = GetStdHandle(STD_OUTPUT_HANDLE);
 	// The DLL prints to stdout ("Initialized RagEffects engine"), which would break the
@@ -190,6 +215,7 @@ int main(int argc, char** argv)
 
 	std::string error;
 	HMODULE dll = argc > 1 ? LoadLibraryA(argv[1]) : nullptr;
+	effectsDll = dll;
 	if (argc < 2)
 		error = "usage: ragfx-host.exe <path to RagEffects.dll>";
 	else if (!dll)
@@ -218,7 +244,20 @@ int main(int argc, char** argv)
 			if (size > sizeof(message))
 				size = sizeof(message);
 			std::memcpy(message, r.at, size);
-			result.put<int32_t>(SendCommand(command, size ? message : nullptr) ? 1 : 0);
+			void* argument = size ? message : nullptr;
+			// The DLL tells game modes apart by the address of their id, not its value (the
+			// editor passes the address of each map's renderer's own id): give every id its
+			// own address for as long as the host runs, or all maps share one game mode.
+			if ((command == 16 || command == 17 || command == 18) && size == sizeof(int64_t))
+			{
+				int64_t id;
+				std::memcpy(&id, message, sizeof(id));
+				auto& slot = gameModeIds[id];
+				if (!slot)
+					slot = std::make_unique<int64_t>(id);
+				argument = slot.get();
+			}
+			result.put<int32_t>(SendCommand(command, argument) ? 1 : 0);
 			break;
 		}
 		case Msg::LaunchEffect: {
