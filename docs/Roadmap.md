@@ -1,7 +1,7 @@
 # Roadmap
 
-Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16 done
-on `feature/ragfx-host`. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16 done;
+replanned around native map effects (M17). Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
 with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
@@ -113,55 +113,84 @@ Rough effort: M11 two or three sessions; M12 two; M13 one or two; M14 two; M15 o
 ## 0.6: effects, and the gaps from building whole maps
 
 Maps built over remote commands in 0.5 look finished, except for what moves: torches,
-chimney smoke, waterfalls, mist, falling leaves. The game's maps rely on them. The editor
-can place effects, but on Linux it can't show the game's own effects (RagEffects is a
-closed Windows library), it skips compiled `.lub` effect scripts (GrfCL is a Windows
+chimney smoke, mist, fireflies, bubbles. The game's maps rely on them. The editor can
+place effects, but on Linux it shows the game's own effects only as markers (RagEffects
+is a closed Windows library), it skips compiled `.lub` effect scripts (GrfCL is a Windows
 tool), and remote commands can neither find an effect by what it looks like nor set up a
 particle emitter. Building a 288 x 288 race map also left a few gaps in the commands.
 
+Replanned after M16 ([ADR 0021](adr/0021-native-map-effects.md)): running the Windows
+library under Wine works, but Wine for one part of a native editor is a heavy
+dependency. The editor draws map effects itself; Wine stays an option and the yardstick.
+
+What maps use, counted in the game's `data.grf` (1,055 maps, about 33,600 effect
+objects, 30 ids): particle emitters (974) 67%, torch (47) 12%, fireflies (45) 7%, bubbles
+(109) 4%, smoke (44) 3%; with bash sparks (1), forest lights (307, 322 to 324), the
+Niflheim ghost and bats (358 to 360) and popping bubbles (199), 99%. Waterfalls (349 to
+356) are almost unused.
+
 What there is: effects as markers; `objects.add_effect` by id; particle emitters
 (`LubRenderer`) and `.str` animations drawn by the editor itself; the game's effect list
-in `data/EffectTable.json` and `data/effects/effects.json` (id, name, description: 47
-torch, 44 and 373 smoke, 349 to 356 waterfalls, 333 autumn leaves, 163 sakura, 233 fog).
+in `data/effects/effects.json` (id, name, description) and `data/EffectTable.json` (how
+many are drawn: SPR sprites, STR animations, 2D and 3D quads, with their files).
 
-### M16: the game's effects on Linux (RagEffects under Wine) (done)
+### M16: RagEffects under Wine, optional (done)
 
-`RagEffects.dll` (64-bit) draws nothing itself: it imports no OpenGL, takes commands
-(camera, viewport, launch an effect at a place), asks the editor for heights and files
-through callbacks, and hands back a render queue (quads, textures, blend flags) that the
-editor draws. So it can run in another process.
+`RagEffects.dll` draws nothing itself: it takes commands, asks the editor for files and
+heights through callbacks, and hands back a render queue the editor draws. So it runs in
+another process: `ragfx-host.exe` (MinGW-w64) loads it under Wine and serves it over
+stdin and stdout; on Linux `RagEffects` is its client behind the same interface
+([ADR 0020](adr/0020-rageffects-under-wine.md)).
 
-- Spike (done 2026-12-30, [ADR 0020](adr/0020-rageffects-under-wine.md)): it runs under
-  Wine 9 with Wine's own runtime; waterfall 349 draws with no files, torch 47 with its
-  sprite from the GRF. The fallback below isn't needed.
-- `ragfx-host.exe`: a small open program, built with MinGW-w64 in CI, that loads the DLL
-  and serves its 16 functions over a local socket, with the render queue in shared
-  memory. Callbacks (GAT and GND heights, server coordinates, ground vertices, resources
-  from the GRFs) go back to the editor, which answers them.
-- On Linux, `RagEffects` becomes a client of the host with the same interface, so
-  `RswEffectRenderer` and the effect picker don't change. The editor starts the host
-  with `wine` when the DLL and the host are found; without Wine, or if the host dies,
-  effects stay markers, as now, and the log says why once.
-- Fallback if Wine fails: draw the effects maps use most (torch, smoke, waterfalls,
-  leaves, fog) with the editor's own emitter and STR code, from a table of what each
-  looks like. (Not needed.)
-- Done: `tools/ragfx-host/host.cpp`, `platform/HostProcess`, the shared
-  `platform/RagfxProtocol.h`, the hosted path in `RagEffects.cpp`
-  (optional, off by default: the settings' "Effect previews under Wine", or
+- Optional, off by default: the settings' "Effect previews under Wine", or
   `BROWEDIT_RAGFX=wine` / `off` for one run; `BROWEDIT_WINEPREFIX` picks the prefix,
-  `BROWEDIT_RAGFX_DEBUG=1` counts messages); tests in `tests/test_ragfx.cpp`, the last one
-  the DLL drawing waterfall 349 under Wine. On the way: `objects.add_effect` never
-  registered the effect with the map's effect renderer, so it stayed a marker, and its
-  repeat time 0 started it again every frame; now registered, and the effect's own repeat
-  time by default, as the object picker. After the first try by hand: one game mode per
-  id in the host (all maps shared one, and closing the picker's preview crashed the DLL),
-  a crash report instead of Wine's dialog, and Wine made opt-in.
+  `BROWEDIT_RAGFX_DEBUG=1` counts messages. When on, the DLL draws all effects, as on
+  Windows; it's never mixed with the native drawing below.
+- Fixed after the first try by hand: one game mode per id in the host (all maps shared
+  one, and closing the picker's preview crashed the DLL); a crash prints its exception
+  instead of Wine's dialog. Also `objects.add_effect` now registers the effect with the
+  map's effect renderer (it stayed a marker) and takes the effect's own repeat time.
+- Tests in `tests/test_ragfx.cpp`: the messages, the helper process, and the DLL drawing
+  waterfall 349, two maps apart, and surviving a closed preview.
 
-### M17: effects over remote commands
+### M17: the game's map effects, drawn by the editor
+
+- A reader for the game's sprites (`.spr` palettes and images, `.act` actions and
+  frames) and a renderer for them facing the camera, with their frame timing and blend
+  modes. Torches and many map effects are sprites; the editor can't read them today.
+- A native effect for each id from `data/EffectTable.json`'s parts the editor can draw:
+  SPR (the new renderer), STR (`StrRenderer`), 2D and 3D quads; one effect can combine
+  several, as the table does.
+- Hand-made definitions, in a data file next to the table, for the ids maps use that the
+  table leaves to the client's code: smoke 44, fireflies 45, forest lights, the Niflheim
+  ghost and bats, light pillars; each made from emitters and sprites to look like the
+  game's.
+- In order of use: torch, fireflies, bubbles, smoke first; then the rest of the 99%.
+  Ids with no native effect stay markers, and the log lists them once per map.
+- `RswEffectRenderer` draws native effects on Linux by default; on Windows the DLL stays
+  the default, with native as a setting, so both can be compared there too.
+- The yardstick: `tools/effects-compare` draws an effect natively and through the DLL
+  (under Wine on Linux) from the same camera and time, side by side with a difference
+  score, for each id in the list. Used while making the definitions and in tests.
+
+### M18: compiled `.lub` effect scripts without GrfCL
+
+The game's effect scripts are Lua 5.1 bytecode holding data only (a table of emitters).
+They set up the particle emitters (974), two thirds of all map effects. The editor
+embeds Lua 5.2, which can't load 5.1 bytecode, and decompiling needs GrfCL.
+
+- A reader for Lua 5.1 bytecode data files: header, constants, and the few instructions a
+  table constructor uses (new table, load constant, set field, set list, set global);
+  anything else is refused, so nothing in a file is run. Tested against the game's
+  effecttool scripts (decompiled once with GrfCL on Windows for the expected tables).
+- Used on both systems; GrfCL stays an option on Windows. Maps such as Christmas
+  Prontera then open on Linux with their emitters.
+
+### M19: effects over remote commands
 
 - `effects.find {words}`: the game's effect list searched by name and description
-  ("torch", "smoke", "waterfall"): id, name, description, and whether the editor can
-  show it (STR, emitter, RagEffects).
+  ("torch", "smoke", "bubble"): id, name, description, and how the editor shows it
+  (native, emitter, marker).
 - `effects.used {map}`: which effects a game map uses, how many and where, as
   `models.find {map}` does for models: what Payon or Hugel do with their torches.
 - `objects.add_effect` takes an emitter's settings (texture, colour, rate, size, life,
@@ -172,19 +201,7 @@ editor draws. So it can run in another process.
 - `view.screenshot` draws effects at a chosen moment (`time`), so pictures of a map
   show its torches lit.
 
-### M18: compiled `.lub` effect scripts without GrfCL
-
-The game's effect scripts are Lua 5.1 bytecode holding data only (a table of emitters).
-The editor embeds Lua 5.2, which can't load 5.1 bytecode, and decompiling needs GrfCL.
-
-- A reader for Lua 5.1 bytecode data files: header, constants, and the few instructions a
-  table constructor uses (new table, load constant, set field, set list, set global);
-  anything else is refused, so nothing in a file is run. Tested against the game's
-  effecttool scripts (decompiled once with GrfCL on Windows for the expected tables).
-- Used on both systems; GrfCL stays an option on Windows. Maps such as Christmas
-  Prontera then open on Linux with their emitters.
-
-### M19: gaps from building whole maps
+### M20: gaps from building whole maps
 
 - `models.reload {model}`: the editor caches models, so a changed `.rsm` needs a new name
   or a restart today.
@@ -201,15 +218,20 @@ The editor embeds Lua 5.2, which can't load 5.1 bytecode, and decompiling needs 
   (stable, e.g. `lights\light_031`), and `objects.delete` answers with what it removed.
 
 ### Tests
-- The host: a CI job that builds `ragfx-host.exe` and, with Wine on the runner, launches
-  an effect and reads back a non-empty render queue (skipped when the DLL is missing).
+
+- Sprites: unit tests on small `.spr` and `.act` files made for the tests (palette and
+  RGBA images, frames, timing), and on a real torch when a GRF is given.
+- Native effects: each definition loads and draws something; with Wine and the DLL,
+  `effects-compare` scores stay under a threshold for the ids done (skipped without).
 - The `.lub` reader: unit tests on small bytecode files made with Lua 5.1, and refusal of
   files with code in them.
 - Remote commands end to end with no game data: emitter settings set and read back, saved
   and reloaded; `walk.from_ground` keeping hand-set cells; deletes by name.
+- Builds and tests run with capped memory and CPU (CI runners have little; locally they
+  shouldn't starve the desktop).
 
-Rough effort: M16 three or four sessions (the fallback about as much), M17 two,
-M18 one or two, M19 one or two.
+Rough effort: M16 done; M17 three or four sessions (sprites one, the table one, the
+hand-made definitions and comparing one or two), M18 one or two, M19 two, M20 one or two.
 
 ## Later: 3D models with textures
 

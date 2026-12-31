@@ -24,6 +24,8 @@ follows from it. They follow Michael Nygard's format (see [ADR 0001](0001-record
 | [0017](0017-editor-library.md) | The tests link the editor's code | Accepted |
 | [0018](0018-korean-text.md) | Korean names shown as Korean | Accepted |
 | [0019](0019-remote-commands.md) | Remote commands | Accepted |
+| [0020](0020-rageffects-under-wine.md) | RagEffects under Wine, in a host process | Accepted, narrowed by 0021 |
+| [0021](0021-native-map-effects.md) | Map effects drawn by the editor; Wine as an option and a yardstick | Accepted |
 
 ## Writing a new one
 

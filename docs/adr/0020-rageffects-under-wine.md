@@ -4,7 +4,8 @@ Date: 2026-12-30
 
 ## Status
 
-Accepted
+Accepted; narrowed by [ADR 0021](0021-native-map-effects.md): optional, and the yardstick
+for the editor's own map effects.
 
 ## Context
 
