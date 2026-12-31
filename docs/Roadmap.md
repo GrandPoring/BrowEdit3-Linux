@@ -131,10 +131,9 @@ torch, 44 and 373 smoke, 349 to 356 waterfalls, 333 autumn leaves, 163 sakura, 2
 through callbacks, and hands back a render queue (quads, textures, blend flags) that the
 editor draws. So it can run in another process.
 
-- Spike first (half a session): load the DLL under Wine from a tiny Windows program and
-  launch effect 47 (torch) with stub callbacks; it needs the Visual C++ 2015-2022 runtime
-  (`msvcp140`, `vcruntime140`, `vcruntime140_1`) and `gdiplus`. If it can't run under
-  Wine, stop here and take the fallback below.
+- Spike (done 2026-12-30, [ADR 0020](adr/0020-rageffects-under-wine.md)): it runs under
+  Wine 9 with Wine's own runtime; waterfall 349 draws with no files, torch 47 with its
+  sprite from the GRF. The fallback below isn't needed.
 - `ragfx-host.exe`: a small open program, built with MinGW-w64 in CI, that loads the DLL
   and serves its 16 functions over a local socket, with the render queue in shared
   memory. Callbacks (GAT and GND heights, server coordinates, ground vertices, resources
