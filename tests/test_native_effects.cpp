@@ -6,6 +6,7 @@
 #include <browedit/components/NativeEffects.h>
 #include <browedit/platform/Paths.h>
 #include <browedit/util/FileIO.h>
+#include <json.hpp>
 
 #include <cmath>
 #include <cstring>
@@ -91,7 +92,11 @@ namespace
 			seen.firstPixels.assign(pixels, pixels + std::min(pixelSize, w * h * 4));
 		return 100 + seen.textures++;
 	}
-	int createTexture(const char*, uint32_t*, uint32_t*, uint32_t*, uint32_t*) { return -1; }
+	int createTexture(const char*, uint32_t* w, uint32_t* h, uint32_t* tw, uint32_t* th)
+	{
+		*w = *h = *tw = *th = 64;   // the bubbles' bitmaps are 64 x 64
+		return 200 + seen.textures++;
+	}
 	bool requestInfo(int, char*, char*) { return false; }
 	void renderCompleted(RagEffects::RenderQueue* q, RagEffects::RenderCommandData* c, RagEffects::RenderVertex* v)
 	{
@@ -289,5 +294,49 @@ TEST_CASE("the native torch matches what RagEffects.dll drew (with BROWEDIT_TEST
 	CHECK((v[0].y + v[1].y) / 2 == doctest::Approx(128.1).epsilon(0.05));
 	CHECK(v[0].diffuse == 0xf0ffffffu);
 	CHECK((v[4].diffuse & 0xffffffu) == 0xfff34du);
+	native_effects::reset();
+}
+
+TEST_CASE("native bubbles (STR) match what RagEffects.dll drew (with BROWEDIT_TEST_GRF)")
+{
+	const char* grf = std::getenv("BROWEDIT_TEST_GRF");
+	if (grf == nullptr || *grf == '\0')
+	{
+		MESSAGE("BROWEDIT_TEST_GRF isn't set: skipping the bubbles");
+		return;
+	}
+	util::FileIO::begin();
+	util::FileIO::addGrf(platform::internalPath(grf));
+	util::FileIO::end();
+	files.clear();
+	// The DLL picked bubble2.str for its capture; the same here.
+	std::ifstream in(std::string(BROWEDIT_SOURCE_DIR) + "/data/effects/native.json");
+	std::stringstream ss;
+	ss << in.rdbuf();
+	auto definitions = nlohmann::json::parse(ss.str());
+	definitions["effects"]["109"]["parts"][0]["files"] = { "bubble2.str" };
+	auto fx = start(definitions.dump(), 1);
+	fx.LaunchEffect(109, 1, glm::vec3(0, 0, 0), nullptr);
+	native_effects::stepFrames(30);
+	frame(fx, 1);
+	REQUIRE(seen.queues.size() == 1);
+	CHECK(seen.queues[0].flags == 102);
+	const auto& c = seen.commands[0];
+	const auto& v = seen.vertices[0];
+	for (size_t i = 0; i < c.size(); i++)
+		MESSAGE("quad " << i << ": texture " << c[i].textureId << " blend " << c[i].sourceBlend << "," << c[i].destinationBlend
+			<< " corners " << v[i * 4].x << "," << v[i * 4].y << " / " << v[i * 4 + 2].x << "," << v[i * 4 + 2].y << " rhw " << v[i * 4].rhw << " z " << v[i * 4].z
+			<< " colour " << std::hex << v[i * 4].diffuse << std::dec);
+	// The DLL at frame 30 (tools/effects-capture --effect 109, camera 80 away at 45 degrees):
+	// four quads 96.4 pixels wide, the first centred at 400, 248.9, blend 5, 7, colour cc93c9ff.
+	REQUIRE(c.size() == 4);
+	float left = std::min(v[0].x, v[2].x), right = std::max(v[0].x, v[2].x);
+	float top = std::min(v[0].y, v[2].y), bottom = std::max(v[0].y, v[2].y);
+	CHECK(right - left == doctest::Approx(96.4).epsilon(0.03));
+	CHECK((left + right) / 2 == doctest::Approx(400.0).epsilon(0.01));
+	CHECK((top + bottom) / 2 == doctest::Approx(248.9).epsilon(0.03));
+	CHECK(v[0].z == 0.0f);   // over everything, as the DLL
+	CHECK(c[0].sourceBlend == 5);
+	CHECK(c[0].destinationBlend == 7);
 	native_effects::reset();
 }

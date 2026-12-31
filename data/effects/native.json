@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -172,6 +172,37 @@
 						"trailAlpha": 0.2,
 						"directions": 2
 					}
+				}
+			]
+		},
+		"109": {
+			"name": "EF_BUBBLE",
+			"lifetime": 9999,
+			"parts": [
+				{
+					"type": "str",
+					"files": [
+						"bubble1.str",
+						"bubble2.str",
+						"bubble3.str",
+						"bubble4.str"
+					],
+					"lift": 16
+				}
+			]
+		},
+		"199": {
+			"name": "EF_PONG",
+			"lifetime": 9999,
+			"parts": [
+				{
+					"type": "str",
+					"files": [
+						"pong1.str",
+						"pong2.str",
+						"pong3.str"
+					],
+					"lift": 16
 				}
 			]
 		}

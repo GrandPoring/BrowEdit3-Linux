@@ -1,5 +1,6 @@
 #include "NativeEffects.h"
 
+#include <browedit/components/Str.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Sprite.h>
 #include <browedit/util/Util.h>
@@ -60,7 +61,8 @@ namespace native_effects
 
 		struct Part
 		{
-			enum class Type { Sprite } type = Type::Sprite;
+			enum class Type { Sprite, Str } type = Type::Sprite;
+			std::vector<std::string> files;   // STR: one picked per launch (data\texture\effect\...)
 			std::string file;      // game encoding, without data\ and extension: sprite\...\torch_01
 			int action = 0;
 			float lift = 0;        // world units above the effect's position
@@ -83,6 +85,13 @@ namespace native_effects
 			util::SprFile spr;
 			util::ActFile act;
 			std::map<std::pair<int, int>, int> textures;   // (type, image) -> texture id from the game mode
+		};
+
+		struct StrAsset
+		{
+			std::unique_ptr<Str> str;
+			struct Texture { int id = -1; float u = 1, v = 1; };   // u, v: the image's share of its power-of-two texture
+			std::vector<std::vector<Texture>> textures;            // per layer
 		};
 
 		struct Instance
@@ -111,6 +120,7 @@ namespace native_effects
 			int viewport[2] = { 1, 1 };
 			std::vector<Instance> instances;
 			std::map<std::string, std::unique_ptr<Sprite>> sprites;
+			std::map<std::string, std::unique_ptr<StrAsset>> strs;
 		};
 
 		struct Engine
@@ -193,8 +203,17 @@ namespace native_effects
 		}
 
 		// Frames one loop of a sprite part's animation takes.
+		StrAsset& strAsset(GameMode& mode, const std::string& file);
+
 		int animationFrames(GameMode& mode, const Part& part)
 		{
+			if (part.type == Part::Type::Str)
+			{
+				int longest = 0;
+				for (auto& f : part.files)
+					longest = std::max(longest, strAsset(mode, f).str->maxKeyFrame + 1);
+				return longest;
+			}
 			Sprite& s = sprite(mode, part.file);
 			if (!s.loaded || s.act.actions.empty())
 				return 0;
@@ -366,6 +385,150 @@ namespace native_effects
 			}
 		}
 
+		StrAsset& strAsset(GameMode& mode, const std::string& file)
+		{
+			auto& slot = mode.strs[file];
+			if (!slot)
+			{
+				slot = std::make_unique<StrAsset>();
+				slot->str = std::make_unique<Str>("data\\texture\\effect\\" + file);
+				for (auto& layer : slot->str->layers)
+				{
+					std::vector<StrAsset::Texture> list;
+					for (auto& name : layer->textures)
+					{
+						StrAsset::Texture t;
+						uint32_t w = 0, h = 0, tw = 0, th = 0;
+						std::string path = "effect\\" + name;
+						if (mode.callbacks && mode.callbacks->CreateTexture)
+							t.id = mode.callbacks->CreateTexture(path.c_str(), &w, &h, &tw, &th);
+						if (tw > 0 && th > 0)
+						{
+							t.u = float(w) / tw;
+							t.v = float(h) / th;
+						}
+						list.push_back(t);
+					}
+					slot->textures.push_back(std::move(list));
+				}
+			}
+			return *slot;
+		}
+
+		// A STR animation at the effect's place, facing the camera: its 640 x 480 stage
+		// centred there, 0.14 world units a pixel (as StrRenderer), keyframes as it reads them.
+		void drawStr(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			if (part.files.empty())
+				return;
+			const std::string& file = part.files[size_t(random(instance.seed, 0, 99) * part.files.size()) % part.files.size()];
+			StrAsset& asset = strAsset(mode, file);
+			Str& str = *asset.str;
+			if (str.layers.empty())
+				return;
+			int time = int(age % (str.maxKeyFrame + 1));
+
+			glm::vec4 world(mode.centre.x + instance.position.x, instance.position.y - part.lift, mode.centre.z - instance.position.z, 1);
+			glm::vec4 clip = mode.viewProjection * world;
+			if (clip.w <= 0.1f)
+				return;
+			float halfW = mode.viewport[0] / 2.0f, halfH = mode.viewport[1] / 2.0f;
+			float sx = (clip.x / clip.w + 1) * halfW, sy = (1 - clip.y / clip.w) * halfH;
+			float rhw = 1 / clip.w;
+			float pixelsPerUnit = glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1])) * halfH / clip.w;
+			float k = pixelsPerUnit * 0.14f * part.scale;
+
+			for (size_t li = 0; li < str.layers.size(); li++)
+			{
+				auto& layer = *str.layers[li];
+				if (layer.frames.empty() || layer.textures.empty())
+					continue;
+				Str::Layer::Frame* f0 = nullptr;
+				Str::Layer::Frame* f1 = nullptr;
+				for (size_t i = 0; i < layer.frames.size(); i++)
+				{
+					if (time < layer.frames[i].time)
+						break;
+					if (layer.frames[i].time == time || (i + 1 < layer.frames.size() && time < layer.frames[i + 1].time))
+					{
+						f0 = &layer.frames[i];
+						f1 = i + 1 < layer.frames.size() ? &layer.frames[i + 1] : f0;
+						break;
+					}
+				}
+				if (!f0)
+					continue;
+				float t = 0;
+				if (f1->time > f0->time && f0->isInterpolated)
+					t = float(time - f0->time) / float(f1->time - f0->time);
+				auto ease = [t](float a, float b) { return a + (b - a) * t; };
+				float angle = ease(f0->angle, f1->angle);
+				glm::vec4 color(ease(f0->color.x, f1->color.x), ease(f0->color.y, f1->color.y), ease(f0->color.z, f1->color.z), ease(f0->color.w, f1->color.w));
+				float pos[8], uv[8];
+				for (int i = 0; i < 8; i++)
+				{
+					pos[i] = ease(f0->positions[i], f1->positions[i]);
+					uv[i] = ease(f0->uvs[i], f1->uvs[i]);
+				}
+				glm::vec2 offset(ease(f0->offset.x, f1->offset.x), ease(f0->offset.y, f1->offset.y));
+				int count = int(layer.textures.size()), index = 0;
+				using A = Str::Layer::Frame::AnimationType;
+				int stepped = int(f0->delay * (time - f0->time) + f0->textureIndex);
+				switch (f0->animationType)
+				{
+				default:
+				case A::ANIM_STOP: index = int(f0->textureIndex); break;
+				case A::ANIM_INTERPOLATION: index = int(ease(f0->textureIndex, f1->textureIndex)); break;
+				case A::ANIM_ONCE: index = std::min(stepped, count - 1); break;
+				case A::ANIM_LOOP: index = stepped % count; break;
+				case A::ANIM_REVERSE_LOOP: index = ((int(f0->textureIndex - f0->delay * (time - f0->time)) % count) + count) % count; break;
+				case A::ANIM_BI_LOOP:
+					if (count > 1)
+					{
+						int cycle = (count - 1) * 2, ping = stepped % cycle;
+						index = ping >= count ? cycle - ping : ping;
+					}
+					break;
+				}
+				if (li >= asset.textures.size() || index < 0 || index >= int(asset.textures[li].size()))
+					continue;
+				const auto& tex = asset.textures[li][index];
+				if (tex.id < 0)
+					continue;
+				float u0 = uv[0] * tex.u, v0 = uv[1] * tex.v, u1 = uv[2] * tex.u, v1 = uv[3] * tex.v;
+				float a = glm::radians(angle), c = std::cos(a), sn = std::sin(a);
+				// Corners as StrRenderer orders them: positions 2, 1, 0, 3.
+				const int order[4] = { 2, 1, 0, 3 };
+				const float uvs[4][2] = { { u0 + u1, v1 + v0 }, { u0 + u1, v0 }, { u0, v0 }, { u0, v1 + v0 } };
+				uint8_t rgba[4] = { uint8_t(std::clamp(color.x, 0.0f, 1.0f) * 255), uint8_t(std::clamp(color.y, 0.0f, 1.0f) * 255),
+					uint8_t(std::clamp(color.z, 0.0f, 1.0f) * 255), uint8_t(std::clamp(color.w, 0.0f, 1.0f) * 255) };
+				uint32_t diffuse = argb(rgba);
+				for (int n = 0; n < 4; n++)
+				{
+					float px = pos[order[n]], py = pos[4 + order[n]];
+					float ox = offset.x - 320 + px * c - py * sn;
+					float oy = offset.y - 240 + px * sn + py * c;
+					RagEffects::RenderVertex v{};
+					v.x = sx + ox * k;
+					v.y = sy + oy * k;
+					v.z = 0;   // as the DLL: STR animations draw over everything
+					v.rhw = rhw;
+					v.diffuse = diffuse;
+					v.u = uvs[n][0];
+					v.v = uvs[n][1];
+					queue.vertices.push_back(v);
+				}
+				RagEffects::RenderCommandData command{};
+				command.vertexCount = 4;
+				command.depthFlags = 1;
+				command.sourceBlend = uint32_t(f0->blendSrc);
+				command.destinationBlend = uint32_t(f0->blendDst);
+				command.textureId = uint32_t(tex.id);
+				command.primitiveType = 5;
+				queue.commands.push_back(command);
+			}
+		}
+
 		int instanceDuration(GameMode& mode, const Instance& instance)
 		{
 			if (instance.definition->duration > 0)
@@ -376,13 +539,13 @@ namespace native_effects
 			return std::max(longest, instance.definition->lifetime);
 		}
 
-		void submit(GameMode& mode, Queue& queue, bool depthTest)
+		void submit(GameMode& mode, Queue& queue, uint32_t type, uint32_t flags)
 		{
 			if (queue.commands.empty())
 				return;
 			RagEffects::RenderQueue header{};
-			header.type = depthTest ? 60 : 110;
-			header.flags = RagEffects::SrcAlpha_OneMinusSrcAlpha | RagEffects::AlphaBlend | (depthTest ? 0 : RagEffects::DisableDepthTest);
+			header.type = type;
+			header.flags = flags;
 			header.discardValue = 1.0f / 255.0f;
 			header.comparisonFunc = 0;
 			header.commandCount = uint32_t(queue.commands.size());
@@ -395,7 +558,7 @@ namespace native_effects
 			GameMode* mode = activeMode();
 			if (!mode || !mode->callbacks || !mode->callbacks->RenderCompleted)
 				return;
-			Queue depthTested, overAll;
+			Queue depthTested, overAll, strs;
 			for (auto it = mode->instances.begin(); it != mode->instances.end();)
 			{
 				long long age = engine->frame - it->startFrame;
@@ -407,10 +570,15 @@ namespace native_effects
 				for (const auto& part : it->definition->parts)
 					if (part.type == Part::Type::Sprite)
 						drawSprite(*mode, *it, part, age, part.noDepthTest ? overAll : depthTested);
+					else if (part.type == Part::Type::Str)
+						drawStr(*mode, *it, part, age, strs);
 				++it;
 			}
-			submit(*mode, depthTested, true);
-			submit(*mode, overAll, false);
+			using R = RagEffects::GL_RenderFlags;
+			submit(*mode, depthTested, 60, R::SrcAlpha_OneMinusSrcAlpha | R::AlphaBlend);
+			submit(*mode, overAll, 110, R::SrcAlpha_OneMinusSrcAlpha | R::AlphaBlend | R::DisableDepthTest);
+			// STR animations, as the DLL queues them: their own blend modes per command.
+			submit(*mode, strs, 90, R::Wrap | R::Blend | R::DiscardBlack | R::AlphaBlend);
 		}
 
 		// One frame step when a 60th of a second has passed since the last, as RagEffects.dll
@@ -577,6 +745,17 @@ namespace native_effects
 				{
 					Part part;
 					std::string type = p.value("type", "");
+					if (type == "str")
+					{
+						part.type = Part::Type::Str;
+						for (auto& f : p.value("files", json::array()))
+							part.files.push_back(util::utf8ToGame(f.get<std::string>()));
+						part.lift = p.value("lift", 0.0f);
+						part.scale = p.value("scale", 1.0f);
+						part.duration = p.value("duration", 0);
+						d.parts.push_back(part);
+						continue;
+					}
 					if (type != "sprite")
 						continue;
 					part.type = Part::Type::Sprite;
