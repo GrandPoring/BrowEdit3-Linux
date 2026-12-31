@@ -436,6 +436,80 @@ TEST_CASE("native procedural effects: waterfall curtain, light beam, rising ring
 	native_effects::reset();
 }
 
+TEST_CASE("native planes: flat or upright quads, turned and sized by the map's params")
+{
+	files.clear();
+	auto fx = start(R"({"effects": {
+		"914": {"lifetime": 1000, "parts": [{"type": "plane", "textures": ["effect\\g.tga", "effect\\h.tga"], "frameTime": 3, "size": 20,
+			"lift": 1, "color": "40ffffff", "blend": [5, 2]}]},
+		"915": {"lifetime": 1000, "parts": [{"type": "plane", "textures": ["effect\\g.tga"], "facing": "z", "size": [10, 20], "at": [0, 10, 0]}]},
+		"916": {"lifetime": 1000, "params": {"size": [1, 10], "turn": 2}, "parts": [{"type": "plane", "textures": ["effect\\g.tga"], "size": 20}]},
+		"917": {"lifetime": 1000, "parts": [{"type": "plane", "textures": ["effect\\g.tga"], "size": 20, "flip": true, "spin": 90}]},
+		"918": {"lifetime": 1000, "parts": []}
+	}})", 1);
+	auto near = [](const RagEffects::RenderVertex& v, glm::vec3 p) {
+		glm::vec2 expected = projectPoint(p);
+		return v.x == doctest::Approx(expected.x).epsilon(0.001) && v.y == doctest::Approx(expected.y).epsilon(0.001);
+	};
+
+	SUBCASE("flat: two triangles on the ground, its textures in turn")
+	{
+		fx.LaunchEffect(914, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.queues.size() == 1);
+		REQUIRE(seen.commands[0].size() == 2);
+		CHECK(seen.commands[0][0].destinationBlend == 2);
+		CHECK(seen.vertices[0][0].diffuse == 0x40ffffff);
+		CHECK(near(seen.vertices[0][0], { -10, 1, 10 }));   // the texture's top left
+		CHECK(near(seen.vertices[0][1], { 10, 1, 10 }));
+		CHECK(seen.vertices[0][0].u == 0);
+		uint32_t first = seen.commands[0][0].textureId;
+		seen.clear();
+		native_effects::stepFrames(3);
+		for (int i = 0; i < 3; i++)
+			frame(fx, 1);
+		CHECK(seen.commands.back()[0].textureId != first);
+	}
+	SUBCASE("upright: across x, centred where at puts it")
+	{
+		fx.LaunchEffect(915, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.commands.size() == 1);
+		CHECK(near(seen.vertices[0][0], { -5, 20, 0 }));
+		CHECK(near(seen.vertices[0][2], { 5, 0, 0 }));
+	}
+	SUBCASE("params: param1 / 10 its size, param2 degrees its turn")
+	{
+		float params[4] = { 20, 90, 0, 0 };
+		fx.LaunchEffect(916, 1, glm::vec3(0, 0, 0), params);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.commands.size() == 1);
+		CHECK(near(seen.vertices[0][0], { -20, 0, -20 }));   // (-20, 20) turned a quarter
+		CHECK(near(seen.vertices[0][1], { -20, 0, 20 }));
+	}
+	SUBCASE("flip mirrors the texture; spin turns it a frame at a time")
+	{
+		fx.LaunchEffect(917, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.commands.size() == 1);
+		CHECK(seen.vertices[0][0].u == 1);
+		CHECK(near(seen.vertices[0][0], { -10, 0, -10 }));   // a quarter turn after one frame
+	}
+	SUBCASE("no parts: nothing drawn, as the DLL draws nothing")
+	{
+		fx.LaunchEffect(918, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		CHECK(seen.queues.empty());
+		CHECK(fx.GetDefaultLifetime(918) == 1000);
+	}
+	native_effects::reset();
+}
+
 TEST_CASE("a bad native effect definition is skipped, the others load")
 {
 	files.clear();

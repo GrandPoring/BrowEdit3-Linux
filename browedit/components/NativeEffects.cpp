@@ -71,7 +71,14 @@ namespace native_effects
 
 		struct Part
 		{
-			enum class Type { Sprite, Str, Curtain, Billboards, Beam, Rings } type = Type::Sprite;
+			enum class Type { Sprite, Str, Curtain, Billboards, Beam, Rings, Plane } type = Type::Sprite;
+			// Plane: one quad fixed in the world, flat on the ground or upright, as the magic
+			// circles and the small waterfalls: facing, size, centre, a turn and a spin.
+			enum class Facing { Up, Z, X } facing = Facing::Up;
+			glm::vec2 planeSize{ 10, 10 };
+			glm::vec3 planeAt{ 0 };        // its centre, from the effect (x, up, z)
+			float turn = 0;                // degrees about its normal at the start
+			bool flip = false;             // the texture mirrored (u reversed), as some of the DLL's are
 			// Rings: cones of light rising from the ground one after another, then sinking.
 			std::vector<float> ringRadii;
 			float ringFlare = 2.1f;        // the top's radius grows this much at full height
@@ -97,6 +104,7 @@ namespace native_effects
 			std::vector<std::string> files;   // STR: one picked per launch (data\texture\effect\...)
 			std::string file;      // game encoding, without data\ and extension: sprite\...\torch_01
 			int action = 0;
+			std::vector<int> actions;   // sprite: one of these picked per launch (else action)
 			float lift = 0;        // world units above the effect's position
 			float scale = 1;
 			int duration = 0;      // frames a particle lives; 0: the instance's
@@ -108,6 +116,11 @@ namespace native_effects
 		{
 			int lifetime = 100;    // frames between launches (GetDefaultLifetime)
 			int duration = 0;      // frames an instance lives; 0: one loop of its longest animation
+			// Which of the effect's params (as a map gives them, 1 to 4; 0 none) size and turn
+			// its planes, as the DLL reads them: a size of `sizeParam` / sizeBase (0: as
+			// defined), a turn about the vertical of param `turnParam` degrees.
+			int sizeParam = 0, turnParam = 0;
+			float sizeBase = 1;
 			std::vector<Part> parts;
 		};
 
@@ -133,6 +146,7 @@ namespace native_effects
 			glm::vec3 position{ 0 };
 			long long startFrame = 0;
 			uint32_t seed = 0;
+			float params[4] = {};
 			const Definition* definition = nullptr;
 		};
 
@@ -385,9 +399,11 @@ namespace native_effects
 			};
 			glm::vec3 base = instance.position;
 			base.y = -instance.position.y;   // RSW y is down
+			int launchAction = part.actions.empty() ? part.action
+				: part.actions[std::min(part.actions.size() - 1, size_t(random(instance.seed, 0, 40) * part.actions.size()))];
 			if (!part.hasMotion)
 			{
-				if (auto frame = frameOf(part.action, float(age)))
+				if (auto frame = frameOf(launchAction, float(age)))
 					drawSpriteAt(mode, s, *frame, base + glm::vec3(0, part.lift, 0), part.scale, 1, queue);
 				return;
 			}
@@ -408,7 +424,7 @@ namespace native_effects
 						continue;
 					float heading;
 					glm::vec3 place = base + glm::vec3(0, part.lift, 0) + particlePlace(m, instance.seed, i, tk, heading);
-					int action = part.action;
+					int action = launchAction;
 					if (m.directions > 0)
 						action = int(std::floor((heading / 6.2832f + 1.0f / (2 * m.directions)) * m.directions)) % m.directions;
 					if (action < 0)
@@ -754,6 +770,15 @@ namespace native_effects
 
 		glm::vec3 particlePlace(const Motion& m, uint32_t seed, int i, float age, float& heading);
 
+		// The size a map's params give an instance (1: as defined).
+		float paramSize(const Instance& instance)
+		{
+			const Definition& def = *instance.definition;
+			if (def.sizeParam > 0 && instance.params[def.sizeParam - 1] > 0)
+				return instance.params[def.sizeParam - 1] / def.sizeBase;
+			return 1;
+		}
+
 		void drawBillboards(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
 		{
 			if (part.textures.empty())
@@ -797,6 +822,7 @@ namespace native_effects
 				float size = part.sizeRange.max > 0 ? part.sizeRange.pick(random(seed, i, 21)) : part.size;
 				if (part.pulseSize != 0)
 					size += part.pulseSize * std::sin(6.2832f * t / part.pulseSizePeriod);
+				size *= paramSize(instance);
 				RagEffects::RenderVertex centre{};
 				if (!project(mode, place, centre) || alpha <= 0)
 					continue;
@@ -830,6 +856,44 @@ namespace native_effects
 					queue.commands.push_back(command);
 				}
 			}
+		}
+
+		// A quad fixed in the world: flat (facing up), or upright across x (facing z) or
+		// across z (facing x); turning about its normal, its textures in turn.
+		void drawPlane(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			if (part.textures.empty())
+				return;
+			size_t textureIndex = part.frameTime > 0 ? size_t(age / part.frameTime) % part.textures.size() : 0;
+			int tex = fileTexture(mode, part.textures[textureIndex]);
+			if (tex < 0)
+				return;
+			const Definition& def = *instance.definition;
+			float bySize = paramSize(instance), byTurn = 0;
+			if (def.turnParam > 0)
+				byTurn = glm::radians(instance.params[def.turnParam - 1]);
+			float yc = std::cos(byTurn), ys = std::sin(byTurn);
+			auto turned = [&](glm::vec3 v) { return glm::vec3(v.x * yc - v.z * ys, v.y, v.x * ys + v.z * yc); };
+			glm::vec3 centre = glm::vec3(instance.position.x, -instance.position.y + part.lift, instance.position.z) + turned(part.planeAt * bySize);
+			float grow = part.pulseSize != 0 ? part.pulseSize * std::sin(6.2832f * float(age) / part.pulseSizePeriod) : 0;
+			float w = (part.planeSize.x + grow) * part.scale * bySize / 2, h = (part.planeSize.y + grow) * part.scale * bySize / 2;
+			float angle = glm::radians(part.turn + part.spin * float(age));
+			float cs = std::cos(angle), sn = std::sin(angle);
+			const float corners[4][4] = { { -1, 1, 0, 0 }, { 1, 1, 1, 0 }, { 1, -1, 1, 1 }, { -1, -1, 0, 1 } };
+			RagEffects::RenderVertex q[4]{};
+			for (int n = 0; n < 4; n++)
+			{
+				float a = corners[n][0] * w, b = corners[n][1] * h;
+				float ra = a * cs - b * sn, rb = a * sn + b * cs;
+				glm::vec3 offset = part.facing == Part::Facing::Up ? glm::vec3(ra, 0, rb)
+					: part.facing == Part::Facing::Z ? glm::vec3(ra, rb, 0) : glm::vec3(0, rb, ra);
+				if (!project(mode, centre + turned(offset), q[n]))
+					return;
+				q[n].diffuse = part.color;
+				q[n].u = part.flip ? 1 - corners[n][2] : corners[n][2];
+				q[n].v = corners[n][3];
+			}
+			addTriangles(queue, q, tex, part.blendSrc, part.blendDst);
 		}
 
 		int instanceDuration(GameMode& mode, const Instance& instance)
@@ -883,6 +947,8 @@ namespace native_effects
 						drawBeam(*mode, *it, part, strs);
 					else if (part.type == Part::Type::Rings)
 						drawRings(*mode, *it, part, age, strs);
+					else if (part.type == Part::Type::Plane)
+						drawPlane(*mode, *it, part, age, strs);
 				++it;
 			}
 			using R = RagEffects::GL_RenderFlags;
@@ -984,7 +1050,7 @@ namespace native_effects
 			return false;
 		}
 
-		void launchEffect(int effectId, int uid, glm::vec3 position, float*)
+		void launchEffect(int effectId, int uid, glm::vec3 position, float* params)
 		{
 			GameMode* mode = activeMode();
 			auto it = engine->definitions.find(effectId);
@@ -997,6 +1063,8 @@ namespace native_effects
 			instance.startFrame = engine->frame;
 			instance.seed = uint32_t(uid) * 7919u + uint32_t(engine->frame) * 104729u + uint32_t(mode->instances.size());
 			instance.definition = &it->second;
+			if (params)
+				std::copy(params, params + 4, instance.params);
 			mode->instances.push_back(instance);
 		}
 
@@ -1052,6 +1120,16 @@ namespace native_effects
 			{
 				Definition d;
 				d.lifetime = value.value("lifetime", 100);
+				if (value.contains("params") && value["params"].is_object())
+				{
+					const json& pm = value["params"];
+					if (pm.contains("size") && pm["size"].is_array() && pm["size"].size() == 2)
+					{
+						d.sizeParam = std::clamp(pm["size"][0].get<int>(), 0, 4);
+						d.sizeBase = std::max(0.001f, pm["size"][1].get<float>());
+					}
+					d.turnParam = std::clamp(pm.value("turn", 0), 0, 4);
+				}
 				d.duration = value.value("duration", 0);
 				for (auto& p : value.value("parts", json::array()))
 				{
@@ -1130,6 +1208,30 @@ namespace native_effects
 						d.parts.push_back(part);
 						continue;
 					}
+					if (type == "plane")
+					{
+						part.type = Part::Type::Plane;
+						readCommon();
+						std::string facing = p.value("facing", "up");
+						part.facing = facing == "z" ? Part::Facing::Z : facing == "x" ? Part::Facing::X : Part::Facing::Up;
+						if (p.contains("size") && p["size"].is_array() && p["size"].size() == 2)
+							part.planeSize = { p["size"][0].get<float>(), p["size"][1].get<float>() };
+						else
+							part.planeSize = glm::vec2(p.value("size", 10.0f));
+						if (p.contains("at") && p["at"].is_array() && p["at"].size() == 3)
+							part.planeAt = { p["at"][0].get<float>(), p["at"][1].get<float>(), p["at"][2].get<float>() };
+						part.turn = p.value("turn", 0.0f);
+						part.flip = p.value("flip", false);
+						part.spin = p.value("spin", 0.0f);
+						part.frameTime = p.value("frameTime", 0);
+						if (p.contains("pulse") && p["pulse"].is_array() && p["pulse"].size() == 2)
+						{
+							part.pulseSize = p["pulse"][0].get<float>();
+							part.pulseSizePeriod = std::max(1.0f, p["pulse"][1].get<float>());
+						}
+						d.parts.push_back(part);
+						continue;
+					}
 					bool billboards = type == "billboards";
 					if (billboards)
 					{
@@ -1155,6 +1257,9 @@ namespace native_effects
 						part.type = Part::Type::Sprite;
 					part.file = util::utf8ToGame(p.value("file", ""));
 					part.action = p.value("action", 0);
+					for (auto& a : p.value("actions", json::array()))
+						if (a.is_number_integer())
+							part.actions.push_back(a.get<int>());
 					part.lift = p.value("lift", 0.0f);
 					part.scale = p.value("scale", 1.0f);
 					part.duration = p.value("duration", 0);

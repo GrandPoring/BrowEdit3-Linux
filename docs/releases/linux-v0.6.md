@@ -6,8 +6,11 @@
   waterfalls, forest lights, light pillars, glows, the Niflheim ghost and bats, map fog
   and more now move in the editor, with no Wine. The editor draws them itself from
   `data/effects/native.json`, each definition measured against the game's own effect
-  library. 72 effect ids, which with the particle emitters below are 98.5% of the effect
-  objects in the game's maps; the rest still show as markers. Maps keep the game's effect
+  library. 59 effect ids, which with the particle emitters below are 99.97% of the 38,674
+  effect objects in the game's maps (magic circles, Brasilis' cascades, the Dimensional
+  Gorge spheres and Christmas lights included); the 12 left, skill hits placed on a few
+  maps, still show as markers. Effects that read a size or a turn from their params, as
+  the cascades do, draw at the size and turn the map gives them. Maps keep the game's effect
   ids and files: what the editor draws is only a preview, nothing extra is saved.
 - **Compiled effect scripts read on Linux:** a map's `.lub` effect script (its particle
   emitters, the most used map effect) is compiled Lua, which needed GrfCL, a Windows
