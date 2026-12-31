@@ -8,6 +8,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -27,6 +28,36 @@ namespace native_effects
 		constexpr float WorldPerSpritePixel = 0.1418f;
 		constexpr int FramesPerSecond = 60;
 
+		// A [min, max] range a particle picks from, once.
+		struct Range
+		{
+			float min = 0, max = 0;
+			float pick(float r) const { return min + (max - min) * r; }
+		};
+
+		// How a part's particles move and fade, fitted to the DLL (tools/effects-capture);
+		// the act file gives only the look. All in frames (60 a second) and world units.
+		struct Motion
+		{
+			int count = 1;                 // particles per launch
+			Range startUp, startX, startZ; // where each starts, around the effect
+			Range speedUp, speedX, speedZ; // per frame
+			float scaleStart = 1, scaleEnd = 1;
+			float fadeIn = 0, fadeOut = 1; // fractions of the duration: full alpha between them
+			float alpha = 1;               // times the layer's alpha
+			Range pulsePeriod;             // flicker: alpha * (1 - pulseDepth * (0.5 + 0.5 sin))
+			float pulseDepth = 0;
+			float wanderSpeed = 0;         // a random walk: speed per frame, heading drift per frame
+			float wanderTurn = 0;
+			Range orbitRadius;             // circling the effect: radius, frames a turn, height bob
+			float orbitPeriod = 0;
+			Range bob;
+			float bobPeriod = 120;
+			int trail = 0;                 // copies drawn at earlier places, fading
+			float trailAlpha = 1;          // the first copy's alpha factor (later ones less)
+			int directions = 0;            // actions chosen by heading (8 for 8 directions)
+		};
+
 		struct Part
 		{
 			enum class Type { Sprite } type = Type::Sprite;
@@ -34,6 +65,10 @@ namespace native_effects
 			int action = 0;
 			float lift = 0;        // world units above the effect's position
 			float scale = 1;
+			int duration = 0;      // frames a particle lives; 0: the instance's
+			bool noDepthTest = false;
+			bool hasMotion = false;
+			Motion motion;
 		};
 		struct Definition
 		{
@@ -56,8 +91,17 @@ namespace native_effects
 			int effectId = 0;
 			glm::vec3 position{ 0 };
 			long long startFrame = 0;
+			uint32_t seed = 0;
 			const Definition* definition = nullptr;
 		};
+
+		// A stable random number in [0, 1) for (seed, particle, what).
+		float random(uint32_t seed, int particle, int what)
+		{
+			uint32_t h = seed * 0x9E3779B1u ^ uint32_t(particle) * 0x85EBCA77u ^ uint32_t(what) * 0xC2B2AE3Du;
+			h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+			return (h & 0xFFFFFF) / float(0x1000000);
+		}
 
 		struct GameMode
 		{
@@ -170,30 +214,23 @@ namespace native_effects
 			return (uint32_t(rgba[3]) << 24) | (uint32_t(rgba[0]) << 16) | (uint32_t(rgba[1]) << 8) | rgba[2];
 		}
 
-		void drawSprite(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
-		{
-			Sprite& s = sprite(mode, part.file);
-			if (!s.loaded || s.act.actions.empty())
-				return;
-			const auto& action = s.act.actions[std::min<size_t>(part.action, s.act.actions.size() - 1)];
-			if (action.frames.empty())
-				return;
-			float msPerFrame = std::max(1.0f, action.delay * 25.0f);
-			size_t frameIndex = size_t(age * 1000.0f / FramesPerSecond / msPerFrame) % action.frames.size();
-			const auto& frame = action.frames[frameIndex];
+		int instanceDuration(GameMode& mode, const Instance& instance);
 
+		// Draws one frame of a sprite's action at a place (RSW coordinates, up positive).
+		void drawSpriteAt(GameMode& mode, Sprite& s, const util::ActFile::Frame& frame, glm::vec3 place, float scale, float alphaFactor, Queue& queue)
+		{
 			// The effect's place as RagEffects.dll takes it: RSW position around the map's centre,
 			// y down; the matrix the editor sends flips y back.
-			glm::vec4 world(mode.centre.x + instance.position.x, instance.position.y - part.lift, mode.centre.z - instance.position.z, 1);
+			glm::vec4 world(mode.centre.x + place.x, -place.y, mode.centre.z - place.z, 1);
 			glm::vec4 clip = mode.viewProjection * world;
-			if (clip.w <= 0.1f)
-				return;   // behind the camera
+			if (clip.w <= 0.1f || alphaFactor <= 0)
+				return;   // behind the camera, or clear
 			float halfW = mode.viewport[0] / 2.0f, halfH = mode.viewport[1] / 2.0f;
 			float sx = (clip.x / clip.w + 1) * halfW, sy = (1 - clip.y / clip.w) * halfH;
 			float sz = (clip.z / clip.w + 1) / 2, rhw = 1 / clip.w;
 			// Screen pixels per world unit at this depth, from the projection's vertical scale.
-			float pixelsPerUnit = mode.viewProjection[1][1] != 0 ? std::abs(glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1]))) * halfH / clip.w : 0;
-			float pixelsPerSpritePixel = pixelsPerUnit * WorldPerSpritePixel * part.scale;
+			float pixelsPerUnit = glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1])) * halfH / clip.w;
+			float pixelsPerSpritePixel = pixelsPerUnit * WorldPerSpritePixel * scale;
 
 			// The DLL lists a frame's layers last first.
 			for (auto it = frame.layers.rbegin(); it != frame.layers.rend(); ++it)
@@ -212,7 +249,8 @@ namespace native_effects
 				float a = glm::radians(float(layer.rotation)), c = std::cos(a), sn = std::sin(a);
 				float u0 = layer.mirror ? 1.0f : 0.0f, u1 = 1 - u0;
 				const float corners[4][4] = { { -hw, -hh, u0, 0 }, { -hw, hh, u0, 1 }, { hw, hh, u1, 1 }, { hw, -hh, u1, 0 } };
-				uint32_t color = argb(layer.color);
+				uint8_t rgba[4] = { layer.color[0], layer.color[1], layer.color[2], uint8_t(std::clamp(layer.color[3] * alphaFactor, 0.0f, 255.0f)) };
+				uint32_t color = argb(rgba);
 				for (const auto& k : corners)
 				{
 					RagEffects::RenderVertex v{};
@@ -237,14 +275,119 @@ namespace native_effects
 			}
 		}
 
+		// Where a moving particle is after `age` frames, and which way it heads (radians).
+		glm::vec3 particlePlace(const Motion& m, uint32_t seed, int i, float age, float& heading)
+		{
+			glm::vec3 p(m.startX.pick(random(seed, i, 1)), m.startUp.pick(random(seed, i, 2)), m.startZ.pick(random(seed, i, 3)));
+			glm::vec3 v(m.speedX.pick(random(seed, i, 4)), m.speedUp.pick(random(seed, i, 5)), m.speedZ.pick(random(seed, i, 6)));
+			p += v * age;
+			heading = std::atan2(v.z, v.x);
+			if (m.wanderSpeed > 0)
+			{
+				// A random walk whose heading drifts smoothly: stepped, so it's the same every frame.
+				float h = random(seed, i, 7) * 6.2832f, phase = random(seed, i, 8) * 6.2832f;
+				float period = 60 + random(seed, i, 9) * 120;
+				for (int t = 0; t < int(age); t++)
+				{
+					h += m.wanderTurn * std::sin(phase + t * 6.2832f / period);
+					p.x += std::cos(h) * m.wanderSpeed;
+					p.z += std::sin(h) * m.wanderSpeed;
+				}
+				heading = h;
+			}
+			if (m.orbitPeriod > 0)
+			{
+				float r = m.orbitRadius.pick(random(seed, i, 10));
+				float a = random(seed, i, 11) * 6.2832f + age * 6.2832f / m.orbitPeriod;
+				p.x += r * std::cos(a);
+				p.z += r * std::sin(a);
+				heading = a + 1.5708f;
+			}
+			if (m.bob.max > m.bob.min)
+				p.y += m.bob.pick(0.5f + 0.5f * std::sin(random(seed, i, 12) * 6.2832f + age * 6.2832f / m.bobPeriod)) - m.bob.min;
+			return p;
+		}
+
+		void drawSprite(GameMode& mode, const Instance& instance, const Part& part, long long age, Queue& queue)
+		{
+			Sprite& s = sprite(mode, part.file);
+			if (!s.loaded || s.act.actions.empty())
+				return;
+			auto frameOf = [&](int actionIndex, float frames) -> const util::ActFile::Frame* {
+				const auto& action = s.act.actions[std::clamp<size_t>(actionIndex, 0, s.act.actions.size() - 1)];
+				if (action.frames.empty())
+					return nullptr;
+				float msPerFrame = std::max(1.0f, action.delay * 25.0f);
+				return &action.frames[size_t(frames * 1000.0f / FramesPerSecond / msPerFrame) % action.frames.size()];
+			};
+			glm::vec3 base = instance.position;
+			base.y = -instance.position.y;   // RSW y is down
+			if (!part.hasMotion)
+			{
+				if (auto frame = frameOf(part.action, float(age)))
+					drawSpriteAt(mode, s, *frame, base + glm::vec3(0, part.lift, 0), part.scale, 1, queue);
+				return;
+			}
+			const Motion& m = part.motion;
+			int duration = part.duration > 0 ? part.duration : instanceDuration(mode, instance);
+			for (int i = 0; i < m.count; i++)
+			{
+				float t = float(age), life = float(std::max(1, duration));
+				if (t > life)
+					continue;
+				float f = t / life;
+				float alpha = m.alpha;
+				if (m.fadeIn > 0 && f < m.fadeIn)
+					alpha *= f / m.fadeIn;
+				if (f > m.fadeOut)
+					alpha *= std::max(0.0f, 1 - (f - m.fadeOut) / std::max(0.001f, 1 - m.fadeOut));
+				if (m.pulseDepth > 0)
+				{
+					float period = std::max(1.0f, m.pulsePeriod.pick(random(instance.seed, i, 13)));
+					alpha *= 1 - m.pulseDepth * (0.5f + 0.5f * std::sin(random(instance.seed, i, 14) * 6.2832f + t * 6.2832f / period));
+				}
+				float scale = part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f);
+				for (int k = m.trail; k >= 0; k--)
+				{
+					float tk = t - k;
+					if (tk < 0)
+						continue;
+					float heading;
+					glm::vec3 place = base + glm::vec3(0, part.lift, 0) + particlePlace(m, instance.seed, i, tk, heading);
+					int action = part.action;
+					if (m.directions > 0)
+						action = int(std::floor((heading / 6.2832f + 1.0f / (2 * m.directions)) * m.directions)) % m.directions;
+					if (action < 0)
+						action += m.directions;
+					float a = m.trail > 0 ? alpha * m.trailAlpha * (1 - float(k) / (m.trail + 1)) : alpha;
+					if (auto frame = frameOf(action, tk))
+						drawSpriteAt(mode, s, *frame, place, scale, a, queue);
+				}
+			}
+		}
+
 		int instanceDuration(GameMode& mode, const Instance& instance)
 		{
 			if (instance.definition->duration > 0)
 				return instance.definition->duration;
 			int longest = 0;
 			for (const auto& part : instance.definition->parts)
-				longest = std::max(longest, animationFrames(mode, part));
+				longest = std::max(longest, part.duration > 0 ? part.duration : animationFrames(mode, part));
 			return std::max(longest, instance.definition->lifetime);
+		}
+
+		void submit(GameMode& mode, Queue& queue, bool depthTest)
+		{
+			if (queue.commands.empty())
+				return;
+			RagEffects::RenderQueue header{};
+			header.type = depthTest ? 60 : 110;
+			header.flags = RagEffects::SrcAlpha_OneMinusSrcAlpha | RagEffects::AlphaBlend | (depthTest ? 0 : RagEffects::DisableDepthTest);
+			header.discardValue = 1.0f / 255.0f;
+			header.comparisonFunc = 0;
+			header.commandCount = uint32_t(queue.commands.size());
+			header.numVertices = uint32_t(queue.vertices.size());
+			mode.callbacks->RenderCompleted(&header, queue.commands.data(), queue.vertices.data());
 		}
 
 		void render()
@@ -252,7 +395,7 @@ namespace native_effects
 			GameMode* mode = activeMode();
 			if (!mode || !mode->callbacks || !mode->callbacks->RenderCompleted)
 				return;
-			Queue queue;
+			Queue depthTested, overAll;
 			for (auto it = mode->instances.begin(); it != mode->instances.end();)
 			{
 				long long age = engine->frame - it->startFrame;
@@ -263,19 +406,11 @@ namespace native_effects
 				}
 				for (const auto& part : it->definition->parts)
 					if (part.type == Part::Type::Sprite)
-						drawSprite(*mode, *it, part, age, queue);
+						drawSprite(*mode, *it, part, age, part.noDepthTest ? overAll : depthTested);
 				++it;
 			}
-			if (queue.commands.empty())
-				return;
-			RagEffects::RenderQueue header{};
-			header.type = 60;
-			header.flags = RagEffects::SrcAlpha_OneMinusSrcAlpha | RagEffects::AlphaBlend;
-			header.discardValue = 1.0f / 255.0f;
-			header.comparisonFunc = 0;
-			header.commandCount = uint32_t(queue.commands.size());
-			header.numVertices = uint32_t(queue.vertices.size());
-			mode->callbacks->RenderCompleted(&header, queue.commands.data(), queue.vertices.data());
+			submit(*mode, depthTested, true);
+			submit(*mode, overAll, false);
 		}
 
 		// One frame step when a 60th of a second has passed since the last, as RagEffects.dll
@@ -381,6 +516,7 @@ namespace native_effects
 			instance.effectId = effectId;
 			instance.position = position;
 			instance.startFrame = engine->frame;
+			instance.seed = uint32_t(uid) * 7919u + uint32_t(engine->frame) * 104729u + uint32_t(mode->instances.size());
 			instance.definition = &it->second;
 			mode->instances.push_back(instance);
 		}
@@ -448,6 +584,41 @@ namespace native_effects
 					part.action = p.value("action", 0);
 					part.lift = p.value("lift", 0.0f);
 					part.scale = p.value("scale", 1.0f);
+					part.duration = p.value("duration", 0);
+					part.noDepthTest = p.value("noDepthTest", false);
+					if (p.contains("motion") && p["motion"].is_object())
+					{
+						const json& m = p["motion"];
+						auto range = [&](const char* name) {
+							Range r;
+							if (m.contains(name) && m[name].is_array() && m[name].size() == 2)
+								r = { m[name][0].get<float>(), m[name][1].get<float>() };
+							else if (m.contains(name) && m[name].is_number())
+								r = { m[name].get<float>(), m[name].get<float>() };
+							return r;
+						};
+						Motion& mo = part.motion;
+						part.hasMotion = true;
+						mo.count = m.value("count", 1);
+						mo.startUp = range("startUp"); mo.startX = range("startX"); mo.startZ = range("startZ");
+						mo.speedUp = range("speedUp"); mo.speedX = range("speedX"); mo.speedZ = range("speedZ");
+						Range scale = range("scale");
+						if (m.contains("scale")) { mo.scaleStart = scale.min; mo.scaleEnd = scale.max; }
+						mo.fadeIn = m.value("fadeIn", 0.0f);
+						mo.fadeOut = m.value("fadeOut", 1.0f);
+						mo.alpha = m.value("alpha", 1.0f);
+						mo.pulsePeriod = range("pulsePeriod");
+						mo.pulseDepth = m.value("pulseDepth", 0.0f);
+						mo.wanderSpeed = m.value("wanderSpeed", 0.0f);
+						mo.wanderTurn = m.value("wanderTurn", 0.0f);
+						mo.orbitRadius = range("orbitRadius");
+						mo.orbitPeriod = m.value("orbitPeriod", 0.0f);
+						mo.bob = range("bob");
+						mo.bobPeriod = m.value("bobPeriod", 120.0f);
+						mo.trail = m.value("trail", 0);
+						mo.trailAlpha = m.value("trailAlpha", 1.0f);
+						mo.directions = m.value("directions", 0);
+					}
 					d.parts.push_back(part);
 				}
 				engine->definitions[std::stoi(key)] = d;

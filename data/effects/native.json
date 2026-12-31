@@ -1,6 +1,179 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
-		"47": { "name": "EF_TORCH", "lifetime": 250, "parts": [ { "type": "sprite", "file": "sprite\\이팩트\\torch_01", "lift": 9.7 } ] }
+		"47": {
+			"name": "EF_TORCH",
+			"lifetime": 250,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\torch_01",
+					"lift": 9.7
+				}
+			]
+		},
+		"44": {
+			"name": "EF_SMOKE",
+			"lifetime": 50,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\굴뚝연기",
+					"duration": 50,
+					"motion": {
+						"count": 2,
+						"startUp": [
+							12,
+							14
+						],
+						"startX": [
+							-0.5,
+							0.5
+						],
+						"startZ": [
+							-0.5,
+							0.5
+						],
+						"speedUp": [
+							0.28,
+							0.4
+						],
+						"speedX": [
+							0,
+							0.07
+						],
+						"speedZ": [
+							0,
+							0.02
+						],
+						"scale": [
+							1.55,
+							2.08
+						],
+						"fadeOut": 0.6
+					}
+				}
+			]
+		},
+		"45": {
+			"name": "EF_FIREFLY",
+			"lifetime": 100,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\particle1",
+					"duration": 135,
+					"scale": 0.73,
+					"motion": {
+						"startUp": [
+							9,
+							13.5
+						],
+						"startX": [
+							-12,
+							12
+						],
+						"startZ": [
+							-12,
+							12
+						],
+						"wanderSpeed": 0.35,
+						"wanderTurn": 0.03,
+						"alpha": 0.63,
+						"pulseDepth": 1,
+						"pulsePeriod": [
+							25,
+							45
+						],
+						"fadeIn": 0.05,
+						"fadeOut": 0.9
+					}
+				}
+			]
+		},
+		"358": {
+			"name": "EF_GHOST",
+			"lifetime": 4000,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\유령",
+					"duration": 4000,
+					"scale": 1.5,
+					"noDepthTest": true,
+					"motion": {
+						"orbitRadius": [
+							14,
+							18
+						],
+						"orbitPeriod": 360,
+						"bob": [
+							-1,
+							7
+						],
+						"bobPeriod": 120,
+						"trail": 9,
+						"trailAlpha": 0.2,
+						"directions": 8
+					}
+				}
+			]
+		},
+		"359": {
+			"name": "EF_BAT",
+			"lifetime": 4000,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\박쥐",
+					"duration": 4000,
+					"scale": 1.44,
+					"noDepthTest": true,
+					"motion": {
+						"orbitRadius": [
+							14,
+							18
+						],
+						"orbitPeriod": 360,
+						"bob": [
+							-1,
+							7
+						],
+						"bobPeriod": 120,
+						"trail": 9,
+						"trailAlpha": 0.2,
+						"directions": 2
+					}
+				}
+			]
+		},
+		"360": {
+			"name": "EF_BAT2",
+			"lifetime": 4000,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\박쥐",
+					"duration": 4000,
+					"scale": 1.44,
+					"noDepthTest": true,
+					"motion": {
+						"orbitRadius": [
+							14,
+							18
+						],
+						"orbitPeriod": 180,
+						"bob": [
+							-1,
+							7
+						],
+						"bobPeriod": 120,
+						"trail": 9,
+						"trailAlpha": 0.2,
+						"directions": 2
+					}
+				}
+			]
+		}
 	}
 }
