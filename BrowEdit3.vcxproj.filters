@@ -858,6 +858,12 @@
     <ClInclude Include="browedit\platform\Process.h">
       <Filter>browedit\platform</Filter>
     </ClInclude>
+    <ClInclude Include="browedit\platform\HostProcess.h">
+      <Filter>browedit\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\platform\RagfxProtocol.h">
+      <Filter>browedit\platform</Filter>
+    </ClInclude>
     <ClInclude Include="browedit\platform\Sound.h">
       <Filter>browedit\platform</Filter>
     </ClInclude>

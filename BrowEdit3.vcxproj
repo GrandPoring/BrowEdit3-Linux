@@ -318,6 +318,8 @@
     <ClInclude Include="browedit\platform\Library.h" />
     <ClInclude Include="browedit\platform\Paths.h" />
     <ClInclude Include="browedit\platform\Process.h" />
+    <ClInclude Include="browedit\platform\HostProcess.h" />
+    <ClInclude Include="browedit\platform\RagfxProtocol.h" />
     <ClInclude Include="browedit\platform\Text.h" />
     <ClInclude Include="browedit\platform\LocalSocket.h" />
     <ClInclude Include="browedit\remote\Commands.h" />

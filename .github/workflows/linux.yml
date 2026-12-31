@@ -24,7 +24,7 @@ jobs:
       run: |
         sudo apt-get update
         sudo apt-get install -y --no-install-recommends build-essential clang cmake libglfw3-dev zlib1g-dev libgl-dev \
-          xvfb libgl1-mesa-dri ffmpeg
+          xvfb libgl1-mesa-dri ffmpeg g++-mingw-w64-x86-64 wine64
 
     # The runner also has GCC 14, whose standard library clang 18 picks by default and
     # crashes on (MapView.cpp). Use GCC 13's, Ubuntu 24.04's default.
@@ -44,9 +44,12 @@ jobs:
 
     # The real editor, driven over its remote command socket on a virtual display with
     # Mesa's software OpenGL (docs/RemoteCommands.md).
+    # Effect previews run RagEffects.dll in ragfx-host.exe under Wine (docs/adr/0020): the
+    # editor uses the Wine prefix the unit tests made, so it starts warm.
     - name: End-to-end test
       env:
         LIBGL_ALWAYS_SOFTWARE: "1"
+        BROWEDIT_WINEPREFIX: ${{ github.workspace }}/build/wineprefix
       run: |
         Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
         sleep 2
@@ -55,7 +58,7 @@ jobs:
     - name: Package
       run: |
         mkdir -p package/browedit3
-        cp build/browedit3 package/browedit3/
+        cp build/browedit3 build/ragfx-host.exe package/browedit3/
         cp -r data docs imgui.ini package/browedit3/
         tar -C package -czf browedit3-linux-x86_64.tar.gz browedit3
 

@@ -4,7 +4,8 @@ Date: 2026-12-27
 
 ## Status
 
-Accepted
+Accepted. On Linux, extended by [ADR 0020](0020-rageffects-under-wine.md): without a native
+library, the Windows DLL runs under Wine in a host process; still optional.
 
 ## Context
 

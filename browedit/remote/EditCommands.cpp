@@ -16,6 +16,8 @@
 #include <browedit/components/BillboardRenderer.h>
 #include <browedit/components/Gnd.h>
 #include <browedit/components/LubRenderer.h>
+#include <browedit/components/RagEffects.h>
+#include <browedit/components/RswEffectRenderer.h>
 #include <browedit/components/Rsm.h>
 #include <browedit/components/RsmRenderer.h>
 #include <browedit/components/Rsw.h>
@@ -373,14 +375,18 @@ namespace remote
 			{ { "type", "object" },
 			  { "properties", placeProperties({
 				{ "effect_id", integerArg("Effect id", 0, 100000) },
-				{ "loop", numberArg("Seconds between repeats (default 0)") } }) },
+				{ "loop", numberArg("Frames between repeats (default: the effect's own, as the object picker sets it)") } }) },
 			  { "required", { "effect_id", "x", "y" } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
 				auto effect = new RswEffect();
 				effect->id = args["effect_id"];
+				// As the object picker: the effect's own repeat time unless one is given (0 would
+				// start it again every frame).
 				if (args.contains("loop")) effect->loop = args["loop"];
+				else if (RagEffects::getInstance()->IsLoaded()) effect->loop = (float)RagEffects::getInstance()->GetDefaultLifetime(effect->id);
+				else effect->loop = 100.0f;
 
 				Node* node = new Node(nodeName(args, "effects", "effect" + std::to_string(effect->id)));
 				auto object = new RswObject();
@@ -408,6 +414,10 @@ namespace remote
 					lubEffect->eternity = 0;
 					node->addComponent(new LubRenderer());
 				}
+				// As loading a map and the object picker do: the map's effect renderer draws it
+				// (with RagEffects); without this the effect stayed a marker.
+				if (auto renderer = map->rootNode->getComponent<RswEffectRenderer>())
+					renderer->registerEffect(effect);
 				placeObject(map, object, args);
 				return addNode(browEdit, map, node, "add effect");
 			});
