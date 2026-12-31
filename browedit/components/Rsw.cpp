@@ -78,6 +78,11 @@ void Rsw::load(const std::string& fileName, Map* map, BrowEdit* browEdit, bool l
 			colorPresets = extraProperties["colorPresets"];
 		if (extraProperties.find("lightmap") != extraProperties.end())
 			lightmapSettings = extraProperties["lightmap"];
+		walkByHand.clear();
+		if (extraProperties.contains("walkByHand") && extraProperties["walkByHand"].is_array())
+			for (const auto& cell : extraProperties["walkByHand"])
+				if (cell.is_array() && cell.size() == 2)
+					walkByHand.insert({ cell[0].get<int>(), cell[1].get<int>() });
 	}
 	catch (const std::exception& e)
 	{
@@ -506,6 +511,12 @@ void Rsw::save(const std::string& fileName, BrowEdit* browEdit)
 //	extraProperties["mapproperties"]["lightmapIntensity"] = light.lightmapIntensity;
 	extraProperties["colorPresets"] = colorPresets;
 	extraProperties["lightmap"] = lightmapSettings;
+	if (!walkByHand.empty())
+	{
+		extraProperties["walkByHand"] = json::array();
+		for (const auto& [x, y] : walkByHand)
+			extraProperties["walkByHand"].push_back({ x, y });
+	}
 
 	extraProperties["cinematic"] = json::object();
 	extraProperties["cinematic"]["length"] = cinematicLength;

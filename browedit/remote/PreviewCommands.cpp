@@ -277,7 +277,7 @@ namespace remote
 				return answer(cells, order, args, size);
 			});
 
-		commands.add("models.preview", "One picture of several models side by side, each drawn from above at an angle, as the object picker shows them: a grid read left to right, top to bottom, in the order given (items gives each name's row and column from the top left, and its size in cells). Each model is scaled to fill its picture, so compare sizes from items, not the picture.",
+		commands.add("models.preview", "One picture of several models side by side, each as the map shows it unturned (rotation 0), seen from the south-west and above: the side the map's camera sees first, the right way round: a grid read left to right, top to bottom, in the order given (items gives each name's row and column from the top left, and its size in cells). Each model is scaled to fill its picture, so compare sizes from items, not the picture.",
 			previewArgs("models", "나무잡초꽃\\나무03.rsm", 160),
 			[](BrowEdit* browEdit, const json& args)
 			{
@@ -314,17 +314,22 @@ namespace remote
 					item["depth"] = std::round(std::abs(extent.z) / 5 * 10) / 10;
 					item["height"] = std::round(std::abs(extent.y) * 10) / 10;
 
-					// The object picker's camera, at a fixed turn: from the south-west, above.
+					// As the map shows the model unturned, seen from the south-west, above: the
+					// side the map's camera sees first (it looks north), the right way round.
 					NodeRenderContext context;
 					// The picker's distance, from the larger of the model's two boxes (some
 					// models' drawn box is much smaller than the model).
 					float reach = glm::max(rsm->drawnbbrange.x, glm::max(rsm->drawnbbrange.y, rsm->drawnbbrange.z));
 					reach = glm::max(reach, 0.5f * glm::max(std::abs(extent.x), glm::max(std::abs(extent.y), std::abs(extent.z))));
 					float distance = 2.5f * reach;
-					float turn = glm::radians(210.0f);
+					// World axes as the map's: x east, y up, z south. The camera 30 degrees
+					// west of south, 45 above.
+					float turn = glm::radians(30.0f);
 					context.projectionMatrix = glm::perspective(glm::radians(45.0f), 1.0f, 0.1f, 5000.0f);
-					context.viewMatrix = glm::lookAt(glm::vec3(-distance * glm::sin(turn), -distance, -distance * glm::cos(turn)), glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-					glm::mat4 mat(1.0f);
+					context.viewMatrix = glm::lookAt(glm::vec3(-distance * glm::sin(turn), distance, distance * glm::cos(turn)), glm::vec3(0.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+					// The model's own space is y down and z north; the map turns it (RsmRenderer::
+					// calculateMatrix: z flipped, then y), here half a turn about x.
+					glm::mat4 mat = glm::scale(glm::mat4(1.0f), glm::vec3(1, -1, -1));
 					if (rsm->version >= 0x202)
 					{
 						mat = glm::scale(mat, glm::vec3(1, -1, 1));
@@ -359,13 +364,9 @@ namespace remote
 					shared->enableFaceCulling = culling;
 					fbo.unbind();
 
-					// The picker's camera draws upside down (the GUI shows its thumbnails with
-					// flipped texture coordinates), and saveToMemoryRaw turns rows top first:
-					// turn them back.
+					// saveToMemoryRaw gives the rows top first, as the picture is.
 					char* rgb = fbo.saveToMemoryRaw();
-					Cell cell(size * size * 3);
-					for (int y = 0; y < size; y++)
-						std::copy(rgb + (size - 1 - y) * size * 3, rgb + (size - y) * size * 3, cell.begin() + y * size * 3);
+					Cell cell(rgb, rgb + size * size * 3);
 					delete[] rgb;
 					cells.push_back(cell);
 					order.push_back(item);

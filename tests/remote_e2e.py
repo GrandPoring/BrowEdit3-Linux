@@ -12,6 +12,8 @@ prontera and checks reading it. BROWEDIT_E2E_SHOTS=<folder> keeps the screenshot
 """
 import base64
 import json
+import struct
+import zlib
 import os
 import shutil
 import socket
@@ -106,6 +108,96 @@ def look_at_new_map(editor):
     check(not wrong["ok"] and wrong["error"]["layer"] == "editor", "objects.get of a missing id: an editor error")
 
 
+def png_rgb(data):
+    """A PNG's pixels as rows of (r, g, b): 8-bit RGB or RGBA, as the editor writes them."""
+    width, height, depth, kind = struct.unpack(">IIBB", data[16:26])
+    assert depth == 8 and kind in (2, 6), "an 8-bit RGB or RGBA PNG"
+    n = 3 if kind == 2 else 4
+    raw, at = b"", 8
+    while at < len(data):
+        length, tag = struct.unpack(">I4s", data[at:at + 8])
+        if tag == b"IDAT":
+            raw += data[at + 8:at + 8 + length]
+        at += 12 + length
+    raw = zlib.decompress(raw)
+    stride, rows, previous = width * n, [], bytearray(width * n)
+    for y in range(height):
+        kind, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - n] if i >= n else 0
+            b = previous[i]
+            c = previous[i - n] if i >= n else 0
+            if kind == 1: line[i] = (line[i] + a) & 255
+            elif kind == 2: line[i] = (line[i] + b) & 255
+            elif kind == 3: line[i] = (line[i] + (a + b) // 2) & 255
+            elif kind == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append([tuple(line[x * n:x * n + 3]) for x in range(width)])
+        previous = line
+    return rows
+
+
+def colour_centres(rows, x1=0, x2=None):
+    """Where the red, green and blue parts of a picture are: their mean (x, y), or None."""
+    sums = {"red": [0, 0, 0], "green": [0, 0, 0], "blue": [0, 0, 0]}
+    for y, row in enumerate(rows):
+        for x, (r, g, b) in enumerate(row[x1:x2]):
+            top = max(r, g, b)
+            if top < 60:
+                continue
+            name = "red" if r == top else "green" if g == top else "blue"
+            if sorted((r, g, b))[1] > top * 0.5:
+                continue  # not a clear colour
+            sums[name][0] += x
+            sums[name][1] += y
+            sums[name][2] += 1
+    return {k: (v[0] / v[2], v[1] / v[2]) if v[2] > 20 else None for k, v in sums.items()}
+
+
+def asymmetric_model(ro, post=20):
+    """A test model that isn't symmetric, written into the RO folder: a white slab with a
+    red post at its south-east corner, a green post at the north-west and a low blue block
+    at the south-west. RSM 1.4, one mesh; the model's space is x east, y down, z north."""
+    folder = os.path.join(ro, "data", "texture", "e2e")
+    os.makedirs(folder, exist_ok=True)
+    pixels = bytes([0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255])  # red, green, blue, white (BGR)
+    with open(os.path.join(folder, "colours.bmp"), "wb") as f:
+        f.write(struct.pack("<2sIHHI", b"BM", 54 + len(pixels), 0, 0, 54)
+                + struct.pack("<IiiHHIIiiII", 40, 4, 1, 1, 24, 0, len(pixels), 2835, 2835, 0, 0) + pixels)
+    verts, faces = [], []
+
+    def box(x1, x2, y1, y2, top, colour):  # x east, y north, z up
+        base = len(verts)
+        for z in (0, top):
+            for y in (y1, y2):
+                for x in (x1, x2):
+                    verts.append((x, -z, y))
+        for a, b, c, d in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
+            faces.append((base + a, base + b, base + c, colour))
+            faces.append((base + a, base + c, base + d, colour))
+    box(-10, 10, -10, 10, 2, 3)
+    box(6, 10, -10, -6, post, 0)
+    box(-10, -6, 6, 10, 20, 1)
+    box(-10, -6, -10, -6, 7, 2)
+    name40 = lambda s: s.encode() + b"\0" * (40 - len(s))
+    b = bytearray(b"GRSM" + bytes([1, 4]) + struct.pack("<ii", 0, 2) + bytes([255]) + bytes(16))
+    b += struct.pack("<i", 1) + name40("e2e\\colours.bmp") + name40("asym") + struct.pack("<i", 1)
+    b += name40("asym") + name40("") + struct.pack("<ii", 1, 0)
+    b += struct.pack("<9f", 1, 0, 0, 0, 1, 0, 0, 0, 1) + struct.pack("<3f", 0, 0, 0) + struct.pack("<3f", 0, 0, 0)
+    b += struct.pack("<f3f3f", 0, 0, 1, 0, 1, 1, 1)
+    b += struct.pack("<i", len(verts)) + b"".join(struct.pack("<3f", *v) for v in verts)
+    b += struct.pack("<i", 4) + b"".join(struct.pack("<I2f", 0xFFFFFFFF, (i + 0.5) / 4, 0.5) for i in range(4))
+    b += struct.pack("<i", len(faces)) + b"".join(struct.pack("<3h3hhhii", a, c, d, t, t, t, 0, 0, 1, 1) for a, c, d, t in faces)
+    b += struct.pack("<iii", 0, 0, 0)
+    folder = os.path.join(ro, "data", "model", "e2e")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "asym.rsm"), "wb") as f:
+        f.write(b)
+    return "e2e\\asym.rsm"
+
+
 def near(a, b, tolerance=0.02):
     return abs(a - b) <= tolerance
 
@@ -172,6 +264,16 @@ def edit_objects(editor, ro):
     check(editor.call("objects.list")["result"]["total"] == 1, "objects.delete")
     editor.call("edit.undo")
     check(editor.call("objects.list")["result"]["total"] == 2, "edit.undo brings a deleted object back")
+    by_name = editor.call("objects.get", name="lamp")
+    check(by_name["ok"] and by_name["result"]["name"] == "lights\\lamp", "objects.get by a name alone")
+    gone = editor.call("objects.delete", names=["lights\\lamp"])
+    check(gone["ok"] and gone["result"]["deleted"] == ["lights\\lamp"] and gone["result"]["objects"][0]["type"] == "light"
+          and "id" not in gone["result"]["objects"][0], "objects.delete by name, answering with what it removed")
+    editor.call("edit.undo")
+    missing = editor.call("objects.move", names=["no_such_lamp"], by={"x": 1})
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "objects.move of a missing name: an editor error")
+    twice = editor.call("objects.delete", ids=[lid], names=["lamp"])
+    check(not twice["ok"] and twice["error"]["layer"] == "arguments", "objects.delete takes ids or names, not both")
 
     saved = editor.call("map.save", **{"as": "e2e_saved"})
     check(saved["ok"], "map.save as a new name")
@@ -233,6 +335,26 @@ def ground_and_light(editor, ro, grfs):
     check(corner["rows"] == ["...", "##.", "##."] and corner["types"] == {"blocked": 4, "walkable": 5}, "walk.get: north first, blocked as #")
     whole = editor.call("walk.get")["result"]
     check(len(whole["rows"]) == 16 and sum(whole["types"].values()) == 256, "walk.get of the whole map")
+    again = editor.call("walk.from_ground")
+    check(again["ok"] and again["result"]["kept"] == 4 and again["result"]["cells"] == 252
+          and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked", "walk.from_ground keeps the cells set by hand")
+    editor.call("edit.undo")
+    forced = editor.call("walk.from_ground", overwrite=True)
+    check(forced["ok"] and forced["result"]["overwritten"] == 4 and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "walkable",
+          "walk.from_ground overwrite: true works them out too")
+    check(editor.call("walk.from_ground")["result"]["kept"] == 0, "and forgets they were set by hand")
+    editor.call("edit.undo")
+    editor.call("edit.undo")
+    check(editor.call("walk.from_ground")["result"]["kept"] == 4 and editor.call("ground.at", x=1, y=1)["result"]["walk"] == "blocked",
+          "edit.undo brings the marks back")
+
+    heights = editor.call("ground.heights_get", area={"x1": 0, "y1": 10, "x2": 5, "y2": 13})
+    check(heights["ok"] and len(heights["result"]["rows"]) == 4 and all(len(r) == 6 for r in heights["result"]["rows"])
+          and all(near(h, 5) for r in heights["result"]["rows"] for h in r), "ground.heights_get: the flattened area, rows of heights")
+    hill = editor.call("ground.heights_get", area={"x1": 0, "y1": 0, "x2": 15, "y2": 15}, step=4)["result"]
+    check(hill["xs"] == [0, 4, 8, 12, 15] and hill["ys"] == [15, 11, 7, 3, 0] and hill["highest"] == max(map(max, hill["rows"]))
+          and near(hill["rows"][3][2], editor.call("ground.at", x=8, y=3)["result"]["ground_height"]),
+          "ground.heights_get step: every 4th cell and the edges, as ground.at gives them")
     shot = editor.call("view.screenshot", width=320, height=200, walk=True, models=False)
     check(shot["ok"], "view.screenshot with walkability drawn")
 
@@ -421,6 +543,40 @@ def water_and_fog(editor):
     zones = {(z["x"], z["y"]): z for z in again["zones"]}
     check(again["split"] == {"width": 2, "height": 2} and near(zones[(1, 1)]["level"], 3) and zones[(1, 1)]["type"] == 2
           and near(zones[(0, 1)]["level"], -10), "the water zones are kept")
+    editor.call("map.close", discard_changes=True)
+
+
+def model_front(editor, ro):
+    """models.preview shows a model the way round the map does: a model that isn't
+    symmetric, on a map and in the preview, its posts on the same sides."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    model = asymmetric_model(ro)
+    editor.call("map.new", name="e2e_front", width=10, height=10)
+    added = editor.call("objects.add_model", model=model, x=10, y=10)
+    check(added["ok"], "objects.add_model: a model from the RO folder")
+    if not added["ok"]:
+        return
+    editor.call("view.look_at", object=added["result"]["id"], yaw=0, pitch=45, distance=120)
+    on_map = colour_centres(png_rgb(image(editor.call("view.screenshot", width=320, height=240, format="png"), "front_map.png")))
+    check(all(on_map.values()) and on_map["red"][0] > on_map["green"][0] and on_map["blue"][0] < on_map["red"][0],
+          "on the map, from the south: the south-east post right, the north-west one left")
+    preview = editor.call("models.preview", models=[model], size=200, format="png")
+    seen = colour_centres(png_rgb(image(preview, "front_preview.png")))
+    check(all(seen.values()) and seen["red"][0] > seen["green"][0], "models.preview: the same way round as the map, not mirrored")
+    check(all(seen.values()) and seen["blue"][1] > seen["red"][1] and seen["blue"][1] > seen["green"][1],
+          "models.preview: from the south-west, the south-west corner nearest (lowest in the picture)")
+    if not all(seen.values()) or not all(on_map.values()):
+        print("   map", on_map, "preview", seen)
+
+    asymmetric_model(ro, post=30)
+    check(near(editor.call("models.info", model=model)["result"]["height"], 20), "a changed model file: the editor still has it as it was")
+    reloaded = editor.call("models.reload", models=[model, "e2e\\nothing.rsm"])
+    check(reloaded["ok"] and near(reloaded["result"]["reloaded"][0]["height"], 30) and reloaded["result"]["placed"] == 1
+          and reloaded["result"]["missing"] == ["e2e\\nothing.rsm"], "models.reload reads it again, and redraws the placed one")
+    check(near(editor.call("models.info", model=model)["result"]["height"], 30), "models.info after models.reload: the new size")
+    box = editor.call("objects.get", id=added["result"]["id"])
+    check(box["ok"] and near(box["result"].get("box", {}).get("top", 0), 30, 0.5), "the placed model's box follows")
     editor.call("map.close", discard_changes=True)
 
 
@@ -832,7 +988,8 @@ def main():
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
                    "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
                    "cinematic.record", "cinematic.status", "cinematic.cancel", "view.look_from", "view.screenshots",
-                   "view.select", "view.stats", "map.resize", "effects.find", "effects.used"} <= set(names),
+                   "view.select", "view.stats", "map.resize", "effects.find", "effects.used", "effects.preview",
+                   "models.reload", "ground.heights_get"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -870,6 +1027,7 @@ def main():
             edit_objects(editor, ro)
             ground_and_light(editor, ro, grfs)
             previews(editor, grfs)
+            model_front(editor, ro)
             ground_detail(editor, grfs)
             copy_between_maps(editor)
             water_and_fog(editor)

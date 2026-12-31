@@ -90,6 +90,28 @@ namespace remote
 		return objects[id];
 	}
 
+	ObjectRef findObject(Map* map, const std::string& name)
+	{
+		auto objects = listObjects(map);
+		std::vector<ObjectRef> alone;
+		for (const auto& ref : objects)
+		{
+			if (ref.node->name == name)
+				return ref;
+			auto slash = ref.node->name.rfind('\\');
+			if (slash != std::string::npos && ref.node->name.substr(slash + 1) == name)
+				alone.push_back(ref);
+		}
+		if (alone.size() == 1)
+			return alone[0];
+		if (alone.empty())
+			throw Error("editor", "no object named " + name + " (objects_list gives names, as group\\name)");
+		std::string which;
+		for (size_t i = 0; i < alone.size() && i < 5; i++)
+			which += (i ? ", " : "") + alone[i].node->name;
+		throw Error("editor", std::to_string(alone.size()) + " objects are named " + name + " (" + which + (alone.size() > 5 ? "..." : "") + "): give the group too");
+	}
+
 	std::string objectType(Node* node)
 	{
 		if (node->getComponent<RswModel>()) return "model";

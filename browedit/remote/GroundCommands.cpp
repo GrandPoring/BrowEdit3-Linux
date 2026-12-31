@@ -44,6 +44,27 @@ namespace remote
 {
 	namespace
 	{
+		// Marks walkability cells as set by hand (or clears the marks), as an undo step.
+		class WalkByHandAction : public Action
+		{
+			std::set<std::pair<int, int>> before, after;
+			std::string label;
+		public:
+			WalkByHandAction(Rsw* rsw, const std::vector<glm::ivec2>& cells, bool mark, const std::string& label) : label(label)
+			{
+				before = after = rsw->walkByHand;
+				for (const auto& c : cells)
+					if (mark)
+						after.insert({ c.x, c.y });
+					else
+						after.erase({ c.x, c.y });
+			}
+			bool changes() const { return before != after; }
+			void perform(Map* map, BrowEdit*) override { map->rootNode->getComponent<Rsw>()->walkByHand = after; }
+			void undo(Map* map, BrowEdit*) override { map->rootNode->getComponent<Rsw>()->walkByHand = before; }
+			std::string str() override { return label; }
+		};
+
 		// --- Regions -------------------------------------------------------------------
 
 		struct Region
@@ -697,6 +718,50 @@ namespace remote
 				return json{ { "tiles", painted }, { "texture", args["texture"] } };
 			});
 
+		commands.add("ground.heights_get", "The ground's height at each cell of an area in one call, as ground_at gives it one cell at a time (world units, up positive, to 0.01): rows north first, each west to east. step reads every step-th cell, for a bigger area at a glance; at most 10000 heights a call.",
+			{ { "type", "object" }, { "required", { "area" } },
+			  { "properties", { { "area", { { "type", "object" }, { "description", "A rectangle of cells, inclusive" },
+				{ "properties", { { "x1", integerArg("", 0, 100000) }, { "y1", integerArg("", 0, 100000) }, { "x2", integerArg("", 0, 100000) }, { "y2", integerArg("", 0, 100000) } } },
+				{ "required", { "x1", "y1", "x2", "y2" } } } },
+				{ "step", integerArg("Cells between readings (default 1)", 1, 100) } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				Map* map = activeMap(browEdit);
+				Gnd* gnd = groundOf(map);
+				const json& a = args["area"];
+				int step = args.value("step", 1);
+				int x1 = std::max(0, std::min(a["x1"].get<int>(), a["x2"].get<int>()));
+				int x2 = std::min(gnd->width * 2 - 1, std::max(a["x1"].get<int>(), a["x2"].get<int>()));
+				int y1 = std::max(0, std::min(a["y1"].get<int>(), a["y2"].get<int>()));
+				int y2 = std::min(gnd->height * 2 - 1, std::max(a["y1"].get<int>(), a["y2"].get<int>()));
+				if (x1 > x2 || y1 > y2)
+					throw Error("editor", "the area is off the map");
+				// The last row and column are always read, so the area's edges are there.
+				std::vector<int> xs, ys;
+				for (int x = x1; x <= x2; x += step) xs.push_back(x);
+				if (xs.back() != x2) xs.push_back(x2);
+				for (int y = y2; y >= y1; y -= step) ys.push_back(y);
+				if (ys.back() != y1) ys.push_back(y1);
+				if (xs.size() * ys.size() > 10000)
+					throw Error("arguments", "args.area: at most 10000 heights a call (" + std::to_string(xs.size() * ys.size()) + "); use step or a smaller area");
+				json rows = json::array();
+				float low = 1e9f, high = -1e9f;
+				for (int y : ys)
+				{
+					json row = json::array();
+					for (int x : xs)
+					{
+						float h = groundHeight(map, (float)x, (float)y);
+						low = std::min(low, h);
+						high = std::max(high, h);
+						row.push_back(h);
+					}
+					rows.push_back(row);
+				}
+				return json{ { "area", { { "x1", x1 }, { "y1", y1 }, { "x2", x2 }, { "y2", y2 } } }, { "step", step },
+					{ "xs", xs }, { "ys", ys }, { "rows", rows }, { "lowest", low }, { "highest", high } };
+			});
+
 		commands.add("ground.tiles", "The ground's textures over an area as text, two characters a tile (a tile is 2 x 2 cells): a letter for the texture (legend gives them) and a digit for its turn: 0 to 3 quarter turns clockwise seen from above, 4 to 7 the same after an east-west flip, as ground_paint's rotate and flip make them. '..' is a tile with no texture. North first; at most 10000 tiles a call.",
 			{ { "type", "object" },
 			  { "properties", { { "area", { { "type", "object" }, { "description", "A rectangle of cells, inclusive (default the whole map)" },
@@ -943,7 +1008,7 @@ namespace remote
 
 		// --- Walkability ---------------------------------------------------------------
 
-		commands.add("walk.set", "Sets walkability over a region's cells: walkable, blocked, water (walkable water) or cliff (blocked, can be shot over). One undo step.",
+		commands.add("walk.set", "Sets walkability over a region's cells: walkable, blocked, water (walkable water) or cliff (blocked, can be shot over). The cells are marked as set by hand, and walk_from_ground keeps them (a bridge deck, a fence line) unless told to overwrite; the marks are saved with the map, in its .extra.json. One undo step.",
 			{ { "type", "object" },
 			  { "properties", regionProperties({ { "type", { { "type", "string" }, { "enum", { "walkable", "blocked", "water", "cliff" } } } } }) },
 			  { "required", { "type" } } },
@@ -955,20 +1020,33 @@ namespace remote
 				int type = walkTypes.at(args["type"].get<std::string>());
 				auto group = new GroupAction("remote: walk " + args["type"].get<std::string>());
 				int count = 0;
+				std::vector<glm::ivec2> inside;
 				for (int x = 0; x < gat->width; x++)
 					for (int y = 0; y < gat->height; y++)
-						if (region.weight((float)x, (float)y) >= 0.5f && gat->cubes[x][y]->gatType != type)
+						if (region.weight((float)x, (float)y) >= 0.5f)
 						{
+							inside.push_back(glm::ivec2(x, y));
+							if (gat->cubes[x][y]->gatType == type)
+								continue;
 							group->addAction(new GatTileChangeAction(glm::ivec2(x, y), gat->cubes[x][y], type));
 							count++;
 						}
-				if (count == 0)
+				auto rsw = map->rootNode->getComponent<Rsw>();
+				auto marks = rsw ? new WalkByHandAction(rsw, inside, true, "remote: walk set by hand") : nullptr;
+				if (marks && marks->changes())
+					group->addAction(marks);
+				else
+				{
+					delete marks;
+					marks = nullptr;
+				}
+				if (count == 0 && !marks)
 				{
 					delete group;
 					return json{ { "cells", 0 } };
 				}
 				map->doAction(group, browEdit);
-				return json{ { "cells", count } };
+				return json{ { "cells", count }, { "by_hand", rsw ? (int)rsw->walkByHand.size() : 0 } };
 			});
 
 		commands.add("walk.get", "Walkability as text: one row a cell row, north (higher y) first, one character a cell: . walkable, # blocked, ~ water, ^ cliff (blocked, can be shot over), digits for other types. Over an area (default the whole map); at most 40000 cells a call. With the type counts.",
@@ -1009,13 +1087,14 @@ namespace remote
 					{ "legend", ". walkable  # blocked  ~ water  ^ cliff; first row is y2 (north), first column x1" } };
 			});
 
-		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; a model with gatCollision blocks the cells where it comes lower than clearance above the ground, so trunks and walls block and canopies, roofs and arches don't), raise (AutoGat's way: heights follow the model's top), ignore. A model's gatType (0 or more; objects_set) sets the type of every cell it covers, at any height: gatType 1 on a building keeps its inside blocked. Set gatCollision false on models that shouldn't count at all. Over the whole map unless a region is given. One undo step.",
+		commands.add("walk.from_ground", "Works out walkability from the ground and the models, as the editor's AutoGat: walkability heights follow the ground; steep or stepped cells are blocked; cells under water are blocked (or water: walkable makes them walkable water). models: block (default; a model with gatCollision blocks the cells where it comes lower than clearance above the ground, so trunks and walls block and canopies, roofs and arches don't), raise (AutoGat's way: heights follow the model's top), ignore. A model's gatType (0 or more; objects_set) sets the type of every cell it covers, at any height: gatType 1 on a building keeps its inside blocked. Set gatCollision false on models that shouldn't count at all. Over the whole map unless a region is given. Cells set by hand with walk_set are kept as they are (kept says how many) unless overwrite: true, which also clears their marks. One undo step.",
 			{ { "type", "object" },
 			  { "properties", regionProperties({
 				{ "models", { { "type", "string" }, { "enum", { "block", "raise", "ignore" } } } },
 				{ "water", { { "type", "string" }, { "enum", { "block", "walkable", "ignore" } } } },
 				{ "max_step", numberArg("Height difference to a neighbour that blocks, world units (default 5)") },
-				{ "clearance", numberArg("models block: geometry higher than this above the ground doesn't block, world units (default 10, about a character's height)") } }) } },
+				{ "clearance", numberArg("models block: geometry higher than this above the ground doesn't block, world units (default 10, about a character's height)") },
+				{ "overwrite", booleanArg("Work out the cells set by hand with walk_set too, and forget they were (default false)") } }) } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
@@ -1031,13 +1110,24 @@ namespace remote
 				float maxStep = args.value("max_step", 5.0f);
 				float clearance = args.value("clearance", 10.0f);
 
-				std::vector<glm::ivec2> cells;
+				bool overwrite = args.value("overwrite", false);
+				std::vector<glm::ivec2> cells, byHand;
 				for (int x = 0; x < gat->width; x++)
 					for (int y = 0; y < gat->height; y++)
 						if (region.weight((float)x, (float)y) >= 0.5f)
+						{
+							if (rsw && rsw->walkByHand.count({ x, y }))
+							{
+								byHand.push_back(glm::ivec2(x, y));
+								if (!overwrite)
+									continue;
+							}
 							cells.push_back(glm::ivec2(x, y));
-				if (cells.empty())
+						}
+				if (cells.empty() && byHand.empty())
 					throw Error("editor", "the region doesn't touch the map");
+				if (cells.empty())
+					return json{ { "cells", 0 }, { "kept", byHand.size() }, { "types", json::object() } };
 
 				struct ModelInfo { RswModel* model; RswModelCollider* collider; };
 				std::vector<ModelInfo> colliders;
@@ -1152,6 +1242,8 @@ namespace remote
 
 				auto group = new GroupAction("remote: walkability from the ground");
 				group->addAction(heights);
+				if (overwrite && !byHand.empty())
+					group->addAction(new WalkByHandAction(rsw, byHand, false, "remote: walk by hand forgotten"));
 				std::map<std::string, int> counts;
 				for (const auto& [c, type] : types)
 				{
@@ -1160,7 +1252,10 @@ namespace remote
 						group->addAction(new GatTileChangeAction(c, gat->cubes[c.x][c.y], type));
 				}
 				map->doAction(group, browEdit);
-				return json{ { "cells", cells.size() }, { "types", counts } };
+				json result = { { "cells", cells.size() }, { "types", counts }, { "kept", overwrite ? 0 : byHand.size() } };
+				if (overwrite)
+					result["overwritten"] = byHand.size();
+				return result;
 			});
 
 		// --- Water ---------------------------------------------------------------------

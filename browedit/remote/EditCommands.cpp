@@ -40,6 +40,7 @@ namespace remote
 		{
 			properties["id"] = integerArg("An object id from objects_list", 0, 10000000);
 			properties["ids"] = { { "type", "array" }, { "items", { { "type", "integer" } } }, { "description", "Several object ids" } };
+			properties["names"] = { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Or objects by name, as objects_list gives them (group\\name, or the name alone if only one has it): names stay when other objects are added or removed, ids don't" } };
 			return properties;
 		}
 
@@ -72,16 +73,23 @@ namespace remote
 
 		std::vector<ObjectRef> objectsFrom(Map* map, const json& args)
 		{
-			if (args.contains("id") == args.contains("ids"))
-				throw Error("arguments", "args: give id or ids");
+			if ((int)args.contains("id") + (int)args.contains("ids") + (int)args.contains("names") != 1)
+				throw Error("arguments", "args: give id, ids or names");
 			std::vector<ObjectRef> refs;
 			if (args.contains("id"))
-				refs.push_back(findObject(map, args["id"]));
-			else
+				refs.push_back(findObject(map, args["id"].get<int>()));
+			else if (args.contains("ids"))
 				for (int id : args["ids"])
 					refs.push_back(findObject(map, id));
+			else
+				for (const std::string& name : args["names"])
+					refs.push_back(findObject(map, name));
 			if (refs.empty())
-				throw Error("arguments", "args.ids: empty");
+				throw Error("arguments", "args: an empty list");
+			for (size_t i = 0; i < refs.size(); i++)
+				for (size_t j = 0; j < i; j++)
+					if (refs[i].node == refs[j].node)
+						throw Error("arguments", "args: " + refs[i].node->name + " is given twice");
 			return refs;
 		}
 
@@ -624,13 +632,15 @@ namespace remote
 				return json{ { "objects", result } };
 			});
 
-		commands.add("objects.delete", "Deletes objects, as the Delete key does. One undo step (edit_undo brings them back). Ids of later objects change.",
+		commands.add("objects.delete", "Deletes objects, as the Delete key does. One undo step (edit_undo brings them back). Ids of later objects change; names don't, so give names when deleting in several steps. Answers with what it removed (name, type, place).",
 			{ { "type", "object" }, { "properties", idsProperties(json::object()) } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
 				auto refs = objectsFrom(map, args);
-				json deleted = json::array();
+				json deleted = json::array(), removed = json::array();
+				for (const auto& ref : refs)
+					removed.push_back(objectSummary(map, ref));
 				auto group = new GroupAction("remote: delete " + (refs.size() == 1 ? refs[0].node->name : std::to_string(refs.size()) + " objects"));
 				for (const auto& ref : refs)
 				{
@@ -638,7 +648,9 @@ namespace remote
 					group->addAction(new DeleteObjectAction(ref.node));
 				}
 				runGroup(map, browEdit, group);
-				return json{ { "deleted", deleted } };
+				for (auto& object : removed)
+					object.erase("id"); // gone with it
+				return json{ { "deleted", deleted }, { "objects", removed } };
 			});
 
 		auto history = [](Map* map, int limit)

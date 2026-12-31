@@ -77,17 +77,25 @@ namespace remote
 			{ { "type", "object" },
 			  { "properties", {
 				{ "id", integerArg("An object id from objects.list", 0, 10000000) },
-				{ "ids", { { "type", "array" }, { "items", { { "type", "integer" } } }, { "description", "Several ids" } } } } } },
+				{ "ids", { { "type", "array" }, { "items", { { "type", "integer" } } }, { "description", "Several ids" } } },
+				{ "name", stringArg("Or one object by name (group\\name, or the name alone if only one has it)") },
+				{ "names", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Several names" } } } } } },
 			[](BrowEdit* browEdit, const json& args)
 			{
 				Map* map = activeMap(browEdit);
-				if (args.contains("id") == args.contains("ids"))
-					throw Error("arguments", "args: give id or ids");
+				if ((int)args.contains("id") + (int)args.contains("ids") + (int)args.contains("name") + (int)args.contains("names") != 1)
+					throw Error("arguments", "args: give id, ids, name or names");
 				if (args.contains("id"))
-					return objectDetails(map, findObject(map, args["id"]));
+					return objectDetails(map, findObject(map, args["id"].get<int>()));
+				if (args.contains("name"))
+					return objectDetails(map, findObject(map, args["name"].get<std::string>()));
 				json list = json::array();
-				for (int id : args["ids"])
-					list.push_back(objectDetails(map, findObject(map, id)));
+				if (args.contains("ids"))
+					for (int id : args["ids"])
+						list.push_back(objectDetails(map, findObject(map, id)));
+				else
+					for (const std::string& name : args["names"])
+						list.push_back(objectDetails(map, findObject(map, name)));
 				return json{ { "objects", list } };
 			});
 	}

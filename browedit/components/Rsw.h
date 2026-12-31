@@ -4,7 +4,9 @@
 #include "Collider.h"
 #include "ImguiProps.h"
 #include "Rsm.h"
+#include <set>
 #include <string>
+#include <utility>
 #include <glm/glm.hpp>
 #include <browedit/util/Util.h>
 #include <browedit/util/Tree.h>
@@ -181,6 +183,9 @@ public:
 	std::vector<glm::vec3> quadtreeFloats;
 	QuadTreeNode* quadtree = nullptr;
 	std::map<std::string, std::map<std::string, glm::vec4>> colorPresets;
+	// Walkability cells set by hand over remote commands (walk.set), which working it out
+	// from the ground keeps. Editor-only: kept in .extra.json.
+	std::set<std::pair<int, int>> walkByHand;
 	WaterData water;
 	std::string rswMapName;
 
