@@ -2,13 +2,27 @@
 
 ## New
 
-- **Effect previews on Linux, optional:** torches, smoke, waterfalls and the game's other
-  effects can show in the editor as on Windows. Off by default: turn on "Effect previews
-  under Wine" in the settings and restart (or start with `BROWEDIT_RAGFX=wine`). `RagEffects.dll` (closed, Windows-only) runs under
-  Wine in `ragfx-host.exe`, which comes with the build and talks to the editor over a
-  pipe; the editor answers it with the map's files, textures and heights. Needs Wine
-  (`sudo apt install wine64`); without it, effects stay markers. The first start makes a
-  Wine prefix under `~/.cache/browedit3/wine` and takes a while. See docs/adr/0020-rageffects-under-wine.md.
+- **The game's map effects, drawn on Linux:** torches, chimney smoke, fireflies, bubbles,
+  waterfalls, forest lights, light pillars, glows, the Niflheim ghost and bats, map fog
+  and more now move in the editor, with no Wine. The editor draws them itself from
+  `data/effects/native.json`, each definition measured against the game's own effect
+  library. 72 effect ids, which with the particle emitters below are 98.5% of the effect
+  objects in the game's maps; the rest still show as markers. Maps keep the game's effect
+  ids and files: what the editor draws is only a preview, nothing extra is saved.
+- **Compiled effect scripts read on Linux:** a map's `.lub` effect script (its particle
+  emitters, the most used map effect) is compiled Lua, which needed GrfCL, a Windows
+  tool. The editor now reads it as data, on both systems, and runs nothing in it. Maps
+  such as Christmas Prontera open on Linux with their emitters.
+- **Effects under Wine, optional:** the game's own `RagEffects.dll` can draw effects
+  instead, as on Windows. Off by default: turn on "Effect previews under Wine" in the
+  settings and restart (or start with `BROWEDIT_RAGFX=wine`). It runs under Wine in
+  `ragfx-host.exe`, which comes with the build. Needs Wine (`sudo apt install wine64`);
+  the first start makes a Wine prefix under `~/.cache/browedit3/wine` and takes a while.
+  `BROWEDIT_RAGFX=native` or `off` picks the other ways for one run. See
+  docs/adr/0020-rageffects-under-wine.md and docs/adr/0021-native-map-effects.md.
+- `browedit_effects_capture` (built on request) records what an effect draws, through
+  the DLL or natively (`--native`), and `tools/effects-capture/compare.py` sets the two
+  side by side.
 
 ## Fixed
 
