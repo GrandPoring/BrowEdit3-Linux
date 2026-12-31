@@ -40,3 +40,15 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
   comparison tool keeps that measurable. Rare effects (waterfalls, skills) stay markers
   until someone needs them, or the Wine option draws them.
 - Two drawing paths to keep: native, and the DLL (Windows, and Wine on Linux).
+
+## Notes after M17 and M18
+
+- The usage count above came from pattern-matching map files. Parsing every map's objects
+  gives 38,674 effect objects and 68 ids: emitters 59%, and a longer tail of lights and
+  glows (946, 690, 693, 713 and others) than counted.
+- `EffectTable.json`'s parts weren't used: the ids maps use aren't in it. Every native
+  effect is a definition in `data/effects/native.json`, measured from the DLL's output
+  (`browedit_effects_capture`, then `--native` and `compare.py` to check).
+- 72 ids are native; with the `.lub` emitters that's 98.5% of the effect objects in the
+  game's maps. Maps keep the game's ids and files; nothing editor-only is saved.
+- Windows: native drawing is `BROWEDIT_RAGFX=native` for now, not a setting yet.

@@ -6,6 +6,7 @@
 #include <iostream>
 #include <format>
 #include <json.hpp>
+#include <browedit/components/NativeEffects.h>
 
 #ifndef _WIN32
 #include <browedit/platform/HostProcess.h>
@@ -61,7 +62,7 @@ namespace
 	void hostDied(const char* why)
 	{
 		if (!host->dead)
-			std::cerr << "RagEffects: the effects host stopped (" << why << "); effect previews are off" << std::endl;
+			std::cerr << "RagEffects: the effects host stopped (" << why << "); effects show as markers until a restart" << std::endl;
 		host->dead = true;
 		host->process.stop();
 	}
@@ -304,7 +305,7 @@ bool RagEffects::startHost()
 		why = "Wine isn't installed (wine not found)";
 	if (!why.empty())
 	{
-		std::cerr << "Effect previews are off: " << why << std::endl;
+		std::cerr << "Effects under Wine not started: " << why << "; the editor draws them itself" << std::endl;
 		return false;
 	}
 
@@ -344,7 +345,7 @@ bool RagEffects::startHost()
 	}
 	else
 		why = started ? "the host didn't answer" : "couldn't start wine";
-	std::cerr << "Effect previews are off: " << why << std::endl;
+	std::cerr << "Effects under Wine not started: " << why << "; the editor draws them itself" << std::endl;
 	host->process.stop();
 	delete host;
 	host = nullptr;
@@ -375,25 +376,39 @@ RagEffects::RagEffects() {
 	// dlopen only looks in the current folder when the name has a slash (docs/adr/0008).
 	const char* places[] = { "./libRagEffects.so", "data/libRagEffects.so" };
 #endif
-	for (const char* place : places)
-		if (_library.open(place))
-			break;
+	// Which engine draws the game's effects (docs/adr/0021-native-map-effects.md): the
+	// library where there is one (Windows), else on Linux the Windows one under Wine if the
+	// settings ask for it (ADR 0020), else the editor's own. BROWEDIT_RAGFX=native, wine or
+	// off picks one for a run. Never mixed: one engine draws every effect.
+	const char* choiceSetting = std::getenv("BROWEDIT_RAGFX");
+	std::string choice = choiceSetting ? choiceSetting : "";
+	if (choice == "off")
+		return;
+	if (choice != "native")
+		for (const char* place : places)
+			if (_library.open(place))
+				break;
 
 	if (!_library.isOpen()) {
-#ifndef _WIN32
-		// No Linux build of the library: run the Windows one under Wine.
-		if (startHost()) {
+		auto registerEngine = [this]() {
 			SendCommand(RagEffectsCommands::C_INIT, 0);
 			s_activeInstance = this;
 			_engineCallbacks.FreeData = [](uint8_t* data) { s_activeInstance->OnFreeData(data); };
 			_engineCallbacks.GetData = [](int mode, const char* path, uint32_t* outSize) { return s_activeInstance->OnGetData(mode, path, outSize); };
 			RegisterEngineCallbacks(&_engineCallbacks);
+		};
+#ifndef _WIN32
+		// No Linux build of the library: the Windows one under Wine, if asked for.
+		if (choice != "native" && startHost()) {
+			registerEngine();
+			return;
+		}
+#endif
+		if (native_effects::install(*this)) {
+			_native = true;
+			registerEngine();
 		}
 		return;
-#else
-		std::cerr << "Failed to load " << places[0] << ". Error: " << _library.error() << std::endl;
-		return;
-#endif
 	}
 
 	// Every function must be there; with one missing, run without effect previews (docs/adr/0008).

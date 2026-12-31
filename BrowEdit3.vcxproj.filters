@@ -277,6 +277,12 @@
     <ClCompile Include="browedit\util\Util.cpp">
       <Filter>browedit\util</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\util\LuaBytecode.cpp">
+      <Filter>browedit\util</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\util\Sprite.cpp">
+      <Filter>browedit\util</Filter>
+    </ClCompile>
     <ClCompile Include="lib\sfl\stb\stb_image.cpp">
       <Filter>lib</Filter>
     </ClCompile>
@@ -700,6 +706,9 @@
     <ClCompile Include="browedit\components\RagEffects.cpp">
       <Filter>browedit\components</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\components\NativeEffects.cpp">
+      <Filter>browedit\components</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\windows\ObjectPicker.cpp">
       <Filter>browedit\windows</Filter>
     </ClCompile>
@@ -868,6 +877,12 @@
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\util\Util.h">
+      <Filter>browedit\util</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\util\LuaBytecode.h">
+      <Filter>browedit\util</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\util\Sprite.h">
       <Filter>browedit\util</Filter>
     </ClInclude>
     <ClInclude Include="browedit\gl\Texture.h">
@@ -1576,6 +1591,9 @@
       <Filter>browedit\components</Filter>
     </ClInclude>
     <ClInclude Include="browedit\components\RagEffects.h">
+      <Filter>browedit\components</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\components\NativeEffects.h">
       <Filter>browedit\components</Filter>
     </ClInclude>
     <ClInclude Include="browedit\windows\ObjectPicker.h">

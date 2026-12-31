@@ -209,6 +209,13 @@ if(NOT WIN32)
 	endif()
 endif()
 
+# effects-capture: what RagEffects.dll draws for one effect, as JSON, through ragfx-host.exe
+# under Wine; the yardstick for the editor's own map effects (docs/adr/0021). Dev tool only.
+if(NOT WIN32)
+	add_executable(browedit_effects_capture EXCLUDE_FROM_ALL tools/effects-capture/capture.cpp)
+	target_link_libraries(browedit_effects_capture PRIVATE browedit_editor)
+endif()
+
 # --- Tests ----------------------------------------------------------------------
 
 if(BROWEDIT_BUILD_TESTS)
@@ -223,7 +230,10 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_remote.cpp
 		tests/test_cinematic.cpp
 		tests/test_mapresize.cpp
-		tests/test_modelimport.cpp)
+		tests/test_modelimport.cpp
+		tests/test_sprite.cpp
+		tests/test_native_effects.cpp
+		tests/test_luabytecode.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
 	# The editor's code, for the map loading and saving tests (docs/adr/0017-editor-library.md).
 	target_link_libraries(browedit_tests PRIVATE browedit_editor)

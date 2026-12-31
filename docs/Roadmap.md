@@ -1,7 +1,7 @@
 # Roadmap
 
-Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16 done;
-replanned around native map effects (M17). Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16, M17
+and M18 done (native map effects, compiled `.lub` scripts read as data); M19 and M20 to go. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
 with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
@@ -123,11 +123,11 @@ Replanned after M16 ([ADR 0021](adr/0021-native-map-effects.md)): running the Wi
 library under Wine works, but Wine for one part of a native editor is a heavy
 dependency. The editor draws map effects itself; Wine stays an option and the yardstick.
 
-What maps use, counted in the game's `data.grf` (1,055 maps, about 33,600 effect
-objects, 30 ids): particle emitters (974) 67%, torch (47) 12%, fireflies (45) 7%, bubbles
-(109) 4%, smoke (44) 3%; with bash sparks (1), forest lights (307, 322 to 324), the
-Niflheim ghost and bats (358 to 360) and popping bubbles (199), 99%. Waterfalls (349 to
-356) are almost unused.
+What maps use, counted in the game's `data.grf` (1,055 maps, 38,674 effect objects, 68
+ids; an earlier count by pattern-matching said 33,600 and 30): particle emitters (974)
+59%, torch (47) 11%, fireflies (45) 6%, bubbles (109) 3%, white lights (946) 3%, smoke
+(44) 3%, red torch flames (690) and glows (693) 2% each, then a long tail of lights,
+glows, forest lights, waterfalls, pillars and the Niflheim ghost and bats.
 
 What there is: effects as markers; `objects.add_effect` by id; particle emitters
 (`LubRenderer`) and `.str` animations drawn by the editor itself; the game's effect list
@@ -153,7 +153,21 @@ stdin and stdout; on Linux `RagEffects` is its client behind the same interface
 - Tests in `tests/test_ragfx.cpp`: the messages, the helper process, and the DLL drawing
   waterfall 349, two maps apart, and surviving a closed preview.
 
-### M17: the game's map effects, drawn by the editor
+### M17: the game's map effects, drawn by the editor (done)
+
+Done: a sprite reader (`util/Sprite.h`), and `NativeEffects`, an engine behind
+RagEffects' own interface that draws from `data/effects/native.json`: sprites (torch,
+smoke, fireflies, ghost, bats), STR animations (bubbles), and procedural parts measured
+from the DLL's output (waterfall curtains, light beams, rising rings, billboards with
+texture cycling, colour layers, spin, drift and blinking). 72 ids, 98.5% of the effect
+objects in the game's maps (with the `.lub` emitters of M18); the rest stay markers.
+Maps keep the game's effect ids and files: native drawing is only the editor's preview.
+The yardstick is `browedit_effects_capture --native` with `tools/effects-capture/compare.py`
+rather than a separate tool. EffectTable.json's parts weren't needed: the ids maps use
+aren't in it. Skipped: leaves (333) and sakura (163), which the DLL doesn't draw in view
+either, and the rare skill-like ids (21, 94, 165, 651, 821, 838 and a few others).
+
+The plan as written:
 
 - A reader for the game's sprites (`.spr` palettes and images, `.act` actions and
   frames) and a renderer for them facing the camera, with their frame timing and blend
@@ -173,7 +187,16 @@ stdin and stdout; on Linux `RagEffects` is its client behind the same interface
   (under Wine on Linux) from the same camera and time, side by side with a difference
   score, for each id in the list. Used while making the definitions and in tests.
 
-### M18: compiled `.lub` effect scripts without GrfCL
+### M18: compiled `.lub` effect scripts without GrfCL (done)
+
+Done: `util/LuaBytecode.h` follows the table-building instructions on a small register
+machine and gives the globals back as Lua source; anything else refuses the file. Used
+by `util::loadLubFileToString` on both systems, GrfCL only as a fallback on Windows. In
+the game's data.grf 300 of 304 compiled effect scripts read (23,386 emitters); the 4
+refused are the effect tool's own code libraries. Tests compile small files with luac
+5.1. `mapskydata.lub` holds code and still needs GrfCL.
+
+The plan as written:
 
 The game's effect scripts are Lua 5.1 bytecode holding data only (a table of emitters).
 They set up the particle emitters (974), two thirds of all map effects. The editor

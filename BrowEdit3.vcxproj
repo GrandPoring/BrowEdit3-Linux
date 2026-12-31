@@ -54,6 +54,7 @@
     <ClCompile Include="browedit\components\LubSkyMap.cpp" />
     <ClCompile Include="browedit\components\LubWindRenderer.cpp" />
     <ClCompile Include="browedit\components\RagEffects.cpp" />
+    <ClCompile Include="browedit\components\NativeEffects.cpp" />
     <ClCompile Include="browedit\components\Rsm.cpp" />
     <ClCompile Include="browedit\components\RsmRenderer.cpp" />
     <ClCompile Include="browedit\components\Rsw.cpp" />
@@ -125,6 +126,8 @@
     <ClCompile Include="browedit\util\Console.cpp" />
     <ClCompile Include="browedit\util\FileIO.cpp" />
     <ClCompile Include="browedit\util\Util.cpp" />
+    <ClCompile Include="browedit\util\LuaBytecode.cpp" />
+    <ClCompile Include="browedit\util\Sprite.cpp" />
     <ClCompile Include="browedit\windows\CinematicModeWindow.cpp" />
     <ClCompile Include="browedit\windows\ColorEditWindow.cpp" />
     <ClCompile Include="browedit\windows\CropSettingsWindow.cpp" />
@@ -259,6 +262,7 @@
     <ClInclude Include="browedit\components\LubSkyMap.h" />
     <ClInclude Include="browedit\components\LubWindRenderer.h" />
     <ClInclude Include="browedit\components\RagEffects.h" />
+    <ClInclude Include="browedit\components\NativeEffects.h" />
     <ClInclude Include="browedit\components\Renderer.h" />
     <ClInclude Include="browedit\components\Rsm.h" />
     <ClInclude Include="browedit\components\RsmRenderer.h" />
@@ -329,6 +333,8 @@
     <ClInclude Include="browedit\platform\Sound.h" />
     <ClInclude Include="browedit\util\Tree.h" />
     <ClInclude Include="browedit\util\Util.h" />
+    <ClInclude Include="browedit\util\LuaBytecode.h" />
+    <ClInclude Include="browedit\util\Sprite.h" />
     <ClInclude Include="browedit\windows\ObjectPicker.h" />
     <ClInclude Include="browedit\windows\ObjectPickerAll.h" />
     <ClInclude Include="browedit\windows\ObjectPickerLub.h" />

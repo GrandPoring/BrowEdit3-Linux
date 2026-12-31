@@ -1,5 +1,6 @@
 #include <cmath>
 #include "Util.h"
+#include "LuaBytecode.h"
 #include <browedit/platform/Paths.h>
 #include <browedit/platform/Text.h>
 #include <algorithm>
@@ -2192,6 +2193,18 @@ namespace util
 		std::string data = "";
 		if (c == 0x1b)
 		{
+			// Compiled Lua 5.1: read as data (util/LuaBytecode.h), nothing in it runs. GrfCL,
+			// a Windows tool, only if that refuses the file and one is set up.
+			std::vector<uint8_t> bytecode((std::istreambuf_iterator<char>(*lub)), std::istreambuf_iterator<char>());
+			lub->clear();
+			lub->seekg(0, std::ios_base::beg);
+			std::string error;
+			if (luaBytecodeToSource(bytecode, data, error))
+				return data;
+			std::cerr << "Compiled Lua file not read (only data is, nothing in it runs): " << error << std::endl;
+#ifndef _WIN32
+			return "";
+#endif
 			std::ofstream out("tmp.lub", std::ios_base::binary | std::ios_base::out);
 			char buf[1024];
 			// Stop on any read error, not only at the end: a failed stream never reaches eof.
