@@ -44,12 +44,9 @@ jobs:
 
     # The real editor, driven over its remote command socket on a virtual display with
     # Mesa's software OpenGL (docs/RemoteCommands.md).
-    # Effect previews run RagEffects.dll in ragfx-host.exe under Wine (docs/adr/0020): the
-    # editor uses the Wine prefix the unit tests made, so it starts warm.
     - name: End-to-end test
       env:
         LIBGL_ALWAYS_SOFTWARE: "1"
-        BROWEDIT_WINEPREFIX: ${{ github.workspace }}/build/wineprefix
       run: |
         Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
         sleep 2

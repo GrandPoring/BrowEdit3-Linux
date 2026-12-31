@@ -22,8 +22,9 @@ cd browedit3 && ./browedit3
 ```
 
 Effect previews (torches, smoke, waterfalls) come from `RagEffects.dll`, a closed Windows
-library: with Wine installed (`sudo apt install wine64`), the editor runs it through
-`ragfx-host.exe`, which comes with the build; without Wine, effects show as markers
+library. Optionally, with Wine installed (`sudo apt install wine64`) and "Effect previews
+under Wine" on in the settings, the editor runs it through `ragfx-host.exe`, which comes
+with the build; otherwise effects show as markers
 ([ADR 0020](docs/adr/0020-rageffects-under-wine.md)).
 
 ## Build it

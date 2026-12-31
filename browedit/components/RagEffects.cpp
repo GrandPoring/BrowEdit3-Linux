@@ -275,7 +275,11 @@ namespace
 bool RagEffects::startHost()
 {
 	namespace fs = std::filesystem;
-	if (const char* setting = std::getenv("BROWEDIT_RAGFX"); setting && std::string(setting) == "off")
+	// Optional: the settings' "Effect previews under Wine", or BROWEDIT_RAGFX=wine / off for one run.
+	bool allowed = wineAllowed;
+	if (const char* setting = std::getenv("BROWEDIT_RAGFX"); setting && *setting)
+		allowed = std::string(setting) == "wine";
+	if (!allowed)
 		return false;
 
 	std::error_code ec;

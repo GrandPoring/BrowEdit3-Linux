@@ -60,6 +60,7 @@ public:
 	bool ignoreBacksideTexture = true;
 	bool viewEmptyTiles = true;
 	bool enableMipmaping = true;
+	bool effectsUnderWine = false;   // Linux: RagEffects.dll under Wine (docs/adr/0020), optional
 	std::string isValid() const;
 	bool showWindow(BrowEdit* browEdit);
 	void setupFileIO();
@@ -104,5 +105,6 @@ public:
 		ignoreBacksideTexture,
 		viewEmptyTiles,
 		enableMipmaping,
-		startMaximizedWindow);
+		startMaximizedWindow,
+		effectsUnderWine);
 };

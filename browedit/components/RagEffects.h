@@ -125,6 +125,10 @@ public:
 		return _library.isOpen() || _hosted;
 	}
 
+	// Linux: may the DLL run under Wine when there's no native library? Off unless the
+	// settings say so (Config::effectsUnderWine); set before the first getInstance().
+	static inline bool wineAllowed = false;
+
 	GetObjectCount_t GetObjectCount = nullptr;
 	GetDefaultLifetime_t GetDefaultLifetime = nullptr;
 	LaunchEffect_t LaunchEffect = nullptr;
