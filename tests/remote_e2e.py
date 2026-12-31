@@ -91,6 +91,15 @@ def look_at_new_map(editor):
 
     found = editor.call("models.find", query="anything")
     check(found["ok"] and found["result"]["total"] == 0, "models.find without game data: nothing")
+    torches = editor.call("effects.find", query="torch")
+    check(torches["ok"] and any(e["effect_id"] == 47 and e["name"] == "EF_TORCH" for e in torches["result"]["effects"]),
+          "effects.find: the torch, from the editor's own effect list")
+    native = editor.call("effects.find", query="smoke", native=True)["result"]["effects"]
+    check(all(e["shown"] in ("native", "emitter") for e in native), "effects.find native: only effects the editor draws")
+    emitter = editor.call("effects.find", query="974")["result"]["effects"]
+    check(any(e["effect_id"] == 974 and e["shown"] == "emitter" for e in emitter), "effects.find: particle emitters are the editor's own")
+    missing = editor.call("effects.used", map="no_such_map")
+    check(not missing["ok"] and missing["error"]["layer"] == "editor", "effects.used of a missing map: an editor error")
     wrong = editor.call("objects.get", id=0)
     check(not wrong["ok"] and wrong["error"]["layer"] == "editor", "objects.get of a missing id: an editor error")
 
@@ -711,6 +720,13 @@ def real_map(editor):
     check(used["ok"] and used["result"]["total"] > 10, "models.find: models prontera uses, from tags.json")
     textures = editor.call("textures.find", map="prontera")
     check(textures["ok"] and textures["result"]["total"] > 5, "textures.find: textures prontera uses")
+    hugel = editor.call("effects.used", map="hugel", places=3)
+    check(hugel["ok"] and hugel["result"]["total"] == 18 and hugel["result"]["effects"][0]["effect_id"] == 44
+          and hugel["result"]["effects"][0]["count"] == 18 and len(hugel["result"]["effects"][0]["places"]) == 3,
+          "effects.used: hugel's 18 chimney smokes, without opening it")
+    if hugel["ok"]:
+        place = hugel["result"]["effects"][0]["places"][0]
+        check(0 <= place["x"] < 400 and 0 <= place["y"] < 400 and place["height"] > 20, "effects.used: places in cells, above the ground")
 
     # The fountain model sits in the middle of the cells prontera.gat blocks around it
     # (155 to 156, 203 to 204); @warp prontera 156 191 is the open square south of it.
@@ -790,7 +806,7 @@ def main():
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
                    "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
                    "cinematic.record", "cinematic.status", "cinematic.cancel", "view.look_from", "view.screenshots",
-                   "view.select", "view.stats", "map.resize"} <= set(names),
+                   "view.select", "view.stats", "map.resize", "effects.find", "effects.used"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")

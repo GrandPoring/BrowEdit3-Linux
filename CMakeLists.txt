@@ -233,7 +233,8 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_modelimport.cpp
 		tests/test_sprite.cpp
 		tests/test_native_effects.cpp
-		tests/test_luabytecode.cpp)
+		tests/test_luabytecode.cpp
+		tests/test_rsweffects.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
 	# The editor's code, for the map loading and saving tests (docs/adr/0017-editor-library.md).
 	target_link_libraries(browedit_tests PRIVATE browedit_editor)

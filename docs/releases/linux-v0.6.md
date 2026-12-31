@@ -20,6 +20,8 @@
   the first start makes a Wine prefix under `~/.cache/browedit3/wine` and takes a while.
   `BROWEDIT_RAGFX=native` or `off` picks the other ways for one run. See
   docs/adr/0020-rageffects-under-wine.md and docs/adr/0021-native-map-effects.md.
+- Remote commands `effects.find` (the game's effects by words, with how the editor shows
+  each) and `effects.used` (which effects a game map uses, and where, without opening it).
 - `browedit_effects_capture` (built on request) records what an effect draws, through
   the DLL or natively (`--native`), and `tools/effects-capture/compare.py` sets the two
   side by side.

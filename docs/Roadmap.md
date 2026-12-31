@@ -1,7 +1,7 @@
 # Roadmap
 
 Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16, M17
-and M18 done (native map effects, compiled `.lub` scripts read as data); M19 and M20 to go. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+and M18 done (native map effects, compiled `.lub` scripts read as data); M19 under way, M20 to go. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
 with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
@@ -210,6 +210,11 @@ embeds Lua 5.2, which can't load 5.1 bytecode, and decompiling needs GrfCL.
   Prontera then open on Linux with their emitters.
 
 ### M19: effects over remote commands
+
+In progress: `effects.find` and `effects.used` done (with `util/RswEffects.h`, reading a
+map's effects without opening it). To do: emitter settings, `effects.preview`, screenshot `time`.
+
+The plan as written:
 
 - `effects.find {words}`: the game's effect list searched by name and description
   ("torch", "smoke", "bubble"): id, name, description, and how the editor shows it

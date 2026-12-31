@@ -17,6 +17,7 @@ namespace remote
 	void addMapCommands(Commands& commands);
 	void addObjectCommands(Commands& commands);
 	void addResourceCommands(Commands& commands);
+	void addEffectCommands(Commands& commands);
 	void addViewCommands(Commands& commands);
 	void addEditCommands(Commands& commands);
 	void addGroundCommands(Commands& commands);
