@@ -1,4 +1,8 @@
-(Draft, filled in milestone by milestone.)
+The game's map effects, drawn by the editor itself on Linux: every effect in the game's
+maps moves in the editor without Wine, and maps stay exactly as the game reads them.
+Compiled effect scripts read on Linux, effects over remote commands, and the gaps found
+while building whole maps (model reload, heights in one call, objects by name, kept
+walkability, a model preview the right way round).
 
 ## New
 
@@ -52,3 +56,11 @@
 - `objects.add_effect` placed effects the editor never drew (only their markers), and
   with a repeat time of 0 they started again every frame. They're drawn now, with the
   effect's own repeat time unless `loop` is given, as the object picker does.
+
+## Known limits
+
+- On Windows the game's `RagEffects.dll` still draws the effects; the editor's own drawing
+  is there with `BROWEDIT_RAGFX=native`, not yet a setting.
+- Native drawing is fitted to the DLL's output, not exact: timings and random placement
+  differ in detail. Leaves and petals fall around the effect, where the DLL places them
+  around the camera's view.
