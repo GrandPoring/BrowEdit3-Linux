@@ -1,7 +1,7 @@
 # Roadmap
 
-Status: 0.5 released (2026-12-30): M11 to M15 below, all done. Next: the later plans at the
-end. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 planned below, not
+started. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
 with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
@@ -109,6 +109,97 @@ the new edges and leaks the tiles it cuts.
 - Unit tests: keyframe coordinate conversion, turn rate, resize bookkeeping.
 
 Rough effort: M11 two or three sessions; M12 two; M13 one or two; M14 two; M15 one.
+
+## 0.6: effects, and the gaps from building whole maps
+
+Maps built over remote commands in 0.5 look finished, except for what moves: torches,
+chimney smoke, waterfalls, mist, falling leaves. The game's maps rely on them. The editor
+can place effects, but on Linux it can't show the game's own effects (RagEffects is a
+closed Windows library), it skips compiled `.lub` effect scripts (GrfCL is a Windows
+tool), and remote commands can neither find an effect by what it looks like nor set up a
+particle emitter. Building a 288 x 288 race map also left a few gaps in the commands.
+
+What there is: effects as markers; `objects.add_effect` by id; particle emitters
+(`LubRenderer`) and `.str` animations drawn by the editor itself; the game's effect list
+in `data/EffectTable.json` and `data/effects/effects.json` (id, name, description: 47
+torch, 44 and 373 smoke, 349 to 356 waterfalls, 333 autumn leaves, 163 sakura, 233 fog).
+
+### M16: the game's effects on Linux (RagEffects under Wine)
+
+`RagEffects.dll` (64-bit) draws nothing itself: it imports no OpenGL, takes commands
+(camera, viewport, launch an effect at a place), asks the editor for heights and files
+through callbacks, and hands back a render queue (quads, textures, blend flags) that the
+editor draws. So it can run in another process.
+
+- Spike first (half a session): load the DLL under Wine from a tiny Windows program and
+  launch effect 47 (torch) with stub callbacks; it needs the Visual C++ 2015-2022 runtime
+  (`msvcp140`, `vcruntime140`, `vcruntime140_1`) and `gdiplus`. If it can't run under
+  Wine, stop here and take the fallback below.
+- `ragfx-host.exe`: a small open program, built with MinGW-w64 in CI, that loads the DLL
+  and serves its 16 functions over a local socket, with the render queue in shared
+  memory. Callbacks (GAT and GND heights, server coordinates, ground vertices, resources
+  from the GRFs) go back to the editor, which answers them.
+- On Linux, `RagEffects` becomes a client of the host with the same interface, so
+  `RswEffectRenderer` and the effect picker don't change. The editor starts the host
+  with `wine` when the DLL and the host are found; without Wine, or if the host dies,
+  effects stay markers, as now, and the log says why once.
+- Fallback if Wine fails: draw the effects maps use most (torch, smoke, waterfalls,
+  leaves, fog) with the editor's own emitter and STR code, from a table of what each
+  looks like.
+
+### M17: effects over remote commands
+
+- `effects.find {words}`: the game's effect list searched by name and description
+  ("torch", "smoke", "waterfall"): id, name, description, and whether the editor can
+  show it (STR, emitter, RagEffects).
+- `effects.used {map}`: which effects a game map uses, how many and where, as
+  `models.find {map}` does for models: what Payon or Hugel do with their torches.
+- `objects.add_effect` takes an emitter's settings (texture, colour, rate, size, life,
+  gravity, speed, radius, blend modes), and `objects.set` changes them: smoke, mist,
+  leaves and sparks made to measure. Saved in the map's effect `.lub`, as the GUI does.
+- `effects.preview {effect_id or emitter}`: a contact sheet of an effect over a second,
+  so a script can see what an id looks like before placing it.
+- `view.screenshot` draws effects at a chosen moment (`time`), so pictures of a map
+  show its torches lit.
+
+### M18: compiled `.lub` effect scripts without GrfCL
+
+The game's effect scripts are Lua 5.1 bytecode holding data only (a table of emitters).
+The editor embeds Lua 5.2, which can't load 5.1 bytecode, and decompiling needs GrfCL.
+
+- A reader for Lua 5.1 bytecode data files: header, constants, and the few instructions a
+  table constructor uses (new table, load constant, set field, set list, set global);
+  anything else is refused, so nothing in a file is run. Tested against the game's
+  effecttool scripts (decompiled once with GrfCL on Windows for the expected tables).
+- Used on both systems; GrfCL stays an option on Windows. Maps such as Christmas
+  Prontera then open on Linux with their emitters.
+
+### M19: gaps from building whole maps
+
+- `models.reload {model}`: the editor caches models, so a changed `.rsm` needs a new name
+  or a restart today.
+- `ground.heights_get {area}`: the ground's heights for an area in one call; scripts now
+  send thousands of `ground.at` in a batch.
+- `models.preview` shows a model from behind and mirrored, which led a script to build
+  props back to front. Fix it to show the front as the map does, with a test on a model
+  that isn't symmetric.
+- `walk.from_ground {area}` wipes what was set by hand (`walk.set`: raised bridge decks,
+  blocked fence lines). Keep hand-set cells unless `overwrite: true`, and say how many
+  were kept.
+- Objects by name: ids renumber after a delete, so deleting a lamp and then its light by
+  the old id deleted the wrong light. `objects.delete` and `objects.move` take `names`
+  (stable, e.g. `lights\light_031`), and `objects.delete` answers with what it removed.
+
+### Tests
+- The host: a CI job that builds `ragfx-host.exe` and, with Wine on the runner, launches
+  an effect and reads back a non-empty render queue (skipped when the DLL is missing).
+- The `.lub` reader: unit tests on small bytecode files made with Lua 5.1, and refusal of
+  files with code in them.
+- Remote commands end to end with no game data: emitter settings set and read back, saved
+  and reloaded; `walk.from_ground` keeping hand-set cells; deletes by name.
+
+Rough effort: M16 three or four sessions (the fallback about as much), M17 two,
+M18 one or two, M19 one or two.
 
 ## Later: 3D models with textures
 
