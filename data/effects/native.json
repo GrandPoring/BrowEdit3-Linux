@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate; frameTime cycles the textures, layers draws each once per colour, spin and pulse turn and size them; motion drift and blink move and light them over long lives. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Plane parts are one quad fixed in the world (facing up, z or x; size; at: its centre, x, up, z; turn and spin in degrees; flip mirrors the texture), textures in turn by frameTime. An effect's params name which map param sizes it ([param, base]: param / base, 0 as defined) and which turns it (degrees about the vertical). Sprite parts may list actions, one picked per launch. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate; frameTime cycles the textures, layers draws each once per colour, spin and pulse turn and size them; motion drift and blink move and light them over long lives. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Plane parts are one quad fixed in the world (facing up, z or x; size; at: its centre, x, up, z; turn and spin in degrees; flip mirrors the texture), textures in turn by frameTime. An effect's params name which map param sizes it ([param, base]: param / base, 0 as defined) and which turns it (degrees about the vertical). Sprite parts may list actions, one picked per launch (per particle when they move). Motion fallTo keeps particles falling from startUp at speedUp and starting again at the top elsewhere when they reach that height; spread starts a burst's particles one after another over that many frames. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -1021,12 +1021,12 @@
 							"firstUp": 120,
 							"hold": [
 								20,
-								120
+								300
 							],
-							"down": 30,
+							"down": 25,
 							"off": [
-								30,
-								120
+								50,
+								70
 							],
 							"up": 25
 						}
@@ -3436,6 +3436,241 @@
 					]
 				}
 			]
+		},
+		"333": {
+			"name": "EF_MAPLE",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\단풍",
+					"scale": 0.35,
+					"motion": {
+						"count": 100,
+						"spread": 200,
+						"startX": [
+							-150,
+							150
+						],
+						"startZ": [
+							-150,
+							150
+						],
+						"startUp": [
+							200,
+							209
+						],
+						"speedUp": [
+							-0.14,
+							-0.06
+						],
+						"speedX": [
+							-0.1,
+							0.1
+						],
+						"speedZ": [
+							-0.1,
+							0.1
+						],
+						"driftRadius": [
+							3,
+							8
+						],
+						"driftPeriod": [
+							200,
+							400
+						],
+						"fallTo": 20,
+						"alpha": 0.78
+					}
+				}
+			]
+		},
+		"163": {
+			"name": "EF_SAKURA",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\sakura01",
+					"actions": [
+						0,
+						1,
+						2
+					],
+					"scale": 0.23,
+					"motion": {
+						"count": 150,
+						"spread": 300,
+						"startX": [
+							-150,
+							150
+						],
+						"startZ": [
+							-150,
+							150
+						],
+						"startUp": [
+							200,
+							209
+						],
+						"speedUp": [
+							-0.28,
+							-0.12
+						],
+						"speedX": [
+							-0.1,
+							0.1
+						],
+						"speedZ": [
+							-0.1,
+							0.1
+						],
+						"driftRadius": [
+							3,
+							8
+						],
+						"driftPeriod": [
+							200,
+							400
+						],
+						"fallTo": 20,
+						"alpha": 0.78
+					}
+				}
+			]
+		},
+		"0": {
+			"name": "EF_HIT1",
+			"lifetime": 50,
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\ring_blue.tga"
+					],
+					"size": 14,
+					"lift": 8,
+					"duration": 10,
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 1,
+						"scale": [
+							0.8,
+							1.3
+						],
+						"fadeIn": 0,
+						"fadeOut": 0
+					}
+				},
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\particle1",
+					"duration": 22,
+					"scale": 0.9,
+					"motion": {
+						"count": 6,
+						"startUp": [
+							10,
+							15
+						],
+						"startX": [
+							-2,
+							2
+						],
+						"startZ": [
+							-2,
+							2
+						],
+						"speedX": [
+							-0.9,
+							0.9
+						],
+						"speedZ": [
+							-0.9,
+							0.9
+						],
+						"speedUp": [
+							-0.1,
+							0.15
+						],
+						"fadeIn": 0,
+						"fadeOut": 0.3,
+						"alpha": 0.6
+					}
+				}
+			]
+		},
+		"9": {
+			"name": "EF_ENHANCE",
+			"lifetime": 80,
+			"duration": 80,
+			"parts": [
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\alpha_down.tga"
+					],
+					"radii": [
+						5
+					],
+					"height": 19,
+					"flare": 1,
+					"sides": 16,
+					"riseStart": 0,
+					"riseFrames": 20,
+					"stagger": 0,
+					"fallStart": 60,
+					"fallSpeed": 0.7,
+					"color": "80ffffff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\alpha_down.tga"
+					],
+					"size": 2.5,
+					"duration": 45,
+					"color": "c0ffffff",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"rate": 0.15,
+						"startX": [
+							-5,
+							5
+						],
+						"startZ": [
+							-5,
+							5
+						],
+						"startUp": [
+							0,
+							5
+						],
+						"speedUp": [
+							1,
+							1.6
+						],
+						"fadeIn": 0.1,
+						"fadeOut": 0.5
+					}
+				}
+			]
+		},
+		"4": {
+			"name": "EF_HIT5",
+			"lifetime": 50,
+			"parts": []
 		}
 	}
 }

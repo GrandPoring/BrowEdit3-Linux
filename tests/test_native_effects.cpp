@@ -510,6 +510,33 @@ TEST_CASE("native planes: flat or upright quads, turned and sized by the map's p
 	native_effects::reset();
 }
 
+TEST_CASE("native falling particles: started one after another, back at the top when they land")
+{
+	files.clear();
+	auto fx = start(R"({"effects": {
+		"919": {"lifetime": 99999999, "parts": [{"type": "billboards", "textures": ["effect\\leaf.tga"], "size": 2,
+			"motion": {"count": 2, "spread": 20, "startUp": 30, "speedUp": -1, "fallTo": 10}}]}
+	}})", 1);
+	auto centreY = [&](int quad) {
+		float y = 0;
+		for (int k = 0; k < 4; k++)
+			y += seen.vertices.back()[quad * 4 + k].y / 4;
+		return y;
+	};
+	fx.LaunchEffect(919, 1, glm::vec3(0, 0, 0), nullptr);
+	native_effects::stepFrames(5);
+	frame(fx, 1);
+	REQUIRE(seen.commands.back().size() == 1);   // the second starts at frame 10
+	CHECK(centreY(0) == doctest::Approx(projectPoint({ 0, 25, 0 }).y).epsilon(0.001));
+	seen.clear();
+	native_effects::stepFrames(20);   // frame 25: the first fell 25 of its 20, so it's 5 down again
+	frame(fx, 1);
+	REQUIRE(seen.commands.back().size() == 2);
+	CHECK(centreY(0) == doctest::Approx(projectPoint({ 0, 25, 0 }).y).epsilon(0.001));
+	CHECK(centreY(1) == doctest::Approx(projectPoint({ 0, 15, 0 }).y).epsilon(0.001));
+	native_effects::reset();
+}
+
 TEST_CASE("a bad native effect definition is skipped, the others load")
 {
 	files.clear();
