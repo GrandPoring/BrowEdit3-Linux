@@ -340,3 +340,98 @@ TEST_CASE("native bubbles (STR) match what RagEffects.dll drew (with BROWEDIT_TE
 	CHECK(c[0].destinationBlend == 7);
 	native_effects::reset();
 }
+
+namespace
+{
+	// Where RswEffectRenderer's matrix puts a point of the effect's own space (x, up, z).
+	glm::vec2 projectPoint(glm::vec3 p, float distance = 80, float pitch = 45)
+	{
+		float m[16];
+		viewProjection(distance, pitch, m);
+		glm::vec4 world(200 + p.x, -p.y, 210 - p.z, 1), clip(0);
+		for (int r = 0; r < 4; r++)
+			clip[r] = m[r] * world.x + m[4 + r] * world.y + m[8 + r] * world.z + m[12 + r];
+		return { (clip.x / clip.w + 1) * 400, (1 - clip.y / clip.w) * 300 };
+	}
+}
+
+TEST_CASE("native procedural effects: waterfall curtain, light beam, rising rings, billboards")
+{
+	files.clear();
+	auto fx = start(R"({"effects": {
+		"910": {"lifetime": 1000, "parts": [{"type": "curtain", "textures": ["effect\\a.tga", "effect\\b.tga"], "along": "z", "height": 80, "segment": 40,
+			"color": "50ffffff", "blend": [5, 6], "layers": [[0, 10, 0]]}]},
+		"911": {"lifetime": 1000, "parts": [{"type": "beam", "textures": ["effect\\c.tga"], "top": [0, 50, 0], "radius": 4, "sides": 5,
+			"tubes": [[1, 0], [0.5, 30]], "color": "28e6ffe6", "blend": [5, 2]}]},
+		"912": {"lifetime": 1000, "parts": [{"type": "rings", "textures": ["effect\\d.tga"], "radii": [3], "height": 40, "flare": 2, "sides": 4,
+			"riseStart": 0, "riseFrames": 10, "stagger": 0, "fallStart": 100000}]},
+		"913": {"lifetime": 1000, "parts": [{"type": "billboards", "textures": ["effect\\e.tga", "effect\\f.tga"], "frameTime": 2, "size": 10,
+			"layers": ["80ff0000", "8000ff00"], "motion": {"count": 1}}]}
+	}})", 1);
+
+	SUBCASE("curtain: segments down a plane, textures in turn")
+	{
+		fx.LaunchEffect(910, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.queues.size() == 1);
+		REQUIRE(seen.commands[0].size() == 4);   // 2 segments, 2 triangles each
+		CHECK(seen.commands[0][0].sourceBlend == 5);
+		CHECK(seen.commands[0][0].destinationBlend == 6);
+		CHECK(seen.commands[0][0].textureId != seen.commands[0][2].textureId);
+		CHECK(seen.vertices[0][0].diffuse == 0x50ffffff);
+	}
+	SUBCASE("beam: nested tubes of quads")
+	{
+		fx.LaunchEffect(911, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.queues.size() == 1);
+		CHECK(seen.commands[0].size() == 2 * 5 * 2);
+		CHECK(seen.commands[0][0].destinationBlend == 2);
+	}
+	SUBCASE("rings: rise over riseFrames")
+	{
+		fx.LaunchEffect(912, 1, glm::vec3(0, 0, 0), nullptr);
+		native_effects::stepFrames(2);
+		frame(fx, 1);
+		REQUIRE(seen.queues.size() == 1);
+		CHECK(seen.commands[0].size() == 4 * 2);
+		auto topY = [&]() { float y = 1e9f; for (auto& v : seen.vertices.back()) y = std::min(y, v.y); return y; };
+		float early = topY();
+		seen.clear();
+		native_effects::stepFrames(20);
+		for (int i = 0; i < 20; i++)
+			frame(fx, 1);
+		float risen = topY();
+		CHECK(risen < early - 20);   // higher on screen
+		float expected = 1e9f;   // the top ring: radius 3 + flare 2, 40 up, 4 corners
+		for (int k = 0; k < 4; k++)
+			expected = std::min(expected, projectPoint({ 5 * std::cos(k * 1.5708f), 40, 5 * std::sin(k * 1.5708f) }).y);
+		CHECK(risen == doctest::Approx(expected).epsilon(0.01));
+	}
+	SUBCASE("billboards: at the effect, a quad per colour layer, textures cycling")
+	{
+		fx.LaunchEffect(913, 1, glm::vec3(5, 0, 0), nullptr);   // RSW x 5
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		REQUIRE(seen.queues.size() == 1);
+		REQUIRE(seen.commands[0].size() == 2);
+		CHECK(seen.vertices[0][0].diffuse == 0x80ff0000);
+		CHECK(seen.vertices[0][4].diffuse == 0x8000ff00);
+		glm::vec2 centre(0);
+		for (int k = 0; k < 4; k++)
+			centre += glm::vec2(seen.vertices[0][k].x, seen.vertices[0][k].y) / 4.0f;
+		glm::vec2 expected = projectPoint({ 5, 0, 0 });
+		CHECK(centre.x == doctest::Approx(expected.x).epsilon(0.01));
+		CHECK(centre.y == doctest::Approx(expected.y).epsilon(0.01));
+		uint32_t first = seen.commands[0][0].textureId;
+		seen.clear();
+		native_effects::stepFrames(2);
+		frame(fx, 1);
+		frame(fx, 1);
+		REQUIRE(!seen.commands.empty());
+		CHECK(seen.commands.back()[0].textureId != first);
+	}
+	native_effects::reset();
+}
