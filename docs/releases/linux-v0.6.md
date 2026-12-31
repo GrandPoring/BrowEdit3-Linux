@@ -28,6 +28,13 @@
   `.lub` as the GUI saves them, so the game shows them the same.
 - `effects.preview`: a contact sheet of one effect over time, by id or emitter settings,
   to see what an id looks like before placing it.
+- `models.reload`: reads changed model files again, without restarting the editor.
+- `ground.heights_get`: the ground's heights over an area in one call.
+- Objects by name: `objects.move`, `objects.rotate`, `objects.scale`, `objects.set`,
+  `objects.delete` and `objects.get` take `names`, which stay put when ids renumber.
+  `objects.delete` answers with what it removed.
+- `walk.from_ground` keeps the cells set by hand with `walk.set` (bridge decks, fence
+  lines) unless `overwrite: true`, and says how many it kept.
 - `view.screenshot` and `view.screenshots` take `effects_frames`, to let the map's effects
   run first: pictures show torches lit and smoke rising.
 - `browedit_effects_capture` (built on request) records what an effect draws, through
@@ -36,6 +43,9 @@
 
 ## Fixed
 
+- `models.preview` showed models mirrored and from the far side, so props built from it
+  came out back to front. It now shows them as the map does, from the south-west.
+- Undoing a change to a particle emitter's texture now shows the old texture again.
 - `objects.add_effect` placed effects the editor never drew (only their markers), and
   with a repeat time of 0 they started again every frame. They're drawn now, with the
   effect's own repeat time unless `loop` is given, as the object picker does.

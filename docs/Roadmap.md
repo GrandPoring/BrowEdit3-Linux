@@ -1,8 +1,8 @@
 # Roadmap
 
 Status: 0.5 released (2026-12-30): M11 to M15 below, all done. 0.6 in progress: M16, M17,
-M18 and M19 done (native map effects, compiled `.lub` scripts read as data, effects over
-remote commands); M20 to go. Each version gets a branch from `dev`, one `feature/<name>`
+M18, M19 and M20 done (native map effects, compiled `.lub` scripts read as data, effects
+over remote commands, gaps from building maps). Each version gets a branch from `dev`, one `feature/<name>`
 per milestone, merged
 with `--no-ff` (ADR 0016).
 
@@ -236,6 +236,16 @@ The plan as written:
   show its torches lit.
 
 ### M20: gaps from building whole maps
+
+Done. `models.preview` had two faults in one: its camera sat under the model with "up"
+reversed, so the picture came out turned half round, and turning only its rows back left
+it mirrored, seen from the north-north-east. It now turns the model as the map does and
+looks from the south-west with an upright camera; the test builds a model with coloured
+posts at three corners and checks the map and the preview agree. Hand-set walkability is
+marked on the map (in `.extra.json`, which the game doesn't read), and the marks are part
+of the undo step.
+
+The plan as written:
 
 - `models.reload {model}`: the editor caches models, so a changed `.rsm` needs a new name
   or a restart today.

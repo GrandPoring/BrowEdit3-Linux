@@ -59,6 +59,9 @@ namespace remote
 	};
 	std::vector<ObjectRef> listObjects(Map* map);
 	ObjectRef findObject(Map* map, int id); // throws Error("editor") if there's none
+	// By name: the whole group\name, or a name alone if only one object has it. Names stay
+	// when other objects are added or removed; ids don't. Throws Error("editor").
+	ObjectRef findObject(Map* map, const std::string& name);
 	std::string objectType(Node* node);      // model, light, sound, effect
 	nlohmann::json objectSummary(Map* map, const ObjectRef& ref);
 	nlohmann::json objectDetails(Map* map, const ObjectRef& ref);

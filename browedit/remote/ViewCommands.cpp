@@ -246,7 +246,7 @@ namespace remote
 			throw Error("arguments", "args: give both x and y");
 		if (args.contains("object"))
 		{
-			json position = objectSummary(map, findObject(map, args["object"]))["position"];
+			json position = objectSummary(map, findObject(map, args["object"].get<int>()))["position"];
 			view->cameraCenter = coordinates::cellToWorld(glm::vec2(position["x"].get<float>(), position["y"].get<float>()), position["height"].get<float>(), gnd->width, gnd->height);
 		}
 		else if (args.contains("x"))

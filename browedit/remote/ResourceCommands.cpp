@@ -3,7 +3,11 @@
 #include "EditorAccess.h"
 
 #include <browedit/BrowEdit.h>
+#include <browedit/Map.h>
+#include <browedit/Node.h>
 #include <browedit/components/Rsm.h>
+#include <browedit/components/RsmRenderer.h>
+#include <browedit/gl/Texture.h>
 #include <browedit/util/ResourceManager.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
@@ -11,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
 using nlohmann::json;
 
@@ -100,6 +105,82 @@ namespace remote
 				auto r = [](float v) { return std::round(v * 10) / 10; };
 				return json{ { "model", args["model"] }, { "width", r(std::abs(size.x) / 5) }, { "depth", r(std::abs(size.z) / 5) },
 					{ "height", r(std::abs(size.y)) }, { "version", rsm->version } };
+			});
+
+		commands.add("models.reload", "Reads models again from their files, with their textures, after they changed on disk: the editor keeps a model it has read, so without this a changed .rsm shows as it was until the editor restarts. Every map using them draws them anew. A model the editor hasn't read yet is read fresh anyway when used. Without models, every model read so far, as the GUI's reload hotkey.",
+			{ { "type", "object" }, { "properties", { { "models", { { "type", "array" }, { "items", { { "type", "string" } } }, { "description", "Names as models_find gives them (default all read so far)" } } } } } },
+			[](BrowEdit* browEdit, const json& args)
+			{
+				std::map<std::string, Rsm*> loaded;
+				for (auto rsm : util::ResourceManager<Rsm>::getAll())
+					loaded[util::tolower(rsm->fileName)] = rsm;
+				std::vector<Rsm*> chosen;
+				json notRead = json::array(), missing = json::array();
+				if (args.contains("models"))
+					for (const std::string& name : args["models"])
+					{
+						std::string file = util::utf8ToGame(name);
+						std::replace(file.begin(), file.end(), '/', '\\');
+						auto it = loaded.find(util::tolower("data\\model\\" + file));
+						if (it != loaded.end())
+							chosen.push_back(it->second);
+						else if (util::FileIO::exists("data\\model\\" + file))
+							notRead.push_back(name);
+						else
+							missing.push_back(name);
+					}
+				else
+					for (const auto& [name, rsm] : loaded)
+						chosen.push_back(rsm);
+
+				std::map<std::string, gl::Texture*> textures;
+				for (auto texture : util::ResourceManager<gl::Texture>::getAll())
+					textures[util::tolower(texture->fileName)] = texture;
+				json reloaded = json::array();
+				std::set<Rsm*> done;
+				for (auto rsm : chosen)
+				{
+					rsm->reload();
+					done.insert(rsm);
+					for (const auto& name : rsm->textures)
+					{
+						auto it = textures.find(util::tolower("data\\texture\\" + name));
+						if (it != textures.end())
+							it->second->reload();
+					}
+					std::string name = util::gameToUtf8(rsm->fileName.substr(std::min(rsm->fileName.size(), std::string("data\\model\\").size())));
+					json item = { { "model", name } };
+					if (!rsm->loaded)
+						item["unreadable"] = true;
+					else
+					{
+						glm::vec3 size = rsm->realbbmax - rsm->realbbmin;
+						auto r = [](float v) { return std::round(v * 10) / 10; };
+						item["width"] = r(std::abs(size.x) / 5);
+						item["depth"] = r(std::abs(size.z) / 5);
+						item["height"] = r(std::abs(size.y));
+					}
+					reloaded.push_back(item);
+				}
+				// Placed copies draw from their model's meshes and boxes: start them again.
+				int placed = 0;
+				for (auto map : browEdit->maps)
+					map->rootNode->traverse([&](Node* n)
+					{
+						auto renderer = n->getComponent<RsmRenderer>();
+						auto rsm = n->getComponent<Rsm>();
+						if (renderer && rsm && done.count(rsm))
+						{
+							renderer->begin();
+							placed++;
+						}
+					});
+				json result = { { "reloaded", reloaded }, { "placed", placed } };
+				if (!notRead.empty())
+					result["not_read_yet"] = notRead;
+				if (!missing.empty())
+					result["missing"] = missing;
+				return result;
 			});
 
 		commands.add("textures.find", "Finds ground textures (.bmp, .tga, .jpg, .png). Names are relative to data\\texture\\, as the ground refers to them. Filter by part of the name, by folder, or by a game map that uses them.",
