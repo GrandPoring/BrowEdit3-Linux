@@ -1,7 +1,8 @@
 # Roadmap
 
-Status: 0.4 released (2026-12-29). 0.5 planned below, not started. Branch `v0.5` from
-`dev`, one `feature/<name>` per milestone, merged with `--no-ff` (ADR 0016).
+Status: 0.5 released (2026-12-30): M11 to M15 below, all done. Next: the later plans at the
+end. Each version gets a branch from `dev`, one `feature/<name>` per milestone, merged
+with `--no-ff` (ADR 0016).
 
 What came before: [LinuxPort.md](LinuxPort.md) (the port, 0.1 and 0.2) and
 [RemoteCommands.md](RemoteCommands.md) (remote commands, M0 to M10, 0.3 and 0.4).

@@ -1,4 +1,6 @@
-(Draft, filled in milestone by milestone.)
+Camera shots and pictures for checking a map: a cinematic mode you can work with, in the
+GUI and over remote commands, pictures as a player would see them, and map.resize. Plus
+fixes to cinematic mode, the GUI's crop and the model editor's import.
 
 ## New
 
@@ -8,12 +10,12 @@
   everywhere) or H.265. Manual page: docs/CinematicMode.md.
 - **Recording no longer freezes the editor:** it runs in the background with a progress
   bar and Cancel.
-- **7 more remote commands** for camera shots: `cinematic.get` and `cinematic.set` (the
+- **12 more remote commands** (65 in all). 7 for camera shots: `cinematic.get` and `cinematic.set` (the
   path in cells, smooth when no curve is given; one undo step), `cinematic.frame` (a
   picture at a time, without recording), `cinematic.check` (where the camera goes through
   a model or under the ground), `cinematic.record`, `cinematic.status` and
   `cinematic.cancel`.
-- **Pictures for checking a map**, 4 more remote commands: `view.look_from` (a camera at
+- **Pictures for checking a map**, 4 commands: `view.look_from` (a camera at
   a place, looking toward another, also upward: pictures from the ground),
   `view.screenshots` (up to 36 views in one contact sheet), `view.select` (shows the
   person at the editor which objects are meant) and `view.stats` (models, triangles,
