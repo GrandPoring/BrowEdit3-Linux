@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate; frameTime cycles the textures, layers draws each once per colour, spin and pulse turn and size them; motion drift and blink move and light them over long lives. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate; frameTime cycles the textures, layers draws each once per colour, spin and pulse turn and size them; motion drift and blink move and light them over long lives. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Plane parts are one quad fixed in the world (facing up, z or x; size; at: its centre, x, up, z; turn and spin in degrees; flip mirrors the texture), textures in turn by frameTime. An effect's params name which map param sizes it ([param, base]: param / base, 0 as defined) and which turns it (degrees about the vertical). Sprite parts may list actions, one picked per launch. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -2404,6 +2404,1036 @@
 							200
 						]
 					}
+				}
+			]
+		},
+		"821": {
+			"name": "EF_WATERFALL_ANI",
+			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					40
+				],
+				"turn": 2
+			},
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\W_A_water_00.tga",
+						"effect\\W_A_water_01.tga",
+						"effect\\W_A_water_02.tga",
+						"effect\\W_A_water_03.tga",
+						"effect\\W_A_water_04.tga",
+						"effect\\W_A_water_05.tga",
+						"effect\\W_A_water_06.tga",
+						"effect\\W_A_water_07.tga",
+						"effect\\W_A_water_08.tga",
+						"effect\\W_A_water_09.tga",
+						"effect\\W_A_water_10.tga",
+						"effect\\W_A_water_11.tga",
+						"effect\\W_A_water_12.tga",
+						"effect\\W_A_water_13.tga",
+						"effect\\W_A_water_14.tga",
+						"effect\\W_A_water_15.tga",
+						"effect\\W_A_water_16.tga",
+						"effect\\W_A_water_17.tga",
+						"effect\\W_A_water_18.tga",
+						"effect\\W_A_water_19.tga",
+						"effect\\W_A_water_20.tga",
+						"effect\\W_A_water_21.tga",
+						"effect\\W_A_water_22.tga",
+						"effect\\W_A_water_23.tga",
+						"effect\\W_A_water_24.tga",
+						"effect\\W_A_water_25.tga",
+						"effect\\W_A_water_26.tga",
+						"effect\\W_A_water_27.tga",
+						"effect\\W_A_water_28.tga",
+						"effect\\W_A_water_29.tga"
+					],
+					"size": 40,
+					"at": [
+						0,
+						80,
+						20
+					],
+					"color": "e6ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"frameTime": 1,
+					"flip": true
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\W_C_water_00.tga",
+						"effect\\W_C_water_01.tga",
+						"effect\\W_C_water_02.tga",
+						"effect\\W_C_water_03.tga",
+						"effect\\W_C_water_04.tga",
+						"effect\\W_C_water_05.tga",
+						"effect\\W_C_water_06.tga",
+						"effect\\W_C_water_07.tga",
+						"effect\\W_C_water_08.tga",
+						"effect\\W_C_water_09.tga",
+						"effect\\W_C_water_10.tga",
+						"effect\\W_C_water_11.tga",
+						"effect\\W_C_water_12.tga",
+						"effect\\W_C_water_13.tga",
+						"effect\\W_C_water_14.tga",
+						"effect\\W_C_water_15.tga",
+						"effect\\W_C_water_16.tga",
+						"effect\\W_C_water_17.tga",
+						"effect\\W_C_water_18.tga",
+						"effect\\W_C_water_19.tga",
+						"effect\\W_C_water_20.tga",
+						"effect\\W_C_water_21.tga",
+						"effect\\W_C_water_22.tga",
+						"effect\\W_C_water_23.tga",
+						"effect\\W_C_water_24.tga",
+						"effect\\W_C_water_25.tga",
+						"effect\\W_C_water_26.tga",
+						"effect\\W_C_water_27.tga",
+						"effect\\W_C_water_28.tga",
+						"effect\\W_C_water_29.tga"
+					],
+					"size": 40,
+					"at": [
+						0,
+						20,
+						0
+					],
+					"facing": "z",
+					"color": "e6ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"frameTime": 1,
+					"flip": true
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\W_B_water_00.tga",
+						"effect\\W_B_water_01.tga",
+						"effect\\W_B_water_02.tga",
+						"effect\\W_B_water_03.tga",
+						"effect\\W_B_water_04.tga",
+						"effect\\W_B_water_05.tga",
+						"effect\\W_B_water_06.tga",
+						"effect\\W_B_water_07.tga",
+						"effect\\W_B_water_08.tga",
+						"effect\\W_B_water_09.tga",
+						"effect\\W_B_water_10.tga",
+						"effect\\W_B_water_11.tga",
+						"effect\\W_B_water_12.tga",
+						"effect\\W_B_water_13.tga",
+						"effect\\W_B_water_14.tga",
+						"effect\\W_B_water_15.tga",
+						"effect\\W_B_water_16.tga",
+						"effect\\W_B_water_17.tga",
+						"effect\\W_B_water_18.tga",
+						"effect\\W_B_water_19.tga",
+						"effect\\W_B_water_20.tga",
+						"effect\\W_B_water_21.tga",
+						"effect\\W_B_water_22.tga",
+						"effect\\W_B_water_23.tga",
+						"effect\\W_B_water_24.tga",
+						"effect\\W_B_water_25.tga",
+						"effect\\W_B_water_26.tga",
+						"effect\\W_B_water_27.tga",
+						"effect\\W_B_water_28.tga",
+						"effect\\W_B_water_29.tga"
+					],
+					"size": 40,
+					"at": [
+						0,
+						60,
+						0
+					],
+					"facing": "z",
+					"color": "e6ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"frameTime": 1,
+					"flip": true
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\W_bubble01.tga",
+						"effect\\W_bubble02.tga",
+						"effect\\W_bubble03.tga",
+						"effect\\W_bubble04.tga",
+						"effect\\W_bubble05.tga",
+						"effect\\W_bubble06.tga",
+						"effect\\W_bubble07.tga",
+						"effect\\W_bubble08.tga",
+						"effect\\W_bubble09.tga",
+						"effect\\W_bubble10.tga",
+						"effect\\W_bubble11.tga",
+						"effect\\W_bubble12.tga",
+						"effect\\W_bubble13.tga",
+						"effect\\W_bubble14.tga",
+						"effect\\W_bubble15.tga",
+						"effect\\W_bubble16.tga",
+						"effect\\W_bubble17.tga",
+						"effect\\W_bubble18.tga",
+						"effect\\W_bubble19.tga",
+						"effect\\W_bubble20.tga",
+						"effect\\W_bubble21.tga",
+						"effect\\W_bubble22.tga",
+						"effect\\W_bubble23.tga",
+						"effect\\W_bubble24.tga",
+						"effect\\W_bubble25.tga",
+						"effect\\W_bubble26.tga",
+						"effect\\W_bubble27.tga"
+					],
+					"size": [
+						37.6,
+						24
+					],
+					"at": [
+						0,
+						12,
+						-1
+					],
+					"facing": "z",
+					"color": "e6ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"frameTime": 1,
+					"flip": true
+				}
+			]
+		},
+		"838": {
+			"name": "EF_WATER_BELOW",
+			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					20
+				],
+				"turn": 2
+			},
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\W_c_00.tga",
+						"effect\\W_c_01.tga",
+						"effect\\W_c_02.tga",
+						"effect\\W_c_03.tga",
+						"effect\\W_c_04.tga",
+						"effect\\W_c_05.tga",
+						"effect\\W_c_06.tga",
+						"effect\\W_c_07.tga",
+						"effect\\W_c_08.tga",
+						"effect\\W_c_09.tga",
+						"effect\\W_c_10.tga",
+						"effect\\W_c_11.tga",
+						"effect\\W_c_12.tga",
+						"effect\\W_c_13.tga",
+						"effect\\W_c_14.tga",
+						"effect\\W_c_15.tga",
+						"effect\\W_c_16.tga",
+						"effect\\W_c_17.tga",
+						"effect\\W_c_18.tga",
+						"effect\\W_c_19.tga",
+						"effect\\W_c_20.tga",
+						"effect\\W_c_21.tga",
+						"effect\\W_c_22.tga",
+						"effect\\W_c_23.tga",
+						"effect\\W_c_24.tga",
+						"effect\\W_c_25.tga",
+						"effect\\W_c_26.tga",
+						"effect\\W_c_27.tga",
+						"effect\\W_c_28.tga",
+						"effect\\W_c_29.tga",
+						"effect\\W_c_30.tga",
+						"effect\\W_c_31.tga",
+						"effect\\W_c_32.tga",
+						"effect\\W_c_33.tga",
+						"effect\\W_c_34.tga",
+						"effect\\W_c_35.tga",
+						"effect\\W_c_36.tga",
+						"effect\\W_c_37.tga",
+						"effect\\W_c_38.tga",
+						"effect\\W_c_39.tga",
+						"effect\\W_c_40.tga",
+						"effect\\W_c_41.tga",
+						"effect\\W_c_42.tga",
+						"effect\\W_c_43.tga",
+						"effect\\W_c_44.tga",
+						"effect\\W_c_45.tga",
+						"effect\\W_c_46.tga",
+						"effect\\W_c_47.tga",
+						"effect\\W_c_48.tga",
+						"effect\\W_c_49.tga",
+						"effect\\W_c_50.tga"
+					],
+					"size": 27.3,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"turn": 135,
+					"frameTime": 4,
+					"color": "c8ffffff",
+					"blend": [
+						5,
+						6
+					],
+					"lift": 2
+				}
+			]
+		},
+		"687": {
+			"name": "EF_MAP_MAGICZONE3",
+			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					40
+				]
+			},
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진1-1.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진1-2.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": -1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진1-3.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"688": {
+			"name": "EF_MAP_MAGICZONE4",
+			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					40
+				]
+			},
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진2-1.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진2-2.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": -1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\마법진2-3.bmp"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "fa3737ff",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"651": {
+			"name": "EF_MAP_MAGICZONE2",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\mjin2.tga"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "c8ffffff",
+					"blend": [
+						5,
+						6
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\mjin.tga"
+					],
+					"size": 50.9,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.4,
+					"turn": 135,
+					"spin": 1,
+					"color": "32ffffff",
+					"blend": [
+						5,
+						6
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\mpa3.tga"
+					],
+					"size": 1.4,
+					"lift": 4,
+					"color": "77ffffff",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 160,
+						"orbitRadius": [
+							17,
+							23
+						],
+						"orbitPeriod": 410
+					}
+				}
+			]
+		},
+		"695": {
+			"name": "EF_GLOW4",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\glow04.bmp"
+					],
+					"size": 38.2,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "fa69e169",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\mpa3.tga"
+					],
+					"size": 1.4,
+					"lift": 4,
+					"color": "779bff9b",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"count": 160,
+						"orbitRadius": [
+							17,
+							23
+						],
+						"orbitPeriod": 410
+					}
+				}
+			]
+		},
+		"650": {
+			"name": "EF_MAP_MAGICZONE",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\mjin2.tga"
+					],
+					"size": 38.2,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.5,
+					"turn": 135,
+					"spin": 1,
+					"color": "c8ffffff",
+					"blend": [
+						5,
+						6
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\mjin.tga"
+					],
+					"size": 38.2,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 0.4,
+					"turn": 135,
+					"spin": 1,
+					"color": "32ffffff",
+					"blend": [
+						5,
+						6
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\pikapika2.bmp"
+					],
+					"size": 58,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 1,
+					"turn": 0,
+					"pulse": [
+						6,
+						200
+					],
+					"color": "19ffffff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "plane",
+					"textures": [
+						"effect\\pikapika2.bmp"
+					],
+					"size": 58,
+					"at": [
+						0,
+						0,
+						0
+					],
+					"lift": 1,
+					"turn": 30,
+					"pulse": [
+						-6,
+						200
+					],
+					"color": "19ffffff",
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "rings",
+					"textures": [
+						"effect\\ring_blue.tga"
+					],
+					"radii": [
+						13.3
+					],
+					"height": 10,
+					"flare": 1.25,
+					"sides": 32,
+					"riseStart": 0,
+					"riseFrames": 60,
+					"stagger": 0,
+					"fallStart": 99999999,
+					"color": "32ffffff",
+					"blend": [
+						5,
+						6
+					]
+				}
+			]
+		},
+		"700": {
+			"name": "EF_MAPSPHERE2",
+			"lifetime": 36000,
+			"params": {
+				"size": [
+					1,
+					100
+				]
+			},
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체12.bmp"
+					],
+					"size": 171.5,
+					"layers": [
+						"96323232",
+						"96339999"
+					],
+					"spin": -0.5,
+					"pulse": [
+						8.3,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체3.bmp"
+					],
+					"size": 428.7,
+					"layers": [
+						"fa323232",
+						"fa339999"
+					],
+					"spin": 0.5,
+					"pulse": [
+						20.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체14.bmp"
+					],
+					"size": 100,
+					"layers": [
+						"96969696",
+						"96323232",
+						"96339999"
+					],
+					"spin": -0.5,
+					"pulse": [
+						4.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체15.bmp"
+					],
+					"size": 100,
+					"layers": [
+						"96969696",
+						"96323232",
+						"96339999"
+					],
+					"spin": 0.5,
+					"pulse": [
+						4.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"681": {
+			"name": "EF_MAPSPHERE",
+			"lifetime": 36000,
+			"params": {
+				"size": [
+					1,
+					100
+				]
+			},
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체2.bmp"
+					],
+					"size": 171.5,
+					"layers": [
+						"96323232",
+						"96339999"
+					],
+					"spin": -0.5,
+					"pulse": [
+						8.3,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체3.bmp"
+					],
+					"size": 428.7,
+					"layers": [
+						"fa323232",
+						"fa339999"
+					],
+					"spin": 0.5,
+					"pulse": [
+						20.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체4.bmp"
+					],
+					"size": 100,
+					"layers": [
+						"96969696",
+						"96323232",
+						"96339999"
+					],
+					"spin": -0.5,
+					"pulse": [
+						4.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\구체5.bmp"
+					],
+					"size": 100,
+					"layers": [
+						"96969696",
+						"96323232",
+						"96339999"
+					],
+					"spin": 0.5,
+					"pulse": [
+						4.8,
+						160
+					],
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"94": {
+			"name": "EF_YUFITELHIT",
+			"lifetime": 250,
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\thunder_ball_d.bmp",
+						"effect\\thunder_ball_e.bmp",
+						"effect\\thunder_ball_f.bmp"
+					],
+					"frameTime": 8,
+					"size": 18,
+					"lift": 5,
+					"duration": 250,
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"fadeIn": 0,
+						"fadeOut": 0
+					}
+				},
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\thunder_pang.bmp"
+					],
+					"size": 12,
+					"lift": 5,
+					"duration": 8,
+					"color": "e1ffffff",
+					"blend": [
+						5,
+						2
+					],
+					"motion": {
+						"rate": 0.025,
+						"scale": [
+							1,
+							4
+						],
+						"fadeIn": 0,
+						"fadeOut": 0
+					}
+				}
+			]
+		},
+		"21": {
+			"name": "EF_DETOXICATION",
+			"lifetime": 100,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\particle2",
+					"duration": 100,
+					"motion": {
+						"count": 8,
+						"startUp": [
+							8,
+							12
+						],
+						"startX": [
+							-6,
+							6
+						],
+						"startZ": [
+							-8,
+							2
+						],
+						"speedUp": [
+							0.03,
+							0.1
+						],
+						"scale": [
+							0.6,
+							1.1
+						],
+						"fadeIn": 0.1,
+						"fadeOut": 0.5,
+						"pulseDepth": 0.6,
+						"pulsePeriod": [
+							20,
+							40
+						]
+					}
+				}
+			]
+		},
+		"165": {
+			"name": "EF_BANJJAKII",
+			"lifetime": 1000,
+			"parts": [
+				{
+					"type": "sprite",
+					"file": "sprite\\이팩트\\크리스마스",
+					"actions": [
+						0,
+						1,
+						2,
+						3,
+						4
+					]
+				}
+			]
+		},
+		"846": {
+			"name": "EF_WATER_SMOKE",
+			"lifetime": 99999999,
+			"parts": []
+		},
+		"561": {
+			"name": "EF_BIG_PORTAL",
+			"lifetime": 2000,
+			"parts": [
+				{
+					"type": "beam",
+					"textures": [
+						"effect\\magic_violet.tga"
+					],
+					"radius": 7,
+					"top": [
+						0,
+						80,
+						0
+					],
+					"sides": 19,
+					"tubes": [
+						[
+							1,
+							0
+						],
+						[
+							1,
+							9.5
+						]
+					],
+					"color": "1e6464ff",
+					"blend": [
+						5,
+						2
+					]
+				}
+			]
+		},
+		"562": {
+			"name": "EF_BIG_PORTAL2",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "beam",
+					"textures": [
+						"effect\\magic_violet.tga"
+					],
+					"radius": 7,
+					"top": [
+						0,
+						80,
+						0
+					],
+					"sides": 19,
+					"tubes": [
+						[
+							1,
+							0
+						],
+						[
+							1,
+							9.5
+						]
+					],
+					"color": "1e6464ff",
+					"blend": [
+						5,
+						2
+					]
 				}
 			]
 		}

@@ -6,9 +6,11 @@
 // writes the same JSON, for compare.py to set the two side by side.
 //
 //   browedit_effects_capture --grf /path/data.grf [--grf ...] --effect 47 [--frames 90]
-//       [--dump 10,30,60] [--distance 80] [--pitch 45] [--out capture.json]
+//       [--dump 10,30,60] [--distance 80] [--pitch 45] [--params 1,0,0,0] [--out capture.json]
 //       [--dll data/RagEffects.dll] [--host build/ragfx-host.exe] [--native data/effects/native.json]
 //
+// --params are the effect's four parameters, as a map gives them (param1 to param4; many
+// effects read a size or a turn from them; default 0).
 // The camera looks at the map's origin (0, 0, 0 in RSW coordinates, the centre of a
 // 40 x 40 tile map) from `distance` away at `pitch` degrees, 800 x 600, 45 degree view.
 #include <browedit/components/NativeEffects.h>
@@ -17,6 +19,11 @@
 #include <browedit/platform/RagfxProtocol.h>
 #include <browedit/util/FileIO.h>
 #include <browedit/util/Util.h>
+
+namespace
+{
+	float launchParams[4] = {};   // --params: the effect's param1 to param4
+}
 
 #include <json.hpp>
 
@@ -166,8 +173,7 @@ namespace
 			fx.SendCommand(RagEffects::C_ON_PROGRESS, &mode);
 			if (!launched)
 			{
-				float params[4] = {};
-				fx.LaunchEffect(effect, 1, glm::vec3(0, 0, 0), params);
+				fx.LaunchEffect(effect, 1, glm::vec3(0, 0, 0), launchParams);
 				launched = true;
 			}
 			native.queues = json::array();
@@ -208,6 +214,13 @@ int main(int argc, char** argv)
 		else if (a == "--dll") dll = v;
 		else if (a == "--host") hostExe = v;
 		else if (a == "--native") nativeDefinitions = v;
+		else if (a == "--params")
+		{
+			std::stringstream ss(v);
+			int k = 0;
+			for (std::string n; std::getline(ss, n, ',') && k < 4;)
+				launchParams[k++] = std::stof(n);
+		}
 		else if (a == "--dump")
 		{
 			dump.clear();
@@ -379,10 +392,9 @@ int main(int argc, char** argv)
 			{
 				if (!launched)
 				{
-					float params[4] = {};
 					ragfx::Writer w;
 					w.put<int32_t>(effect).put<int32_t>(1).put<float>(0).put<float>(0).put<float>(0);
-					for (float p : params)
+					for (float p : launchParams)
 						w.put<float>(p);
 					call(Msg::LaunchEffect, w);
 					launched = true;

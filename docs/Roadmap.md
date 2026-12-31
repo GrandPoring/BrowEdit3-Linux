@@ -161,8 +161,9 @@ Done: a sprite reader (`util/Sprite.h`), and `NativeEffects`, an engine behind
 RagEffects' own interface that draws from `data/effects/native.json`: sprites (torch,
 smoke, fireflies, ghost, bats), STR animations (bubbles), and procedural parts measured
 from the DLL's output (waterfall curtains, light beams, rising rings, billboards with
-texture cycling, colour layers, spin, drift and blinking). 72 ids, 98.5% of the effect
-objects in the game's maps (with the `.lub` emitters of M18); the rest stay markers.
+texture cycling, colour layers, spin, drift and blinking; planes for magic circles and
+small cascades). 59 ids: with the `.lub` emitters of M18, 99.97% of the effect objects in
+the game's maps (all but 12, three skill-hit effects placed on maps); the rest stay markers.
 Maps keep the game's effect ids and files: native drawing is only the editor's preview.
 The yardstick is `browedit_effects_capture --native` with `tools/effects-capture/compare.py`
 rather than a separate tool. EffectTable.json's parts weren't needed: the ids maps use

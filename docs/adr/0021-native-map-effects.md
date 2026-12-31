@@ -49,6 +49,24 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
 - `EffectTable.json`'s parts weren't used: the ids maps use aren't in it. Every native
   effect is a definition in `data/effects/native.json`, measured from the DLL's output
   (`browedit_effects_capture`, then `--native` and `compare.py` to check).
-- 72 ids are native; with the `.lub` emitters that's 98.5% of the effect objects in the
-  game's maps. Maps keep the game's ids and files; nothing editor-only is saved.
+- 44 ids were native after M17 (an earlier count of 72 was wrong); with the `.lub`
+  emitters that's 98.5% of the effect objects in the game's maps. Maps keep the game's
+  ids and files; nothing editor-only is saved.
+
+## Notes after the rare ids
+
+- 15 more ids (59 in all): with the emitters, 99.97% of the effect objects. Left: 0, 9
+  and 4 (12 objects), skill hits that maps place by mistake or for a moment.
+- A new part, `plane`: one quad fixed in the world, flat or upright, its textures in
+  turn, spinning, with a size pulse. Magic circles (650, 651, 687, 688, 695), Brasilis'
+  water (821, 838). Some of the DLL's planes have their texture mirrored: `flip`.
+- Params: some effects read their size and turn from the map's param1 and param2 (821's
+  cascade is param1 wide, 838 param1 / 20, 687 and 688 param1 / 40, the spheres param1 /
+  100; param2 turns 821 and 838). A definition's `params` says which; the capture tool
+  takes `--params` to measure them. Without params (0) the size is as defined.
+- 165 (Christmas lights): the DLL draws its sprite a fraction of a pixel wide, with or
+  without params, though the game shows the lights. The native one draws the sprite at
+  its own size, one of its five colours per launch (`actions`).
+- 846 draws only black with additive blending in the DLL, so nothing shows: its
+  definition has no parts.
 - Windows: native drawing is `BROWEDIT_RAGFX=native` for now, not a setting yet.
