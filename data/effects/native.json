@@ -1,5 +1,5 @@
 {
-	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture, emitted at a rate. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
+	"about": "Map effects the editor draws itself (docs/adr/0021-native-map-effects.md): a preview only, maps keep the game's effect ids. Each effect id lists parts; lifetime is the frames between launches (60 a second), as RagEffects.dll gives it. STR parts list .str files under data\\texture\\effect\\ (one picked per launch). Sprite parts name a .spr/.act pair under data\\, without extension; lift raises it above the effect's position, in world units (a tile is 10). Measured against the DLL with tools/effects-capture. Curtain parts are a waterfall's scrolling layers ([offset, half width, speed a frame]); billboard parts are camera-facing quads of a texture (one of textures per particle; size a number or [min, max]), a burst of count (respawn: each comes back elsewhere) or emitted at a rate. Beam parts are nested tubes of light from the effect to a point (top: x, up, z; tubes: [part of the radius, turn in degrees]). Rings parts are cones rising one after another (height = sin over riseFrames, from riseStart, each stagger frames later), sinking from fallStart. Moving sprites take a motion: particles per launch, start and speed ranges, scale over life, fades, flicker, a wandering walk or an orbit, a fading trail and actions by heading; fitted to the DLL's output, not exact.",
 	"effects": {
 		"47": {
 			"name": "EF_TORCH",
@@ -937,6 +937,50 @@
 						5,
 						2
 					]
+				}
+			]
+		},
+		"233": {
+			"name": "EF_CLOUD (map fog)",
+			"lifetime": 99999999,
+			"parts": [
+				{
+					"type": "billboards",
+					"textures": [
+						"effect\\cloud1.tga",
+						"effect\\cloud2.tga",
+						"effect\\cloud4.tga"
+					],
+					"size": [
+						40,
+						73
+					],
+					"color": "9effffff",
+					"blend": [
+						5,
+						6
+					],
+					"duration": 500,
+					"motion": {
+						"count": 160,
+						"respawn": true,
+						"startX": [
+							-150,
+							150
+						],
+						"startZ": [
+							-150,
+							150
+						],
+						"startUp": [
+							-9,
+							0
+						],
+						"wanderSpeed": 0.06,
+						"wanderTurn": 0.02,
+						"fadeIn": 0.16,
+						"fadeOut": 0.75
+					}
 				}
 			]
 		}

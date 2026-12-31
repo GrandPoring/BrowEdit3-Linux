@@ -58,6 +58,7 @@ namespace native_effects
 			float trailAlpha = 1;          // the first copy's alpha factor (later ones less)
 			int directions = 0;            // actions chosen by heading (8 for 8 directions)
 			float rate = 0;                // > 0: particles keep coming, this many a frame, each living the part's duration
+			bool respawn = false;          // a burst's particles come back elsewhere when their life ends (lives 0.8-1.2 of it)
 			int delay = 0;                 // frames before the first
 		};
 
@@ -84,6 +85,7 @@ namespace native_effects
 			float height = 160, segment = 40;
 			std::vector<CurtainLayer> layers;
 			float size = 1;                // billboards: world units at scale 1
+			Range sizeRange;               // billboards: a size picked per particle, if set
 			std::vector<std::string> files;   // STR: one picked per launch (data\texture\effect\...)
 			std::string file;      // game encoding, without data\ and extension: sprite\...\torch_01
 			int action = 0;
@@ -721,9 +723,6 @@ namespace native_effects
 		{
 			if (part.textures.empty())
 				return;
-			int tex = fileTexture(mode, part.textures[0]);
-			if (tex < 0)
-				return;
 			const Motion& m = part.motion;
 			float life = float(std::max(1, part.duration));
 			glm::vec3 base(instance.position.x, -instance.position.y + part.lift, instance.position.z);
@@ -741,17 +740,29 @@ namespace native_effects
 			for (int i = firstParticle; i <= lastParticle; i++)
 			{
 				float born = m.rate > 0 ? m.delay + i / m.rate : 0;
-				float t = float(age) - born;
-				if (t < 0 || t > life)
+				float t = float(age) - born, myLife = life;
+				uint32_t seed = instance.seed;
+				if (m.respawn && m.rate <= 0)
+				{
+					myLife = life * (0.8f + 0.4f * random(seed, i, 20));
+					long long generation = (long long)(t / myLife);
+					t -= generation * myLife;
+					seed ^= uint32_t(generation) * 0x9E3779B1u;
+				}
+				if (t < 0 || t > myLife)
 					continue;
-				float f = t / life, heading;
-				float alpha = particleAlpha(m, instance.seed, i, t, life);
-				glm::vec3 place = base + particlePlace(m, instance.seed, i, t, heading);
+				float f = t / myLife, heading;
+				float alpha = particleAlpha(m, seed, i, t, myLife);
+				glm::vec3 place = base + particlePlace(m, seed, i, t, heading);
+				int tex = fileTexture(mode, part.textures[std::min(part.textures.size() - 1, size_t(random(seed, i, 22) * part.textures.size()))]);
+				if (tex < 0)
+					continue;
+				float size = part.sizeRange.max > 0 ? part.sizeRange.pick(random(seed, i, 21)) : part.size;
 				RagEffects::RenderVertex centre{};
 				if (!project(mode, place, centre) || alpha <= 0)
 					continue;
 				float pixelsPerUnit = glm::length(glm::vec3(mode.viewProjection[0][1], mode.viewProjection[1][1], mode.viewProjection[2][1])) * halfH * centre.rhw;
-				float half = part.size * part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f) * pixelsPerUnit / 2;
+				float half = size * part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f) * pixelsPerUnit / 2;
 				uint32_t a = uint32_t(std::clamp(float(part.color >> 24) * alpha, 0.0f, 255.0f));
 				uint32_t color = (a << 24) | (part.color & 0xffffff);
 				const float corners[4][4] = { { -half, -half, 0, 0 }, { -half, half, 0, 1 }, { half, half, 1, 1 }, { half, -half, 1, 0 } };
@@ -1078,7 +1089,10 @@ namespace native_effects
 					{
 						part.type = Part::Type::Billboards;
 						readCommon();
-						part.size = p.value("size", 1.0f);
+						if (p.contains("size") && p["size"].is_array() && p["size"].size() == 2)
+							part.sizeRange = { p["size"][0].get<float>(), p["size"][1].get<float>() };
+						else
+							part.size = p.value("size", 1.0f);
 					}
 					else if (type != "sprite")
 						continue;
@@ -1123,6 +1137,7 @@ namespace native_effects
 						mo.trailAlpha = m.value("trailAlpha", 1.0f);
 						mo.directions = m.value("directions", 0);
 						mo.rate = m.value("rate", 0.0f);
+						mo.respawn = m.value("respawn", false);
 						mo.delay = m.value("delay", 0);
 					}
 					if (billboards)
