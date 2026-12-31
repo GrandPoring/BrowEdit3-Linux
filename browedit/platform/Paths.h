@@ -16,4 +16,7 @@ namespace platform
 	// is, a relative one from the current folder. "" if there's no such file. For file
 	// dialogs to start at the file a setting names.
 	std::string existingFile(const std::string& path);
+
+	// An environment variable's value, "" if it isn't set. (MSVC's /sdl refuses getenv.)
+	std::string environment(const char* name);
 }

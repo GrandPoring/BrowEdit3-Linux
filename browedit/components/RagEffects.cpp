@@ -7,6 +7,7 @@
 #include <format>
 #include <json.hpp>
 #include <browedit/components/NativeEffects.h>
+#include <browedit/platform/Paths.h>
 
 #ifndef _WIN32
 #include <browedit/platform/HostProcess.h>
@@ -40,7 +41,7 @@ namespace
 	// BROWEDIT_RAGFX_DEBUG=1: how many messages of each kind went by, every 5 seconds.
 	void countMessage(const char* what)
 	{
-		static const bool debug = [] { const char* v = std::getenv("BROWEDIT_RAGFX_DEBUG"); return v && *v == '1'; }();
+		static const bool debug = platform::environment("BROWEDIT_RAGFX_DEBUG") == "1";
 		if (!debug)
 			return;
 		static std::map<std::string, int> counts;
@@ -266,10 +267,10 @@ namespace
 
 	std::string cacheFolder()
 	{
-		if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg && *xdg)
+		if (std::string xdg = platform::environment("XDG_CACHE_HOME"); !xdg.empty())
 			return xdg;
-		const char* home = std::getenv("HOME");
-		return std::string(home ? home : "/tmp") + "/.cache";
+		std::string home = platform::environment("HOME");
+		return (home.empty() ? std::string("/tmp") : home) + "/.cache";
 	}
 }
 
@@ -278,8 +279,8 @@ bool RagEffects::startHost()
 	namespace fs = std::filesystem;
 	// Optional: the settings' "Effect previews under Wine", or BROWEDIT_RAGFX=wine / off for one run.
 	bool allowed = wineAllowed;
-	if (const char* setting = std::getenv("BROWEDIT_RAGFX"); setting && *setting)
-		allowed = std::string(setting) == "wine";
+	if (std::string setting = platform::environment("BROWEDIT_RAGFX"); !setting.empty())
+		allowed = setting == "wine";
 	if (!allowed)
 		return false;
 
@@ -309,8 +310,9 @@ bool RagEffects::startHost()
 		return false;
 	}
 
-	const char* prefixSetting = std::getenv("BROWEDIT_WINEPREFIX");
-	std::string prefix = prefixSetting && *prefixSetting ? prefixSetting : cacheFolder() + "/browedit3/wine";
+	std::string prefix = platform::environment("BROWEDIT_WINEPREFIX");
+	if (prefix.empty())
+		prefix = cacheFolder() + "/browedit3/wine";
 	fs::create_directories(prefix, ec);
 	std::string windowsDll = "Z:" + dll.string();
 	for (char& c : windowsDll)
@@ -380,8 +382,7 @@ RagEffects::RagEffects() {
 	// library where there is one (Windows), else on Linux the Windows one under Wine if the
 	// settings ask for it (ADR 0020), else the editor's own. BROWEDIT_RAGFX=native, wine or
 	// off picks one for a run. Never mixed: one engine draws every effect.
-	const char* choiceSetting = std::getenv("BROWEDIT_RAGFX");
-	std::string choice = choiceSetting ? choiceSetting : "";
+	std::string choice = platform::environment("BROWEDIT_RAGFX");
 	if (choice == "off")
 		return;
 	if (choice != "native")
