@@ -97,6 +97,8 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `models.preview`, `textures.preview` | one picture of up to 64 models or textures in a grid, read left to right, top to bottom in the order given; the answer gives each one's row and column (and a model's size) |
 | `textures.find` | the same for ground textures |
 | `sounds.find` | the same for sounds |
+| `effects.find` | the game's effects by words (name, description, id), with how the editor shows each now: `native`, `emitter` (from the map's `.lub`), `dll` or `marker`; `native: true` for only those it draws |
+| `effects.used` | which effects a game map uses, without opening it: per id the count, name, how it's shown, the repeat times, and the first `places` (cells, height) |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.look_from` | the camera at a place, looking toward another (heights default to the ground's); may look up |

@@ -243,6 +243,7 @@ namespace remote
 		addMapCommands(*this);
 		addObjectCommands(*this);
 		addResourceCommands(*this);
+		addEffectCommands(*this);
 		addViewCommands(*this);
 		addEditCommands(*this);
 		addGroundCommands(*this);

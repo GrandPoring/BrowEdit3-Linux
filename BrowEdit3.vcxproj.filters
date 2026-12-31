@@ -262,6 +262,9 @@
     <ClCompile Include="browedit\remote\ResourceCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
+    <ClCompile Include="browedit\remote\EffectCommands.cpp">
+      <Filter>browedit\remote</Filter>
+    </ClCompile>
     <ClCompile Include="browedit\remote\ViewCommands.cpp">
       <Filter>browedit\remote</Filter>
     </ClCompile>
@@ -275,6 +278,9 @@
       <Filter>browedit\platform</Filter>
     </ClCompile>
     <ClCompile Include="browedit\util\Util.cpp">
+      <Filter>browedit\util</Filter>
+    </ClCompile>
+    <ClCompile Include="browedit\util\RswEffects.cpp">
       <Filter>browedit\util</Filter>
     </ClCompile>
     <ClCompile Include="browedit\util\LuaBytecode.cpp">
@@ -877,6 +883,9 @@
       <Filter>browedit\platform</Filter>
     </ClInclude>
     <ClInclude Include="browedit\util\Util.h">
+      <Filter>browedit\util</Filter>
+    </ClInclude>
+    <ClInclude Include="browedit\util\RswEffects.h">
       <Filter>browedit\util</Filter>
     </ClInclude>
     <ClInclude Include="browedit\util\LuaBytecode.h">
