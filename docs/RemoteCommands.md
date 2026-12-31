@@ -1,6 +1,7 @@
 # Plan: remote commands (BrowEdit3 for Linux 0.3)
 
-Status: 0.3 released (M0 to M6, 2026-12-29); 0.4 (M7 to M10) in progress.
+Status: 0.3 released (M0 to M6) and 0.4 released (M7 to M10), both 2026-12-29. 0.5's
+commands (M12 to M14): [Roadmap.md](Roadmap.md).
 
 ## Goal
 
@@ -76,6 +77,7 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.open` | opens a map (or makes an open one active) |
 | `map.new` | `name`, `width`, `height` (ground tiles): an empty map, opened |
 | `map.close` | closes a map (default the active one; `others: true` all but the active), freeing it; refuses unsaved changes unless `discard_changes` |
+| `map.resize` | grows or cuts the map at each edge, in tiles; objects move with the ground, those left off are deleted and listed; new ground flat at a height, painted if a `texture` is given; one undo step |
 | `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
 | `objects.get` | one or more objects: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top) |
@@ -97,7 +99,11 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `sounds.find` | the same for sounds |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
-| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons |
+| `view.look_from` | the camera at a place, looking toward another (heights default to the ground's); may look up |
+| `view.screenshots` | up to 36 views (`look_at` arguments, `from`/`toward`, or a cinematic `time`) in one contact sheet; the camera is put back |
+| `view.select` | selects objects in the editor, so the person at it sees which ones are meant; `[]` clears |
+| `view.stats` | models in view with their triangles (the heaviest ten), lights, effects and sounds in view |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets or the selection outline; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons, `selection` the selection outline, `fog` the map's fog |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
@@ -114,6 +120,10 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
 | `light.status` | whether a bake runs, and its progress |
+| `cinematic.get`, `cinematic.set` | the camera shot: length, positions (cells, height, curve handle; smooth if left out) and rotations (look at a point, where it's going, or a fixed way as yaw and pitch; turn speed); one undo step |
+| `cinematic.frame` | a picture of what the shot's camera sees at a time, with where it is |
+| `cinematic.check` | where the path goes through a model or under the ground, as time ranges |
+| `cinematic.record`, `cinematic.status`, `cinematic.cancel` | records the shot with ffmpeg (H.264 or H.265, size, fps, a part of it), in the background; progress, and what happened |
 
 Object ids are their order in the map: they change when objects are added or removed.
 Model and texture names come relative to `data\model\` and `data\texture\`, in UTF-8.
@@ -269,6 +279,7 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
 - Map resize: left out. The GUI's crop has no undo, keeps objects outside the new edges
   and leaks the tiles it cuts. The same is done safely, one undo step at a time, with
   `map.new` at the new size, then `ground.copy` and `objects.copy` from the old map.
+  (0.5 has `map.resize`, and the GUI's crop on the same code: Roadmap.md, M14.)
 
 ## Tests
 

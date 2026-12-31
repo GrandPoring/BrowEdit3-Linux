@@ -54,6 +54,7 @@ public:
 
 	void setChunkDirty(int x, int y);
 	void setChunksDirty();
+	void rebuildChunks();   // after the map's size changes (upstream kept the first size's chunks)
 
 	GatRenderer(gl::Texture* texture);
 	~GatRenderer();

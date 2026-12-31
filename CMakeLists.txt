@@ -203,7 +203,10 @@ if(BROWEDIT_BUILD_TESTS)
 		tests/test_sources.cpp
 		tests/test_mapfiles.cpp
 		tests/test_text.cpp
-		tests/test_remote.cpp)
+		tests/test_remote.cpp
+		tests/test_cinematic.cpp
+		tests/test_mapresize.cpp
+		tests/test_modelimport.cpp)
 	target_include_directories(browedit_tests PRIVATE lib/doctest)
 	# The editor's code, for the map loading and saving tests (docs/adr/0017-editor-library.md).
 	target_link_libraries(browedit_tests PRIVATE browedit_editor)

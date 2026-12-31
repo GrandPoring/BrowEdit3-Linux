@@ -22,6 +22,22 @@ namespace remote
 	void addGroundCommands(Commands& commands);
 	void addPreviewCommands(Commands& commands);
 	void addCopyCommands(Commands& commands);
+	void addCinematicCommands(Commands& commands);
+
+	// Pictures: the switches every picture command takes (width, height, format, quality,
+	// walk, models, icons, selection, fog) as schema properties, and a picture of the view
+	// as its camera is now, with them. The view's own switches are put back after.
+	nlohmann::json pictureProperties();
+	nlohmann::json picture(BrowEdit* browEdit, MapView* view, const nlohmann::json& args);
+	nlohmann::json cameraJson(MapView* view);
+	// The view's picture as RGB bytes, top row first, with the same switches.
+	std::vector<unsigned char> pictureRgb(BrowEdit* browEdit, MapView* view, const nlohmann::json& args, int width, int height);
+	// Pictures (RGB, cellWidth x cellHeight each) in a grid, read left to right, top to
+	// bottom, as JPEG or PNG bytes.
+	std::string contactSheet(const std::vector<std::vector<unsigned char>>& cells, int cellWidth, int cellHeight, int columns, bool png, int& width, int& height);
+	// Aims the view's camera as view.look_at and view.look_from do (throws Error).
+	void lookAt(MapView* view, const nlohmann::json& args);
+	void lookFrom(MapView* view, const nlohmann::json& args);
 
 	Map* activeMap(BrowEdit* browEdit);
 	MapView* activeView(BrowEdit* browEdit);

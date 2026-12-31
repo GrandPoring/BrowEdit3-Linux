@@ -21,7 +21,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <magic_enum.hpp>
 #include <imGuIZMOquat.h>
-#include <lib/tinygltf/tiny_gltf.h>
+#include <browedit/ModelImport.h>
 #include <glm/glm.hpp>
 
 
@@ -676,135 +676,16 @@ void ModelEditor::run(BrowEdit* browEdit)
 
 			if (ImGui::Button("Import file"))
 			{
-				bool loaded = false;
 				std::string filename = "";
 				std::string path = util::SelectFileDialog(filename, "Glb\0*.glb\0");
-				tinygltf::Model model;
-				std::string err, warn;
-				if (path != "") {
-					tinygltf::TinyGLTF loader;
-					loaded = loader.LoadBinaryFromFile(&model, &err, &warn, path);
-				}
-				if(loaded)
+				std::string error;
+				if (path != "")
 				{
-					std::cout << "Loaded file " << filename << warn << std::endl;
-					bool ok = true;
-					if (model.meshes.size() != 1)
-					{
-						std::cout << "This file has too many models" << std::endl;
-						ok = false;
-					}
-
-					if (ok)
-					{
-						auto& mesh = activeModelView.selectedMesh;
-						mesh->vertices.clear();
-						mesh->texCoords.clear();
-						mesh->faces.clear();
-						mesh->textures.clear();
-						std::set<int> texturesUsed;
-						std::map<int, int> textureMap;
-						for (auto& primitive : model.meshes[0].primitives)
-							texturesUsed.insert(model.materials[primitive.material].values["baseColorTexture"].TextureIndex());
-						for (auto& tex : texturesUsed)
-						{
-							textureMap[tex] = (int)mesh->textures.size();
-							mesh->textures.push_back((int)rsm->textures.size());
-							rsm->textures.push_back("texture.bmp");
-						}
-
-
-						for (auto& primitive : model.meshes[0].primitives)
-						{
-							// primitive.mode 4 = triangles
-							auto& material = model.materials[primitive.material];
-
-							int posAccessorIndex = primitive.attributes["POSITION"];
-							int texCoordAccessorIndex = primitive.attributes["TEXCOORD_0"];
-
-							auto& posAccessor = model.accessors[posAccessorIndex];
-							auto& texCoordAccessor = model.accessors[texCoordAccessorIndex];
-							auto& indicesAccessor = model.accessors[primitive.indices];
-
-							auto& posBufferView = model.bufferViews[posAccessor.bufferView];
-							auto& texCoordBufferView = model.bufferViews[texCoordAccessor.bufferView];
-							auto& indicesBufferView = model.bufferViews[indicesAccessor.bufferView];
-
-							auto& posBuffer = model.buffers[posBufferView.buffer];
-							auto& texCoordBuffer = model.buffers[texCoordBufferView.buffer];
-							auto& indicesBuffer = model.buffers[indicesBufferView.buffer];
-
-							if (ok && (
-								texCoordAccessor.type != TINYGLTF_TYPE_VEC2 ||
-								posAccessor.type != TINYGLTF_TYPE_VEC3 ||
-								texCoordAccessor.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT ||
-								posAccessor.componentType != TINYGLTF_COMPONENT_TYPE_FLOAT))
-							{
-								std::cout << "Weird vertex format" << std::endl;
-								ok = false;
-							}
-							if (ok)
-							{
-								auto vertexStart = mesh->vertices.size();
-								unsigned char* pos = posBuffer.data.data() + posBufferView.byteOffset + posAccessor.byteOffset;
-								auto posStride = posBufferView.byteStride;
-								posStride += 3 * sizeof(float);
-								unsigned char* tex = texCoordBuffer.data.data() + texCoordBufferView.byteOffset + texCoordAccessor.byteOffset;
-								auto texStride = texCoordBufferView.byteStride;
-								texStride += 2 * sizeof(float);
-
-								for (unsigned char* p = pos; p < pos + posBufferView.byteLength; p += posStride)
-									mesh->vertices.push_back(glm::make_vec3((float*)p));
-								for (unsigned char* t = tex; t < tex + texCoordBufferView.byteLength; t += texStride)
-									mesh->texCoords.push_back(glm::make_vec2((float*)t));
-
-								unsigned char* index = indicesBuffer.data.data() + indicesAccessor.byteOffset + indicesBufferView.byteOffset;
-								auto indicesStride = indicesBufferView.byteStride;
-								if (indicesStride == 0)
-									indicesStride = indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT ? sizeof(short) : sizeof(int);
-
-								Rsm::Mesh::Face f;
-
-								auto texIndex = material.values["baseColorTexture"].TextureIndex();
-
-								f.texId = textureMap[texIndex];
-								f.twoSided = material.doubleSided;
-								int faceIndex = 0;
-								for (size_t i = 0; i < indicesBufferView.byteLength; i += indicesStride)
-								{
-									int ind = 0;
-									if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_SHORT)
-										ind = *((short*)(index + i));
-									else if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT)
-										ind = *((unsigned short*)(index + i));
-									else if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_INT)
-										ind = *((int*)(index + i));
-									else if (indicesAccessor.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT)
-										ind = *((unsigned int*)(index + i));
-
-									f.vertexIds[faceIndex] = (short)(vertexStart + ind);
-									f.texCoordIds[faceIndex] = (short)(vertexStart + ind);
-									faceIndex++;
-									if (primitive.mode == TINYGLTF_MODE_TRIANGLES)
-									{
-										if (faceIndex == 3)
-										{
-											f.normal = glm::normalize(glm::cross(mesh->vertices[f.vertexIds[1]] - mesh->vertices[f.vertexIds[0]], mesh->vertices[f.vertexIds[2]] - mesh->vertices[f.vertexIds[0]]));
-											mesh->faces.push_back(f);
-											faceIndex = 0;
-										}
-									}
-									else
-										std::cout << "Unknown primitive mode" << std::endl;
-								}
-								rsm->updateMatrices();
-								rsmRenderer->setMeshesDirty();
-							}
-						}
-					}
+					if (modelimport::importGlb(rsm, activeModelView.selectedMesh, path, error))
+						rsmRenderer->setMeshesDirty();
+					else
+						std::cout << "Import: " << error << std::endl;
 				}
-				else
-					std::cout << "Error loading file " << filename << " " << err << ", " << warn << std::endl;
 			}
 
 		}

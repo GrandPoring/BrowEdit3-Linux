@@ -170,3 +170,12 @@ void GatRenderer::setChunksDirty()
 {
 	allDirty = true;
 }
+
+void GatRenderer::rebuildChunks()
+{
+	for (auto& row : chunks)
+		for (auto c : row)
+			delete c;
+	chunks.clear();
+	gat = nullptr;   // the next render makes chunks for the size it finds
+}

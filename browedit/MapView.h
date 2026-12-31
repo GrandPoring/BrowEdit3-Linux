@@ -84,6 +84,7 @@ public:
 	gl::Texture* whiteTexture = nullptr;
 
 	bool opened = true;
+	int focusWanted = 0; // frames left for the window to take the focus (the focused map window is the active one)
 	gl::FBO* fbo = nullptr;
 	gl::FBO* outlineFbo = nullptr;
 	
@@ -183,8 +184,6 @@ public:
 	bool mouseDown = false;
 	
 	bool cinematicPlay = false;
-	glm::vec3 cinematicLastCameraPosition;
-	glm::quat cinematicCameraDirection = glm::quat(glm::vec3(0,0,0));
 
 
 	math::Ray mouseRay;
@@ -245,6 +244,7 @@ public:
 	bool viewLights = true;
 	bool viewWater = true;
 	bool viewEffectIcons = true;
+	bool viewSelectionOutline = true;   // off for pictures taken by remote commands
 
 	bool enableLightQuickPreview = false;
 	bool hideOtherLightmaps = false;

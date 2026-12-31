@@ -109,6 +109,7 @@ public:
 	public:
 		float time;
 		KeyFrame(float time) : time(time) {}
+		virtual ~KeyFrame() = default;   // deleted by base pointer (upstream: no virtual destructor)
 		virtual void buildEditor();
 	};
 	template<class T>
@@ -125,9 +126,7 @@ public:
 	{
 	public:
 		std::string name;
-		std::vector<KeyFrame*> frames;
-		KeyFrame* getBeforeFrame(float time);
-		KeyFrame* getAfterFrame(float time);
+		std::vector<KeyFrame*> frames;   // in time order (cinematic::segmentAt finds a time's keyframes)
 	};
 
 	class CameraTarget

@@ -13,6 +13,7 @@ prontera and checks reading it. BROWEDIT_E2E_SHOTS=<folder> keeps the screenshot
 import base64
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -332,6 +333,12 @@ def copy_between_maps(editor):
     editor.call("walk.set", type="blocked", area={"x1": 2, "y1": 2, "x2": 3, "y2": 3})
     editor.call("objects.add_light", x=4, y=4, range=33)
     editor.call("map.new", name="e2e_target", width=8, height=8)
+    editor.call("map.open", name="e2e_source")
+    editor.call("map.info")
+    check(editor.call("map.info")["result"]["name"] == "data\\e2e_source.rsw", "map.open makes an open map active, and it stays active")
+    editor.call("map.open", name="e2e_target")
+    editor.call("map.info")
+    check(editor.call("map.info")["result"]["name"] == "data\\e2e_target.rsw", "and back")
     missing = editor.call("ground.copy", **{"from": "nowhere", "area": {"x1": 0, "y1": 0, "x2": 7, "y2": 7}, "to": {"x": 0, "y": 0}})
     check(not missing["ok"] and "isn't open" in missing["error"]["message"], "ground.copy from a map that isn't open")
     ground = editor.call("ground.copy", **{"from": "e2e_source", "area": {"x1": 2, "y1": 2, "x2": 5, "y2": 5}, "to": {"x": 8, "y": 8}})
@@ -415,6 +422,181 @@ def previews(editor, grfs):
     check(odd["ok"] and editor.call("editor.ping")["ok"], "models.preview at an odd size, again and again")
 
 
+def cinematic(editor, work):
+    """A camera shot set and read back, undone, kept through a save; a frame at a time;
+    the path checked against the ground; a short recording (ffmpeg, if there is one)."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_cine", width=20, height=20)
+    empty = editor.call("cinematic.get")
+    check(empty["ok"] and empty["result"]["positions"] == [], "cinematic.get: a new map has no shot")
+    no_path = editor.call("cinematic.frame", time=1)
+    check(not no_path["ok"] and no_path["error"]["layer"] == "editor", "cinematic.frame without a path: an editor error")
+    shot = editor.call("cinematic.set",
+                       positions=[{"time": 0, "x": 5, "y": 5, "height": 40}, {"time": 2, "x": 30, "y": 30, "height": 40},
+                                  {"time": 4, "x": 35, "y": 5, "height": 60}],
+                       rotations=[{"time": 0, "focus": "point", "point": {"x": 20, "y": 20}}])
+    check(shot["ok"], "cinematic.set")
+    got = editor.call("cinematic.get")["result"]
+    p = got["positions"]
+    check(len(p) == 3 and near(p[1]["x"], 30) and near(p[1]["y"], 30) and near(p[1]["height"], 40) and "curve" in p[1],
+          "cinematic.get: the positions in cells, with curve handles")
+    check(near(p[1]["curve"]["x"], 15) and near(p[1]["curve"]["y"], 0), "positions without a curve get a smooth one")
+    check(near(got["length"], 4), "the length grows to the last keyframe")
+    r = got["rotations"]
+    check(len(r) == 1 and r[0]["focus"] == "point" and near(r[0]["point"]["x"], 20) and near(r[0]["point"]["height"], 0),
+          "a look-at point, its height from the ground")
+    editor.call("cinematic.set", rotations=[{"time": 0, "focus": "fixed", "yaw": 90, "pitch": 30, "turn_speed": 2}])
+    r = editor.call("cinematic.get")["result"]["rotations"]
+    check(r[0]["focus"] == "fixed" and near(r[0]["yaw"], 90) and near(r[0]["pitch"], 30) and near(r[0]["turn_speed"], 2),
+          "a fixed direction as yaw and pitch")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0] == "Cinematic shot", "cinematic.set is one undo step")
+    frame = editor.call("cinematic.frame", time=2, width=320, height=200)
+    check(frame["ok"] and image(frame, "cinematic_frame.jpg")[:3] == b"\xff\xd8\xff", "cinematic.frame: a picture at a time")
+    if frame["ok"]:
+        cam = frame["result"]["camera"]
+        check(near(cam["x"], 30) and near(cam["y"], 30) and near(cam["height"], 40) and near(cam["yaw"], 90) and near(cam["pitch"], 30),
+              "cinematic.frame: where the camera is and which way it looks")
+    editor.call("edit.undo")
+    check(editor.call("cinematic.get")["result"]["rotations"][0]["focus"] == "point", "edit.undo puts the shot back")
+
+    check(editor.call("cinematic.check")["result"]["ok"], "cinematic.check: a path in the air is clear")
+    editor.call("ground.heights", operation="set", all=True, height=50)
+    under = editor.call("cinematic.check")["result"]
+    check(not under["ok"] and under["problems"][0]["what"] == "ground" and near(under["problems"][0]["from"], 0),
+          "cinematic.check: the camera under the ground")
+    editor.call("edit.undo")
+
+    editor.call("map.save", **{"as": "e2e_cine"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_cine")
+    check(len(editor.call("cinematic.get")["result"]["positions"]) == 3, "the shot is kept through a save")
+
+    video = os.path.join(work, "my videos", "e2e shot.mp4")
+    os.makedirs(os.path.dirname(video))
+    # Two at once, in one batch so the first can't end before the second asks.
+    twice = editor.call("batch", commands=[{"command": "cinematic.record", "args": {"file": video + ".2.mp4", "fps": 10, "width": 320, "height": 240}},
+                                           {"command": "cinematic.record", "args": {"file": video}}])
+    check(not twice["ok"] and "already" in twice["error"]["message"], "one recording at a time")
+    editor.call("cinematic.cancel")
+    started = editor.call("cinematic.record", file=video, fps=10, width=320, height=240, to=2)
+    check(started["ok"] and started["result"]["frames"] == 20, "cinematic.record starts: 20 frames")
+    status = started.get("result", {})
+    for _ in range(600):
+        status = editor.call("cinematic.status")["result"]
+        if not status["running"]:
+            break
+        time.sleep(0.2)
+    if shutil.which("ffmpeg"):
+        check(not status["running"] and not status["failed"] and status["message"].startswith("Saved"), "the recording ends: saved")
+        with open(video, "rb") if os.path.exists(video) else open(os.devnull, "rb") as f:
+            check(f.read(12)[4:8] == b"ftyp", "an MP4, in a folder with a space in its name")
+    else:
+        check(status["failed"] and "ffmpeg" in status["message"], "without ffmpeg, the recording says so")
+    editor.call("map.close", discard_changes=True)
+
+
+def checking_pictures(editor):
+    """Pictures for checking a map: a camera at a place, many views in one sheet, fog,
+    the selection, and what's in view."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_pictures", width=20, height=20)
+    light = editor.call("objects.add_light", x=20, y=20)["result"]["id"]
+    at = editor.call("view.look_from", **{"from": {"x": 10, "y": 10, "height": 5}, "toward": {"x": 30, "y": 10}})
+    check(at["ok"], "view.look_from")
+    view = editor.call("view.get")["result"]
+    check(near(view["x"], 30) and near(view["y"], 10) and near(view["yaw"], 90) and near(view["distance"], 100.12, 0.1)
+          and near(view["pitch"], 2.86, 0.05), "view.look_from: the camera there, looking toward the point")
+    up = editor.call("view.look_from", **{"from": {"x": 10, "y": 10, "height": 2}, "toward": {"x": 12, "y": 10, "height": 40}})
+    check(up["ok"] and up["result"]["pitch"] < 0, "view.look_from may look up")
+    check(not editor.call("view.look_from", **{"from": {"x": 5, "y": 5}, "toward": {"x": 5, "y": 5}})["ok"], "view.look_from: from and toward apart")
+    check(editor.call("view.screenshot", width=200, height=150)["ok"], "a picture looking up")
+
+    editor.call("cinematic.set", positions=[{"time": 0, "x": 5, "y": 5, "height": 50}, {"time": 2, "x": 35, "y": 35, "height": 50}])
+    before = editor.call("view.get")["result"]
+    sheet = editor.call("view.screenshots", size=256, views=[
+        {"x": 20, "y": 20, "distance": 200, "pitch": 45, "label": "above"},
+        {"from": {"x": 2, "y": 2, "height": 10}, "toward": {"x": 20, "y": 20}},
+        {"time": 1}])
+    check(sheet["ok"] and len(sheet["result"]["items"]) == 3 and sheet["result"]["items"][0]["label"] == "above"
+          and sheet["result"]["width"] == 3 * 256 + 4 * 4 and sheet["result"]["height"] == 192 + 8,
+          "view.screenshots: three views in one sheet")
+    if sheet["ok"]:
+        image(sheet, "contact_sheet.jpg")
+    check(editor.call("view.get")["result"] == before, "view.screenshots puts the camera back")
+    check(not editor.call("view.screenshots", views=[])["ok"], "view.screenshots: at least one view")
+
+    editor.call("view.look_at", x=20, y=20, distance=150, pitch=40)
+    editor.call("fog.set", near=0, far=0.05, color={"r": 1, "g": 0, "b": 0, "a": 1})
+    clear = image(editor.call("view.screenshot", width=160, height=120, format="png"), "no_fog.png")
+    foggy = image(editor.call("view.screenshot", width=160, height=120, format="png", fog=True), "fog.png")
+    check(clear != foggy, "view.screenshot fog: true draws the fog")
+
+    selected = editor.call("view.select", ids=[light])
+    check(selected["ok"] and selected["result"]["selected"] == [light], "view.select")
+    check(not editor.call("view.select", ids=[9999])["ok"], "view.select of a missing id: an error")
+    check(editor.call("view.select", ids=[])["ok"], "view.select [] clears")
+
+    stats = editor.call("view.stats")
+    check(stats["ok"] and stats["result"]["models"] == 0 and stats["result"]["lights"] == 1, "view.stats: the light in view")
+    editor.call("view.look_at", x=20, y=20, distance=50, pitch=10, yaw=180)
+    away = editor.call("view.look_from", **{"from": {"x": 20, "y": 25, "height": 5}, "toward": {"x": 20, "y": 39, "height": 5}})
+    check(editor.call("view.stats")["result"]["lights"] == 0, "view.stats: not a light behind the camera")
+    editor.call("map.close", discard_changes=True)
+
+
+def resize(editor):
+    """map.resize both ways: objects move with the ground or go, walkability and water
+    follow, undo and redo, kept through a save."""
+    editor.call("map.close", others=True, discard_changes=True)
+    editor.call("map.close", discard_changes=True)
+    editor.call("map.new", name="e2e_resize", width=20, height=20)
+    near_light = editor.call("objects.add_light", x=10, y=10)["result"]["id"]
+    corner_light = editor.call("objects.add_light", x=2, y=2)["result"]["id"]
+    editor.call("ground.heights", operation="set", area={"x1": 10, "y1": 10, "x2": 11, "y2": 11}, height=7)
+
+    def lights():
+        return sorted((o["position"]["x"], o["position"]["y"]) for o in editor.call("objects.list", type="light")["result"]["objects"])
+
+    grown = editor.call("map.resize", left=3, bottom=2, right=-1, height=4)
+    check(grown["ok"] and grown["result"]["ground"] == {"width": 22, "height": 22} and grown["result"]["removed"] == []
+          and grown["result"]["cells_moved_by"] == {"x": 6, "y": 4}, "map.resize: 3 tiles on the west, 2 on the south, 1 cut on the east")
+    check(lights() == [(8, 6), (16, 14)], "objects move with the ground")
+    check(near(editor.call("ground.at", x=16, y=14)["result"]["ground_height"], 7), "the ground moves with them")
+    new_ground = editor.call("ground.at", x=1, y=1)["result"]
+    check(near(new_ground["ground_height"], 4) and new_ground["walk"] == "walkable", "new ground: flat at the height, walkable")
+    check(len(editor.call("walk.get")["result"]["rows"]) == 44, "walkability is 44 cells tall")
+    check(editor.call("view.screenshot", width=200, height=150, walk=True)["ok"], "a picture with walkability after growing")
+
+    cut = editor.call("map.resize", left=-5)
+    check(cut["ok"] and len(cut["result"]["removed"]) == 1 and cut["result"]["removed"][0]["type"] == "light",
+          "map.resize: a light left off the map is deleted and listed")
+    check(lights() == [(6, 14)], "the other light moves west")
+    check(editor.call("edit.history", limit=1)["result"]["undo"][0].startswith("remote: resize"), "map.resize is one undo step")
+    editor.call("edit.undo")
+    check(lights() == [(8, 6), (16, 14)] and editor.call("map.info")["result"]["ground"]["width"] == 22, "edit.undo brings the cut back")
+    editor.call("edit.undo")
+    check(lights() == [(2, 2), (10, 10)] and editor.call("map.info")["result"]["ground"] == {"width": 20, "height": 20},
+          "and the first resize")
+    editor.call("edit.redo")
+    check(lights() == [(8, 6), (16, 14)], "edit.redo")
+
+    check(not editor.call("map.resize", left=-30)["ok"], "map.resize: at least a tile left")
+    failed = editor.call("map.resize", top=2, texture="no\\such.bmp")
+    check(not failed["ok"] and editor.call("map.info")["result"]["ground"]["height"] == 22, "a resize that fails is taken back")
+
+    editor.call("water.set", split={"width": 4, "height": 4}, upgrade=True)
+    editor.call("map.resize", right=-19)
+    check(editor.call("water.get")["result"]["split"]["width"] == 3, "water zones: at most one a tile")
+    editor.call("map.save", **{"as": "e2e_resize"})
+    editor.call("map.close")
+    editor.call("map.open", name="e2e_resize")
+    info = editor.call("map.info")["result"]
+    check(info["ground"] == {"width": 3, "height": 22} and lights() == [], "the resized map is kept through a save")
+    editor.call("map.close", discard_changes=True)
+
+
 def place_model(editor, ro):
     """A model from the GRF on a new map, saved and loaded back."""
     editor.call("map.close", others=True, discard_changes=True)
@@ -477,10 +659,29 @@ def place_model(editor, ro):
     editor.call("objects.set", id=mid, properties={"gatType": 1})
     editor.call("walk.from_ground")
     check(editor.call("ground.at", x=40, y=40)["result"]["walk"] == "blocked", "walk.from_ground: a model's gatType sets its cells")
+    editor.call("view.look_at", object=mid, distance=150, pitch=40)
+    editor.call("view.select", ids=[mid])
+    plain = image(editor.call("view.screenshot", width=320, height=240, format="png"), "unselected.png")
+    outlined = image(editor.call("view.screenshot", width=320, height=240, format="png", selection=True), "selected.png")
+    check(plain != outlined, "view.screenshot: the selection outline only when asked")
+    stats = editor.call("view.stats")["result"]
+    check(stats["models"] == 1 and stats["triangles"] > 100 and stats["heaviest"][0]["id"] == mid, "view.stats: the fountain and its triangles")
+    editor.call("view.select", ids=[])
+    middle = (box["bottom"] + box["top"]) / 2
+    editor.call("cinematic.set", positions=[{"time": 0, "x": 20, "y": 40, "height": middle}, {"time": 2, "x": 60, "y": 40, "height": middle}])
+    through = editor.call("cinematic.check")["result"]
+    check(any(p["what"] == "model" and p["object"] == mid for p in through["problems"]), "cinematic.check: a path through the fountain")
     shot = editor.call("view.look_at", object=models[0]["id"], distance=200, pitch=40)
     shot = editor.call("view.screenshot", width=640, height=400)
     check(shot["ok"] and len(image(shot, "placed_model.jpg")) > 5000, "a picture of the placed model")
-    editor.call("map.close")
+    texture = editor.call("textures.find", map="prontera", limit=1)["result"]["textures"][0]
+    grown = editor.call("map.resize", top=3, left=2, texture=texture)
+    check(grown["ok"] and grown["result"]["ground"] == {"width": 42, "height": 43}, "map.resize with a texture")
+    tile = editor.call("ground.at", x=1, y=84)["result"]
+    check(tile.get("texture") == texture, "the new ground is painted")
+    model_at = editor.call("objects.get", id=mid)["result"]["position"]
+    check(near(model_at["x"], 44) and near(model_at["y"], 40), "the fountain moves with the ground")
+    editor.call("map.close", discard_changes=True)
 
 
 def real_map(editor):
@@ -526,8 +727,32 @@ def real_map(editor):
     check(shot["ok"] and len(image(shot, "prontera_top.jpg")) > 20000, "view.screenshot top-down")
 
 
+def missing_data_folder(binary):
+    """Started from a folder without BrowEdit's data/ (shaders, hotkeys), the editor shows a
+    warning box (zenity on Linux; a stand-in here records it) and exits with an error."""
+    with tempfile.TemporaryDirectory(prefix="browedit-nodata-") as work:
+        bin_dir = os.path.join(work, "bin")
+        os.makedirs(bin_dir)
+        record = os.path.join(work, "zenity.args")
+        zenity = os.path.join(bin_dir, "zenity")
+        with open(zenity, "w") as f:
+            f.write("#!/bin/sh\nprintf '%s\\n' \"$@\" >> " + json.dumps(record) + "\n")
+        os.chmod(zenity, 0o755)
+        env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ.get("PATH", ""))
+        try:
+            run = subprocess.run([binary], cwd=work, env=env, capture_output=True, timeout=60)
+            code, output = run.returncode, (run.stdout + run.stderr).decode(errors="replace")
+        except subprocess.TimeoutExpired:
+            code, output = None, ""
+        check(code == 1, "without its data folder the editor exits with an error")
+        check("data folder is not found" in output, "and says why")
+        shown = open(record).read() if os.path.exists(record) else ""
+        check("--warning" in shown and "data folder is not found" in shown, "in a warning box")
+
+
 def main():
     binary = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "browedit3"))
+    missing_data_folder(binary)
     with tempfile.TemporaryDirectory(prefix="browedit-e2e-") as work:
         os.symlink(os.path.join(REPO, "data"), os.path.join(work, "data"))
         grfs = [g for g in os.environ.get("BROWEDIT_TEST_GRF", "").split(":") if g]
@@ -563,7 +788,9 @@ def main():
                    "map.close", "map.save", "objects.add_model", "objects.add_light", "objects.add_sound",
                    "objects.add_effect", "objects.move", "objects.rotate", "objects.scale", "objects.set",
                    "objects.delete", "edit.undo", "edit.redo", "edit.history", "sounds.find",
-                   "editor.quit"} <= set(names),
+                   "editor.quit", "cinematic.get", "cinematic.set", "cinematic.frame", "cinematic.check",
+                   "cinematic.record", "cinematic.status", "cinematic.cancel", "view.look_from", "view.screenshots",
+                   "view.select", "view.stats", "map.resize"} <= set(names),
                   "commands.list lists the commands")
 
             info = editor.call("map.info")
@@ -604,6 +831,9 @@ def main():
             ground_detail(editor, grfs)
             copy_between_maps(editor)
             water_and_fog(editor)
+            cinematic(editor, work)
+            checking_pictures(editor)
+            resize(editor)
 
             # Several clients at once, each answered.
             answers = []
