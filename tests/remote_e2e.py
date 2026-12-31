@@ -81,6 +81,8 @@ def look_at_new_map(editor):
     if shot["ok"]:
         data = image(shot, "new_map.jpg")
         check(data[:3] == b"\xff\xd8\xff", "view.screenshot: a JPEG by default")
+    shot = editor.call("view.screenshot", width=320, height=200, effects_frames=30)
+    check(shot["ok"], "view.screenshot after letting the effects run half a second")
     shot = editor.call("view.screenshot", width=320, height=200, format="png")
     if shot["ok"]:
         data = image(shot, "new_map.png")
@@ -117,9 +119,22 @@ def edit_objects(editor, ro):
         return
     lid = light["result"]["id"]
     check(near(light["result"]["position"]["height"], 15), "a light goes 15 above the ground by default")
-    effect = editor.call("objects.add_effect", effect_id=974, x=20, y=20, loop=2)
-    check(effect["ok"] and effect["result"]["effect_id"] == 974, "objects.add_effect (an emitter)")
+    effect = editor.call("objects.add_effect", effect_id=974, x=20, y=20, loop=2,
+                         emitter={"texture": "effect\\smoke3.bmp", "rate": [2, 4], "color": [1, 0.5, 0.25, 1], "gravity": [0, -2, 0]})
+    check(effect["ok"] and effect["result"]["effect_id"] == 974, "objects.add_effect (an emitter, with settings)")
     eid = effect["result"]["id"]
+    emitter = editor.call("objects.get", id=eid)["result"]["emitter"]
+    check(emitter["texture"] == "effect\\smoke3.bmp" and emitter["rate"] == [2, 4] and near(emitter["color"][1], 0.5)
+          and emitter["maxcount"] == 30, "objects.get: the emitter's settings, the rest the defaults")
+    refused = editor.call("objects.add_effect", effect_id=47, x=20, y=20, emitter={"rate": [1, 2]})
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "emitter settings only for an emitter (974)")
+    refused = editor.call("objects.add_effect", effect_id=974, x=20, y=20, emitter={"wings": 2})
+    check(not refused["ok"] and "not an emitter setting" in refused["error"]["message"], "an unknown emitter setting: refused")
+    changed = editor.call("objects.set", id=eid, properties={"emitter": {"speed": 2, "size": [4, 6]}})
+    check(changed["ok"] and near(editor.call("objects.get", id=eid)["result"]["emitter"]["speed"], 2), "objects.set: emitter settings")
+    editor.call("edit.undo")
+    check(near(editor.call("objects.get", id=eid)["result"]["emitter"]["speed"], 0.5), "edit.undo puts the emitter back")
+    editor.call("edit.redo")
     missing = editor.call("objects.add_model", model="nothing\\here.rsm", x=5, y=5)
     check(not missing["ok"] and missing["error"]["layer"] == "editor", "objects.add_model of a missing model: an editor error")
     missing = editor.call("objects.add_sound", sound="nothing.wav", x=5, y=5)
@@ -180,6 +195,9 @@ def edit_objects(editor, ro):
         print(json.dumps({k: light[k] for k in ("position", "rotation", "scale")}), light["properties"]["range"])
     effect = editor.call("objects.get", id=objects["effect"]["id"])["result"]
     check(near(effect["position"]["x"], 15) and near(effect["properties"]["loop"], 2), "the effect kept its place and loop")
+    emitter = effect.get("emitter", {})
+    check(emitter.get("texture") == "effect\\smoke3.bmp" and near(emitter.get("speed", 0), 2) and emitter.get("size") == [4, 6]
+          and near(emitter.get("color", [0, 0])[1], 0.5, 0.01), "the emitter's settings came back from the map's effect .lub")
     editor.call("map.close")
 
 
@@ -727,6 +745,14 @@ def real_map(editor):
     if hugel["ok"]:
         place = hugel["result"]["effects"][0]["places"][0]
         check(0 <= place["x"] < 400 and 0 <= place["y"] < 400 and place["height"] > 20, "effects.used: places in cells, above the ground")
+    # Native effects draw with the editor's own data; the torch's flame is in data.grf.
+    preview = editor.call("effects.preview", effect_id=47, frames=3, seconds=0.5, size=96, columns=3)
+    check(preview["ok"] and preview["result"]["drawn"] and len(preview["result"]["items"]) == 3
+          and preview["result"]["width"] == 3 * 96 + 4 * 4, "effects.preview: three pictures of the torch, drawn")
+    smoke = editor.call("effects.preview", emitter={"texture": "effect\\smoke2.bmp", "rate": [20, 30]}, frames=2, seconds=1, size=96)
+    check(smoke["ok"] and smoke["result"]["drawn"] and smoke["result"]["effect_id"] == 974, "effects.preview of emitter settings")
+    refused = editor.call("effects.preview", effect_id=47, emitter={"rate": [1, 2]})
+    check(not refused["ok"] and refused["error"]["layer"] == "arguments", "effects.preview: emitter settings only for 974")
 
     # The fountain model sits in the middle of the cells prontera.gat blocks around it
     # (155 to 156, 203 to 204); @warp prontera 156 191 is the open square south of it.

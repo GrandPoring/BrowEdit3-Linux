@@ -48,6 +48,8 @@ public:
 		auto rswEffect = node->getComponent<RswEffect>();
 		if (rswEffect)
 			rswEffect->setDirty();
+		if (auto lubEffect = node->getComponent<LubEffect>())
+			lubEffect->dirty = true;   // an emitter's texture is read again
 		if ((std::string*)ptr == &(node->name))
 			node->onRename(map);
 	}
@@ -73,6 +75,8 @@ public:
 		auto rswEffect = node->getComponent<RswEffect>();
 		if (rswEffect)
 			rswEffect->setDirty();
+		if (auto lubEffect = node->getComponent<LubEffect>())
+			lubEffect->dirty = true;   // an emitter's texture is read again
 		if ((std::string*)ptr == &(node->name))
 			node->onRename(map);
 	}

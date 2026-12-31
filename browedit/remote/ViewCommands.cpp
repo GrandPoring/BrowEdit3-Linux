@@ -16,7 +16,9 @@
 
 #include <glm/glm.hpp>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <thread>
 #include <functional>
 
 using nlohmann::json;
@@ -183,7 +185,22 @@ namespace remote
 			{ "icons", booleanArg("Draw light, sound and effect icons (default false)") },
 			{ "selection", booleanArg("Draw the selection's red outline (default false)") },
 			{ "fog", booleanArg("Draw the map's fog, as the game does (default false)") },
+			{ "effects_frames", integerArg("Let the map's effects run this many frames first (60 a second, default 0), so torches are lit and smoke is rising; slow maps take longer", 0, 600) },
 		};
+	}
+
+	// The map's effects step a frame each time they're drawn, at most every 1/60 s: draw
+	// that many frames before the picture.
+	void runEffects(BrowEdit* browEdit, MapView* view, const json& args, int width, int height)
+	{
+		int frames = args.value("effects_frames", 0);
+		auto next = std::chrono::steady_clock::now();
+		for (int i = 0; i < frames; i++)
+		{
+			next += std::chrono::microseconds(16667);
+			renderAt(browEdit, view, width, height);
+			std::this_thread::sleep_until(next);
+		}
 	}
 
 	json picture(BrowEdit* browEdit, MapView* view, const json& args)
@@ -193,6 +210,7 @@ namespace remote
 		std::string format = args.value("format", std::string("jpeg"));
 		{
 			Switches switches(view, args);
+			runEffects(browEdit, view, args, width, height);
 			renderAt(browEdit, view, width, height);
 		}
 		int length = 0;
@@ -209,6 +227,7 @@ namespace remote
 		groundOf(view);
 		{
 			Switches switches(view, args);
+			runEffects(browEdit, view, args, width, height);
 			renderAt(browEdit, view, width, height);
 		}
 		char* data = view->fbo->saveToMemoryRaw();

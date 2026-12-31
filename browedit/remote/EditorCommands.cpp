@@ -186,6 +186,13 @@ namespace remote
 			properties = *effect;
 		if (!properties.is_null())
 			details["properties"] = properties;
+		if (auto lub = ref.node->getComponent<LubEffect>())
+		{
+			json emitter = *lub;
+			emitter.erase("pos");   // the object's position is what's saved
+			emitter.erase("animatedTexture");
+			details["emitter"] = emitter;
+		}
 		ModelBox box;
 		if (modelBox(map, ref.node, box))
 			details["box"] = boxJson(box);

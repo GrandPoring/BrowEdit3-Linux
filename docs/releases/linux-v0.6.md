@@ -22,6 +22,14 @@
   docs/adr/0020-rageffects-under-wine.md and docs/adr/0021-native-map-effects.md.
 - Remote commands `effects.find` (the game's effects by words, with how the editor shows
   each) and `effects.used` (which effects a game map uses, and where, without opening it).
+- Particle emitters made to measure over remote commands: `objects.add_effect` takes
+  their settings (texture, colour, rate, size, life, gravity...), `objects.set` changes
+  them as undo steps and `objects.get` shows them. They're saved in the map's effect
+  `.lub` as the GUI saves them, so the game shows them the same.
+- `effects.preview`: a contact sheet of one effect over time, by id or emitter settings,
+  to see what an id looks like before placing it.
+- `view.screenshot` and `view.screenshots` take `effects_frames`, to let the map's effects
+  run first: pictures show torches lit and smoke rising.
 - `browedit_effects_capture` (built on request) records what an effect draws, through
   the DLL or natively (`--native`), and `tools/effects-capture/compare.py` sets the two
   side by side.
