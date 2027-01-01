@@ -4,6 +4,12 @@
 		"47": {
 			"name": "EF_TORCH",
 			"lifetime": 250,
+			"params": {
+				"size": [
+					1,
+					1
+				]
+			},
 			"parts": [
 				{
 					"type": "sprite",
@@ -1142,6 +1148,12 @@
 		"690": {
 			"name": "red torch flame",
 			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					20
+				]
+			},
 			"parts": [
 				{
 					"type": "billboards",
@@ -1183,6 +1195,12 @@
 		"691": {
 			"name": "green torch flame",
 			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					20
+				]
+			},
 			"parts": [
 				{
 					"type": "billboards",
@@ -1224,6 +1242,12 @@
 		"696": {
 			"name": "violet torch flame",
 			"lifetime": 99999999,
+			"params": {
+				"size": [
+					1,
+					20
+				]
+			},
 			"parts": [
 				{
 					"type": "billboards",

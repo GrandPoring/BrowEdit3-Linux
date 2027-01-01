@@ -84,3 +84,11 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
 - 946's lights now blink as the DLL's: lit about 60% of the time on average, dark about
   28% (measured over 30 seconds; before, lit 46%).
 - Windows: native drawing is `BROWEDIT_RAGFX=native` for now, not a setting yet.
+
+## Notes after 0.6
+
+- Flames are sized by the map's param 1, as the DLL draws them: the torch (47) at param
+  times its size (maps give most torches 0.6), the coloured flames (690, 691, 696) at
+  param / 20. The torch shrinks about the point it stands on, 10 up. Before, the editor
+  drew every flame at full size, up to twice the game's. Smoke (44) and fireflies (45)
+  don't change with their params in the DLL.

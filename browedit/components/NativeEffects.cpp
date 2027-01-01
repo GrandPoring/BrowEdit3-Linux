@@ -350,6 +350,8 @@ namespace native_effects
 		}
 
 		// Where a moving particle is after `age` frames, and which way it heads (radians).
+		float paramSize(const Instance& instance);
+
 		glm::vec3 particlePlace(const Motion& m, uint32_t seed, int i, float age, float& heading)
 		{
 			// Falling to fallTo and starting again at the top: which fall this is, and how far
@@ -424,7 +426,7 @@ namespace native_effects
 			if (!part.hasMotion)
 			{
 				if (auto frame = frameOf(launchAction, float(age)))
-					drawSpriteAt(mode, s, *frame, base + glm::vec3(0, part.lift, 0), part.scale, 1, queue);
+					drawSpriteAt(mode, s, *frame, base + glm::vec3(0, part.lift, 0), part.scale * paramSize(instance), 1, queue);
 				return;
 			}
 			const Motion& m = part.motion;
@@ -436,7 +438,7 @@ namespace native_effects
 					continue;
 				float f = t / life;
 				float alpha = particleAlpha(m, instance.seed, i, t, life);
-				float scale = part.scale * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f);
+				float scale = part.scale * paramSize(instance) * (m.scaleStart + (m.scaleEnd - m.scaleStart) * f);
 				for (int k = m.trail; k >= 0; k--)
 				{
 					float tk = t - k;

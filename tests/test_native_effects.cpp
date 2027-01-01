@@ -294,6 +294,44 @@ TEST_CASE("the native torch matches what RagEffects.dll drew (with BROWEDIT_TEST
 	CHECK((v[0].y + v[1].y) / 2 == doctest::Approx(128.1).epsilon(0.05));
 	CHECK(v[0].diffuse == 0xf0ffffffu);
 	CHECK((v[4].diffuse & 0xffffffu) == 0xfff34du);
+
+	// Maps give most torches a param 1 (0.6 the commonest): the DLL draws the flame that
+	// many times its size, shrunk about a point 10 up (0.4: 14.2 units wide instead of 35.5,
+	// from 7.2 to 21.3 high instead of 2.5 to 37.9: its bottom 13% of the way up the big one).
+	const float full = v[2].x - v[0].x;
+	const float fullTop = std::min(v[0].y, v[1].y), fullBottom = std::max(v[0].y, v[1].y);
+	seen.clear();
+	float params[4] = { 0.4f, 0, 0, 0 };
+	fx.LaunchEffect(47, 2, glm::vec3(0, 0, 0), params);
+	native_effects::stepFrames(1);
+	frame(fx, 1);
+	const auto& small = seen.vertices.back();
+	REQUIRE(small.size() == 16);   // both torches
+	CHECK(small[10].x - small[8].x == doctest::Approx(full * 0.4f).epsilon(0.01));
+	const float smallBottom = std::max(small[8].y, small[9].y);
+	CHECK((fullBottom - smallBottom) / (fullBottom - fullTop) == doctest::Approx(0.13).epsilon(0.3));
+	native_effects::reset();
+}
+
+TEST_CASE("native flames sized by the map's param, as the DLL does (690: full at 20)")
+{
+	files.clear();
+	auto fx = start(R"({"effects": {
+		"920": {"lifetime": 99999999, "params": {"size": [1, 20]}, "parts": [{"type": "billboards", "textures": ["effect\\flame.bmp"], "size": 28.3}]}
+	}})", 1);
+	auto width = [&](float param) {
+		seen.clear();
+		float params[4] = { param, 0, 0, 0 };
+		fx.LaunchEffect(920, int(param) + 1, glm::vec3(0, 0, 0), params);
+		native_effects::stepFrames(1);
+		frame(fx, 1);
+		const auto& v = seen.vertices.back();
+		const size_t last = v.size() - 4;
+		return v[last + 2].x - v[last].x;
+	};
+	const float full = width(0);
+	CHECK(width(10) == doctest::Approx(full * 0.5f).epsilon(0.01));
+	CHECK(width(5) == doctest::Approx(full * 0.25f).epsilon(0.01));
 	native_effects::reset();
 }
 
