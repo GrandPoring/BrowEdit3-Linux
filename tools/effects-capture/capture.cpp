@@ -6,7 +6,8 @@
 // writes the same JSON, for compare.py to set the two side by side.
 //
 //   browedit_effects_capture --grf /path/data.grf [--grf ...] --effect 47 [--frames 90]
-//       [--dump 10,30,60] [--distance 80] [--pitch 45] [--params 1,0,0,0] [--out capture.json]
+//       [--dump 10,30,60] [--distance 80] [--pitch 45] [--params 1,0,0,0] [--look dx,dz] [--at x,z]
+//       [--out capture.json]
 //       [--dll data/RagEffects.dll] [--host build/ragfx-host.exe] [--native data/effects/native.json]
 //
 // --params are the effect's four parameters, as a map gives them (param1 to param4; many
@@ -23,6 +24,8 @@
 namespace
 {
 	float launchParams[4] = {};   // --params: the effect's param1 to param4
+	float lookX = 0, lookZ = 0;   // --look: the camera's target, from the map's centre (RSW units)
+	float atX = 0, atZ = 0;       // --at: where the effect is launched (RSW units)
 }
 
 #include <json.hpp>
@@ -50,8 +53,8 @@ namespace
 	void viewProjection(float distance, float pitchDegrees, float out[16])
 	{
 		float pitch = pitchDegrees * 3.14159265f / 180.0f;
-		float ex = MapCentreX, ey = distance * std::sin(pitch), ez = MapCentreZ + distance * std::cos(pitch);
-		float tx = MapCentreX, ty = 0, tz = MapCentreZ;
+		float ex = MapCentreX + lookX, ey = distance * std::sin(pitch), ez = MapCentreZ + lookZ + distance * std::cos(pitch);
+		float tx = MapCentreX + lookX, ty = 0, tz = MapCentreZ + lookZ;
 		float fx = tx - ex, fy = ty - ey, fz = tz - ez, l = std::sqrt(fx * fx + fy * fy + fz * fz);
 		fx /= l; fy /= l; fz /= l;
 		// right = forward x up(0,1,0)
@@ -173,7 +176,7 @@ namespace
 			fx.SendCommand(RagEffects::C_ON_PROGRESS, &mode);
 			if (!launched)
 			{
-				fx.LaunchEffect(effect, 1, glm::vec3(0, 0, 0), launchParams);
+				fx.LaunchEffect(effect, 1, glm::vec3(atX, 0, atZ), launchParams);
 				launched = true;
 			}
 			native.queues = json::array();
@@ -214,6 +217,16 @@ int main(int argc, char** argv)
 		else if (a == "--dll") dll = v;
 		else if (a == "--host") hostExe = v;
 		else if (a == "--native") nativeDefinitions = v;
+		else if (a == "--look" || a == "--at")
+		{
+			std::stringstream ss(v);
+			std::string xs, zs;
+			std::getline(ss, xs, ',');
+			std::getline(ss, zs, ',');
+			float x = std::stof(xs), z = zs.empty() ? 0 : std::stof(zs);
+			(a == "--look" ? lookX : atX) = x;
+			(a == "--look" ? lookZ : atZ) = z;
+		}
 		else if (a == "--params")
 		{
 			std::stringstream ss(v);
@@ -393,7 +406,7 @@ int main(int argc, char** argv)
 				if (!launched)
 				{
 					ragfx::Writer w;
-					w.put<int32_t>(effect).put<int32_t>(1).put<float>(0).put<float>(0).put<float>(0);
+					w.put<int32_t>(effect).put<int32_t>(1).put<float>(atX).put<float>(0).put<float>(atZ);
 					for (float p : launchParams)
 						w.put<float>(p);
 					call(Msg::LaunchEffect, w);

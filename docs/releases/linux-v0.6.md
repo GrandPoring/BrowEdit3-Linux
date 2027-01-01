@@ -24,4 +24,4 @@ The game's map effects, drawn by the editor itself on Linux: every effect in the
 ## Known limits
 
 - On Windows the game's `RagEffects.dll` still draws the effects; the editor's own drawing is there with `BROWEDIT_RAGFX=native`, not yet a setting.
-- Native drawing is fitted to the DLL's output, not exact: timings and random placement differ in detail. Leaves and petals fall around the effect, where the DLL places them around the camera's view.
+- Native drawing is fitted to the DLL's output, not exact: timings and random placement differ in detail.

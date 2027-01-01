@@ -79,8 +79,9 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
 - Leaves and petals keep a fixed number falling, each at its own speed, and start again
   at the top somewhere else when they reach `fallTo` (closed form, so any frame can be
   drawn on its own); `spread` starts a burst's particles one after another. Moving
-  sprites pick one of `actions` per particle. The DLL places them around the camera's
-  view; the editor around the effect.
+  sprites pick one of `actions` per particle. Both the DLL and the editor place them
+  around the effect (measured with the camera and the effect moved apart,
+  `--look` and `--at`); the DLL only skips those out of view.
 - 946's lights now blink as the DLL's: lit about 60% of the time on average, dark about
   28% (measured over 30 seconds; before, lit 46%).
 - Windows: native drawing is `BROWEDIT_RAGFX=native` for now, not a setting yet.
@@ -92,3 +93,5 @@ STR animations, and `data/EffectTable.json` describes many effects as parts it c
   param / 20. The torch shrinks about the point it stands on, 10 up. Before, the editor
   drew every flame at full size, up to twice the game's. Smoke (44) and fireflies (45)
   don't change with their params in the DLL.
+- `browedit_effects_capture --look dx,dz --at x,z` moves the camera's target and the
+  effect apart, to see what an effect places by the camera and what by itself.
