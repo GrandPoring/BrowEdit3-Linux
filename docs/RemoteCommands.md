@@ -80,30 +80,37 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `map.resize` | grows or cuts the map at each edge, in tiles; objects move with the ground, those left off are deleted and listed; new ground flat at a height, painted if a `texture` is given; one undo step |
 | `map.save` | saves into the RO folder's `data\`; `as` a new name (refuses to overwrite unless `overwrite`) |
 | `objects.list` | objects by `type`, `name`, `area`; id, position in cells, model or sound |
-| `objects.get` | one or more objects: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top) |
+| `objects.get` | one or more objects, by id or `name`/`names`: rotation, scale, ground height, the type's properties; a model's box (cells it covers, bottom and top); a particle emitter's settings (`emitter`) |
 | `objects.add_model` | a model at a cell, on the ground unless `height`; `rotation`, `scale` |
 | `objects.add_light` | a light, 15 above the ground by default; `color`, `range`, `intensity` |
 | `objects.add_sound` | a sound (`.wav` under `data\wav\`); `vol`, `range`, `cycle` |
-| `objects.add_effect` | an effect by id; `loop` |
+| `objects.add_effect` | an effect by id; `loop`; a particle emitter (974) takes `emitter` settings: `texture`, `color` [r, g, b, a], `rate`, `size`, `life`, `scale` [min, max], `gravity`, `dir1`, `dir2`, `radius`, `rotate_angle` [x, y, z], `speed`, `srcmode`, `destmode`, `maxcount`, `zenable`, `billboard_off`, `eternity`. Saved in the map's effect `.lub`, as the GUI saves them |
 | `objects.move` | `to` a cell (one object; keeps its height above ground) or `by` an offset |
+
+Objects are picked by `id`, `ids` or `names` in `objects.move`, `objects.rotate`, `objects.scale`, `objects.set` and `objects.delete`. A name is `group\name` as `objects.list` gives it, or the name alone if only one object has it. Ids renumber when objects are added or removed; names don't, so use names across several steps.
+
 | `objects.rotate`, `objects.scale` | models only (lights, sounds and effects keep no rotation or scale in the file) |
-| `objects.set` | type properties (light colour, range...; model animation...; name) |
-| `objects.delete` | as the Delete key |
+| `objects.set` | type properties (light colour, range...; model animation...; an emitter's `emitter` settings; name) |
+| `objects.delete` | as the Delete key; answers with what it removed (name, type, place) |
 | `objects.scatter` | many models over a region on a jittered grid: `spacing`, random turn and `scale`, keeping clear of `avoid` places, existing models' boxes and water; a `seed`; one undo step |
 | `batch` | several commands as one undo step, all or nothing (not map, editor, edit or bake commands) |
 | `edit.undo`, `edit.redo`, `edit.history` | the map's undo steps; each command is one, labelled `remote: ...` |
 | `models.find` | models by `query`, `folder`, or the game `map` that uses them (tags.json) |
 | `models.info` | a model's own size: width and depth in cells, height |
-| `models.preview`, `textures.preview` | one picture of up to 64 models or textures in a grid, read left to right, top to bottom in the order given; the answer gives each one's row and column (and a model's size) |
+| `models.reload` | reads models again after their files changed (the editor keeps what it has read), with their textures; placed copies are redrawn. Without `models`, all of them, as the GUI's reload hotkey |
+| `models.preview`, `textures.preview` | one picture of up to 64 models or textures in a grid, read left to right, top to bottom in the order given; the answer gives each one's row and column (and a model's size). A model is shown as the map shows it unturned, from the south-west and above |
 | `textures.find` | the same for ground textures |
 | `sounds.find` | the same for sounds |
+| `effects.find` | the game's effects by words (name, description, id), with how the editor shows each now: `native`, `emitter` (from the map's `.lub`), `dll` or `marker`; `native: true` for only those it draws |
+| `effects.preview` | a contact sheet of one effect over time (`frames`, `seconds`), as the editor draws it, on its own: by `effect_id`, or a particle emitter's `emitter` settings; `distance`, `pitch`, `yaw`, `look_height` aim the camera; `drawn` says whether anything showed (a marker-only effect shows nothing) |
+| `effects.used` | which effects a game map uses, without opening it: per id the count, name, how it's shown, the repeat times, and the first `places` (cells, height) |
 | `view.get` | where the camera looks, in cells; pitch, yaw, distance, top-down |
 | `view.look_at` | aims the camera at a cell or an object; top-down (orthographic) view |
 | `view.look_from` | the camera at a place, looking toward another (heights default to the ground's); may look up |
 | `view.screenshots` | up to 36 views (`look_at` arguments, `from`/`toward`, or a cinematic `time`) in one contact sheet; the camera is put back |
 | `view.select` | selects objects in the editor, so the person at it sees which ones are meant; `[]` clears |
 | `view.stats` | models in view with their triangles (the heaviest ten), lights, effects and sounds in view |
-| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets or the selection outline; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons, `selection` the selection outline, `fog` the map's fog |
+| `view.screenshot` | the view as JPEG (default) or PNG, base64, without the editor's gadgets or the selection outline; `walk` draws walkability over it, `models: false` leaves models out, `icons` shows object icons, `selection` the selection outline, `fog` the map's fog, `effects_frames` lets the map's effects run that many frames first (60 a second) so torches are lit and smoke is rising; also in `view.screenshots` |
 | `ground.heights` | `raise`, `set`, `flatten`, `smooth`, `noise` (hills) over a region: `area`, `circle` (with `falloff`) or `all`; `edge: "cliff"` moves whole tiles, leaving a drop |
 | `ground.paint` | a texture over a region's tiles, repeating every `scale` tiles; adds it to the map's list; `rotate` (clockwise from above, north up) and `flip` for edge and corner pieces; `align: "area"` starts the copies at the area's corner |
 | `ground.tiles` | the textures of an area as text: a letter per texture and a digit for its turn, a tile each |
@@ -112,10 +119,11 @@ Errors name their layer: `protocol` (bad JSON, unknown command, wrong version),
 | `ground.copy` | heights, textures, walls and walkability of an area of another open map, to a place on the active one; `raise` |
 | `objects.copy` | the objects standing in an area of another open map, to a place on the active one, keeping their height above the ground |
 | `ground.textures` | the textures the ground uses, with tile counts |
+| `ground.heights_get` | the ground's heights over an `area` in one call, rows north first; `step` reads every n-th cell (and the edges); at most 10000 |
 | `ground.at` | one cell: ground height, texture (with its turn, scale and corners on the image), walkability and its height |
 | `walk.get` | walkability as text, one character a cell, north first |
-| `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells |
-| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step` |
+| `walk.set` | `walkable`, `blocked`, `water` or `cliff` over a region's cells; marks them as set by hand (kept in the map's `.extra.json`) |
+| `walk.from_ground` | walkability from the ground and models, as AutoGat; `models`: block (below `clearance`, default 10), raise or ignore; a model's `gatType` sets its cells; `water`; `max_step`; keeps the cells set by hand with `walk.set` (`kept`) unless `overwrite: true` |
 | `water.get`, `water.set` | level (up positive), type, waves; in every zone or one (`zone`, `at`); `split` into zones |
 | `light.get`, `light.set` | the sun (longitude, latitude), diffuse, ambient, intensity, lightmap ambient |
 | `light.bake` | starts the lightmapper (CPU by default; `quality`, `shadows`, `gpu`, `threads`); one undo step |
@@ -236,7 +244,8 @@ Branch `v0.4`, one `feature/remote-<name>` per milestone (ADR 0016).
   shared and set by each map view's frame. Fog is on until a map view turns it off, and
   with no map it covers everything: previews set the switches themselves and put them
   back. The picker's camera draws upside down (the GUI flips the thumbnails when showing
-  them); previews turn the picture upright.
+  them); previews turn the picture upright. (0.6: that turn left the picture mirrored and
+  seen from the north; previews now use the map's own orientation, see M20.)
 
 ### M8: ground detail (done)
 - `ground.paint` turns and flips: `rotate` (0, 90, 180, 270) and `flip` (horizontal,

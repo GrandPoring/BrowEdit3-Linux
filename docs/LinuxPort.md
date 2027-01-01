@@ -245,6 +245,10 @@ See [ADR 0008](adr/0008-rageffects-optional.md).
 - [x] The callers (`RswEffectRenderer`, the effect picker) already check
       `IsLoaded()` before each use; `getResourceNames` now checks too.
 - [x] On Linux it looks for `./libRagEffects.so`, then `data/libRagEffects.so`.
+- (0.6: the editor draws the game's map effects itself, from `data/effects/native.json`
+      ([ADR 0021](adr/0021-native-map-effects.md)); the DLL under Wine through
+      `ragfx-host.exe` is an option, off by default ([ADR 0020](adr/0020-rageffects-under-wine.md)).
+      `BROWEDIT_RAGFX=native`, `wine` or `off` picks for one run.) Before that:
 - Linux has no effect previews until a Linux build of RagEffects exists (it's closed
       source). Effects still show as markers and can be placed and edited.
 - [x] Manual: on Linux, the start-up log says the library wasn't found once, and maps
@@ -325,8 +329,9 @@ Found while testing on a desktop (Ubuntu 24.04, Mesa):
       exactly as loaded, turn off "Recalculate quadtree on save" in the configuration.
 - Same as on Windows, not port bugs: Korean names in the terminal log (the bytes are
       printed as they are); `GPU(0 B / 0 B)` on Intel (Mesa doesn't report video memory).
-- [ ] Compiled `.lub` effect scripts need GrfCL (a Windows .NET tool) to decompile;
-      on Linux they're skipped, so maps open without their effect lists.
+- [x] Compiled `.lub` effect scripts needed GrfCL (a Windows .NET tool) to decompile;
+      on Linux they were skipped. 0.6 reads them as data (`util/LuaBytecode.h`, M18).
+      `mapskydata.lub` holds code and still needs GrfCL.
 - [x] Configuration window: the GRF list's Up and Down buttons were cut off in a narrow
       window (they worked). The path field now gives up its width to the buttons. (0.2)
 - [x] Configuration window: a GRF row's file dialog didn't start at the current file

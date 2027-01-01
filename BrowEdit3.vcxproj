@@ -54,6 +54,7 @@
     <ClCompile Include="browedit\components\LubSkyMap.cpp" />
     <ClCompile Include="browedit\components\LubWindRenderer.cpp" />
     <ClCompile Include="browedit\components\RagEffects.cpp" />
+    <ClCompile Include="browedit\components\NativeEffects.cpp" />
     <ClCompile Include="browedit\components\Rsm.cpp" />
     <ClCompile Include="browedit\components\RsmRenderer.cpp" />
     <ClCompile Include="browedit\components\Rsw.cpp" />
@@ -120,11 +121,15 @@
     <ClCompile Include="browedit\remote\PreviewCommands.cpp" />
     <ClCompile Include="browedit\remote\ObjectCommands.cpp" />
     <ClCompile Include="browedit\remote\ResourceCommands.cpp" />
+    <ClCompile Include="browedit\remote\EffectCommands.cpp" />
     <ClCompile Include="browedit\remote\ViewCommands.cpp" />
     <ClCompile Include="browedit\remote\Server.cpp" />
     <ClCompile Include="browedit\util\Console.cpp" />
     <ClCompile Include="browedit\util\FileIO.cpp" />
     <ClCompile Include="browedit\util\Util.cpp" />
+    <ClCompile Include="browedit\util\RswEffects.cpp" />
+    <ClCompile Include="browedit\util\LuaBytecode.cpp" />
+    <ClCompile Include="browedit\util\Sprite.cpp" />
     <ClCompile Include="browedit\windows\CinematicModeWindow.cpp" />
     <ClCompile Include="browedit\windows\ColorEditWindow.cpp" />
     <ClCompile Include="browedit\windows\CropSettingsWindow.cpp" />
@@ -259,6 +264,7 @@
     <ClInclude Include="browedit\components\LubSkyMap.h" />
     <ClInclude Include="browedit\components\LubWindRenderer.h" />
     <ClInclude Include="browedit\components\RagEffects.h" />
+    <ClInclude Include="browedit\components\NativeEffects.h" />
     <ClInclude Include="browedit\components\Renderer.h" />
     <ClInclude Include="browedit\components\Rsm.h" />
     <ClInclude Include="browedit\components\RsmRenderer.h" />
@@ -318,6 +324,8 @@
     <ClInclude Include="browedit\platform\Library.h" />
     <ClInclude Include="browedit\platform\Paths.h" />
     <ClInclude Include="browedit\platform\Process.h" />
+    <ClInclude Include="browedit\platform\HostProcess.h" />
+    <ClInclude Include="browedit\platform\RagfxProtocol.h" />
     <ClInclude Include="browedit\platform\Text.h" />
     <ClInclude Include="browedit\platform\LocalSocket.h" />
     <ClInclude Include="browedit\remote\Commands.h" />
@@ -327,6 +335,9 @@
     <ClInclude Include="browedit\platform\Sound.h" />
     <ClInclude Include="browedit\util\Tree.h" />
     <ClInclude Include="browedit\util\Util.h" />
+    <ClInclude Include="browedit\util\RswEffects.h" />
+    <ClInclude Include="browedit\util\LuaBytecode.h" />
+    <ClInclude Include="browedit\util\Sprite.h" />
     <ClInclude Include="browedit\windows\ObjectPicker.h" />
     <ClInclude Include="browedit\windows\ObjectPickerAll.h" />
     <ClInclude Include="browedit\windows\ObjectPickerLub.h" />

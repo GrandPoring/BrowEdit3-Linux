@@ -11,12 +11,18 @@ class Map;
 class MapView;
 class Node;
 class RswObject;
+class GroupAction;
+class LubEffect;
 
 namespace remote
 {
 	void addMapCommands(Commands& commands);
 	void addObjectCommands(Commands& commands);
 	void addResourceCommands(Commands& commands);
+	void addEffectCommands(Commands& commands);
+
+	// An emitter's settings (objects.add_effect's emitter), on a LubEffect; with a group, as undo steps.
+	void setEmitter(GroupAction* group, Node* node, LubEffect* e, const nlohmann::json& settings);
 	void addViewCommands(Commands& commands);
 	void addEditCommands(Commands& commands);
 	void addGroundCommands(Commands& commands);
@@ -53,6 +59,9 @@ namespace remote
 	};
 	std::vector<ObjectRef> listObjects(Map* map);
 	ObjectRef findObject(Map* map, int id); // throws Error("editor") if there's none
+	// By name: the whole group\name, or a name alone if only one object has it. Names stay
+	// when other objects are added or removed; ids don't. Throws Error("editor").
+	ObjectRef findObject(Map* map, const std::string& name);
 	std::string objectType(Node* node);      // model, light, sound, effect
 	nlohmann::json objectSummary(Map* map, const ObjectRef& ref);
 	nlohmann::json objectDetails(Map* map, const ObjectRef& ref);

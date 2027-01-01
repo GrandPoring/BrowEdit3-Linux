@@ -120,9 +120,16 @@ public:
 	RagEffects(const RagEffects&) = delete;
 	RagEffects& operator=(const RagEffects&) = delete;
 
+	// The DLL in this process, or (Linux) in ragfx-host.exe under Wine (docs/adr/0020-rageffects-under-wine.md).
 	bool IsLoaded() const {
-		return _library.isOpen();
+		return _library.isOpen() || _hosted || _native;
 	}
+	// The editor's own engine draws the effects (docs/adr/0021), not the library.
+	bool IsNative() const { return _native; }
+
+	// Linux: may the DLL run under Wine when there's no native library? Off unless the
+	// settings say so (Config::effectsUnderWine); set before the first getInstance().
+	static inline bool wineAllowed = false;
 
 	GetObjectCount_t GetObjectCount = nullptr;
 	GetDefaultLifetime_t GetDefaultLifetime = nullptr;
@@ -153,4 +160,10 @@ private:
 
 	platform::Library _library;
 	EngineCallbacks _engineCallbacks;
+	bool _hosted = false;
+	bool _native = false;
+#ifndef _WIN32
+	bool startHost();   // RagEffects.dll under Wine, through ragfx-host.exe
+	void stopHost();
+#endif
 };

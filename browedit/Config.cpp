@@ -155,6 +155,11 @@ bool Config::showWindow(BrowEdit* browEdit)
 		ImGui::Combo("Default Editmode", &defaultEditMode, editModes.c_str());
 
 		ImGui::Checkbox("Start in maximized window", &startMaximizedWindow);
+#ifndef _WIN32
+		ImGui::Checkbox("Effect previews under Wine (restart to apply)", &effectsUnderWine);
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("Runs the Windows RagEffects.dll under Wine to show the game's effects.\nNeeds Wine and ragfx-host.exe; without it, effects show as markers.");
+#endif
 		ImGui::Checkbox("Save a backup of maps when saving", &backup);
 		ImGui::Checkbox("Recalculate quadtree on save", &recalculateQuadtreeOnSave);
 

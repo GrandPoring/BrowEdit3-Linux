@@ -110,6 +110,29 @@ TEST_CASE("editor code doesn't call snprintf")
 	CHECK(found.empty());
 }
 
+// MSVC's /sdl rejects getenv as deprecated, which broke the Windows build once. Code
+// shared with Windows asks platform::environment; only the Linux platform files call it.
+TEST_CASE("editor code reads the environment through platform::environment")
+{
+	const std::regex call(R"(\bgetenv\s*\()");
+	std::vector<std::string> found;
+	for (const auto& entry : std::filesystem::recursive_directory_iterator(source_dir / "browedit"))
+	{
+		const auto ext = entry.path().extension();
+		const std::string name = entry.path().filename().string();
+		if ((ext != ".cpp" && ext != ".h") || name.ends_with("_linux.cpp"))
+			continue;
+		std::ifstream file(entry.path(), std::ios::binary);
+		std::string line;
+		for (int number = 1; std::getline(file, line); number++)
+			if (std::regex_search(line.substr(0, line.find("//")), call))
+				found.push_back(std::filesystem::relative(entry.path(), source_dir).string() + ":" + std::to_string(number));
+	}
+	for (const auto& where : found)
+		MESSAGE(where);
+	CHECK(found.empty());
+}
+
 // A bare abs() is the C library's integer one on Linux, even for a float (MSVC picks the
 // float overload): -0.5 becomes 0. std::abs picks by type everywhere.
 TEST_CASE("editor code calls std::abs, not the C abs")
